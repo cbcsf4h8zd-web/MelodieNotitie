@@ -1686,6 +1686,7 @@ const WZ = (() => {
     // vreemde legers die nog in deze provincie stonden worden teruggeduwd
     for (const a of s.armies) if (a.p === q && a.o !== by && !allied(s, a.o, by)) { const back = w.adj[q].find(p => s.owner[p] === a.o); if (back !== undefined) { a.p = back; a.path = []; a.prog = 0; } else a.n = 0; }
     s.ev.push({ type: "capture", q, by, o }); if (s.siege) delete s.siege[q];
+    if (o && by) { s.wl = s.wl || {}; s.wl[by + ">" + o] = (s.wl[by + ">" + o] || 0) + 1; s.wt = s.wt || {}; const wk = napKey(by, o); if (s.wt[wk] === undefined) s.wt[wk] = s.t; }
     if (s.bld && s.bld[q]) { if (s.bld[q].bunker) s.bld[q].bunker--; countBld(w, s); }
     if (O && !O.bot) O.stab = Math.max(0, (O.stab ?? 60) - 2.5); if (B && !B.bot && o) B.stab = Math.min(100, (B.stab ?? 60) + 0.6);
     if (O && O.capital === q) { // nieuwe hoofdstad
@@ -1744,7 +1745,7 @@ const WZ = (() => {
     if (!o || !B || o === id) return { err: "niet te koop" };
     if (!canTrade(w, s, o, id, p)) return { err: B.capital === p ? "de hoofdstad is niet te koop" : "je moet ernaast liggen" };
     if (me.pool < price) return { err: "te weinig reserve (" + price + " nodig)" };
-    if (s.armies.some(a => (a.o === o && a.fight === id) || (a.o === id && a.fight === o))) return { err: "jullie zijn in oorlog" };
+    if (!peace && atWar(s, id, o)) return { err: "jullie zijn in oorlog · sluit eerst vrede" };
     B.refuse = B.refuse || {}; if ((B.refuse[id] || 0) > s.t) return { err: B.name + " wil voorlopig niet onderhandelen" };
     const want = B.pool < poolCap(w, s, o) * 0.5 || allied(s, id, o) || nap(s, id, o) ? 0.85 : 0.45;
     if (B.provs < 3 || Math.random() > want) { B.refuse[id] = s.t + 40; return { err: B.name + " weigert" }; }
@@ -1825,6 +1826,18 @@ const WZ = (() => {
       if (r.kind === "buyb") { if (s.owner[r.q] !== s.me || r.q === me.capital || B.pool < r.price) return { err: "het bod is niet meer geldig" }; B.pool -= r.price; me.pool += r.price; transfer(w, s, s.me, B.id, r.q); return { ok: true, kind: "sold", price: r.price }; }
       if (s.owner[r.q] !== B.id || r.q === B.capital || me.pool < r.price) return { err: "het bod is niet meer geldig" }; me.pool -= r.price; B.pool += r.price; transfer(w, s, B.id, s.me, r.q); return { ok: true, kind: "bought", price: r.price };
     }
+    if (r.kind === "peaceb") {
+      const me = s.nations[s.me]; B.refuse = B.refuse || {};
+      if (choice !== "yes") { B.refuse["r" + s.me] = s.t + 90; return { ok: true, kind: "war" }; }
+      if (!atWar(s, s.me, B.id)) return { err: "de oorlog is al voorbij" };
+      const get = r.get.filter(p => s.owner[p] === B.id && p !== B.capital), give = r.give.filter(p => s.owner[p] === s.me && p !== me.capital);
+      if (r.pay > 0 && me.pool < r.pay) return { err: "je hebt niet genoeg troepen" };
+      const pay = r.pay < 0 ? -Math.min(-r.pay, B.pool) : r.pay; me.pool -= pay; B.pool += pay;
+      for (const p of get) if (B.provs > 1) transfer(w, s, B.id, s.me, p);
+      for (const p of give) if (me.provs > 1) transfer(w, s, s.me, B.id, p);
+      endWar(w, s, s.me, B.id, 300); s.ev.push({ type: "peace", a: s.me, b: B.id, get: get.length, give: give.length, pay });
+      return { ok: true, kind: "peace" };
+    }
     if (r.kind === "ultb") {
       const me = s.nations[s.me];
       if (choice === "give") { if (r.half && s.owner[r.q] === s.me) { const nq = shareProvince(w, s, r.q, s.me, B.id); if (nq >= 0) s.ev.push({ type: "split", p: r.q, q: nq, a: s.me, b: B.id, o: s.me, quiet: true }); else if (r.q !== me.capital && me.provs > 1) transfer(w, s, s.me, B.id, r.q); } else if (s.owner[r.q] === s.me && r.q !== me.capital && me.provs > 1) transfer(w, s, s.me, B.id, r.q); B.refuse = B.refuse || {}; B.refuse["r" + s.me] = s.t + 300; return { ok: true, kind: "gave" }; }
@@ -1846,15 +1859,92 @@ const WZ = (() => {
     for (const a of s.armies) if ((a.o === id && s.owner[a.p] === o) || (a.o === o && s.owner[a.p] === id) || ((a.o === id || a.o === o) && a.path.some(st => s.owner[st.q] === (a.o === id ? o : id)))) { a.path = []; a.prog = 0; }
     return { ok: true };
   }
+  // ---------- oorlog en vrede ----------
+  function atWar(s, a, b) { const A = s.nations[a], B = s.nations[b]; if (!A || !B || !A.alive || !B.alive || a === b) return false; return A.target === b || B.target === a || s.armies.some(x => (x.o === a && x.fight === b) || (x.o === b && x.fight === a)); }
+  // > 0: a wint de oorlog, < 0: b wint
+  function warScore(w, s, a, b) { const wl = s.wl || {}, ca = wl[a + ">" + b] || 0, cb = wl[b + ">" + a] || 0, r = power(s, a) / Math.max(1, power(s, b)); return Math.max(-1, Math.min(1, (ca - cb) * 0.08 + Math.log(r) * 0.45)); }
+  function warTime(s, a, b) { const t0 = (s.wt || {})[napKey(a, b)]; return t0 === undefined ? 0 : s.t - t0; }
+  function endWar(w, s, a, b, dur) {
+    const A = s.nations[a], B = s.nations[b];
+    if (A.target === b) A.target = 0; if (B.target === a) B.target = 0; if (A.lockT === b) A.lockT = 0; if (B.lockT === a) B.lockT = 0;
+    A.nextT = s.t + 60; B.nextT = s.t + 60;
+    s.naps = s.naps || {}; s.naps[napKey(a, b)] = s.t + (dur || 300); stopFighting(s, a, b);
+    for (const x of s.armies) if ((x.o === a && (s.owner[x.p] === b || x.path.some(st => s.owner[st.q] === b))) || (x.o === b && (s.owner[x.p] === a || x.path.some(st => s.owner[st.q] === a)))) { x.path = []; x.prog = 0; }
+    if (s.wt) delete s.wt[napKey(a, b)]; if (s.wl) { delete s.wl[a + ">" + b]; delete s.wl[b + ">" + a]; }
+  }
+  function peaceCheck(w, s, id, o, get, give) {
+    if (!atWar(s, id, o)) return { err: "jullie zijn niet in oorlog" };
+    return dealCheck(w, s, id, o, get, give, true);
+  }
+  function peaceChance(w, s, id, o, get, give, pay) {
+    const c = peaceCheck(w, s, id, o, get, give); if (!c.ok) return 0;
+    const B = s.nations[o]; if (pay < 0 && B.pool < -pay) return 0;
+    const sc = warScore(w, s, id, o), loss = c.vGet + Math.max(0, -pay) - c.vGive - Math.max(0, pay), cap = poolCap(w, s, o) + 1;
+    let ch = 0.4 + sc * 0.55 + Math.min(0.25, warTime(s, id, o) / 600) - loss / (cap * 1.2);
+    if ((s.nations[id].adv || []).includes("diplomaat")) ch += 0.08;
+    return Math.max(0.02, Math.min(0.95, ch));
+  }
+  function makePeace(w, s, id, o, get, give, pay) {
+    const c = peaceCheck(w, s, id, o, get, give); if (!c.ok) return c;
+    const A = s.nations[id], B = s.nations[o]; pay = Math.round(pay || 0);
+    if (pay > 0 && A.pool < pay) return { err: "je hebt maar " + Math.floor(A.pool) + " troepen in reserve" };
+    if (pay < 0 && B.pool < -pay) return { err: B.name + " heeft zoveel troepen niet" };
+    B.refuse = B.refuse || {}; if ((B.refuse["p" + id] || 0) > s.t) return { err: B.name + " wil nog even niet praten (" + Math.ceil(B.refuse["p" + id] - s.t) + "s)" };
+    if (Math.random() > peaceChance(w, s, id, o, get, give, pay)) { B.refuse["p" + id] = s.t + 25; return { err: B.name + " wijst je vredesvoorstel af en vecht door" }; }
+    A.pool -= pay; B.pool += pay;
+    for (const p of get) transfer(w, s, o, id, p);
+    for (const p of give) transfer(w, s, id, o, p);
+    endWar(w, s, id, o, 300); s.ev.push({ type: "peace", a: id, b: o, get: get.length, give: give.length, pay });
+    return { ok: true };
+  }
+  // grensprovincies van x die aan y grenzen, goedkoopste eerst
+  function borderProvs(w, s, x, y, k) { const r = []; const X = s.nations[x]; for (let p = 0; p < w.P; p++) if (s.owner[p] === x && p !== X.capital && w.adj[p].some(q => s.owner[q] === y)) r.push(p); r.sort((a, b) => w.val[a] - w.val[b]); return r.slice(0, k); }
+  // slimmere computerlanden: vrede sluiten, handelen, stukken land eisen, en vrede aanbieden aan de speler
+  function botDiplo(w, s, n) {
+    const id = n.id, me = s.nations[s.me], near = o => { const P = s.nations[s.me]; return !!(P && P.alive && (P.nbTags || []).includes(tagOf(s.nations[o]))); };
+    // 1. vrede met een ander computerland
+    if (n.target && s.nations[n.target] && s.nations[n.target].bot && Math.random() < 0.05) {
+      const T = s.nations[n.target], sc = warScore(w, s, id, T.id), wt = warTime(s, id, T.id);
+      if (sc < -0.3 && wt > 60) { const ps = borderProvs(w, s, id, T.id, Math.min(3, Math.max(1, n.provs - 2))).filter(() => n.provs > 2); const pay = Math.floor(n.pool * 0.15);
+        for (const p of ps) transfer(w, s, id, T.id, p); n.pool -= pay; T.pool += pay; endWar(w, s, id, T.id, 240);
+        s.ev.push({ type: "treaty", a: id, b: T.id, ps: ps.length, pay, near: near(id) || near(T.id) }); return; }
+      if (Math.abs(sc) < 0.2 && wt > 180 && Math.random() < 0.5) { endWar(w, s, id, T.id, 200); s.ev.push({ type: "treaty", a: id, b: T.id, ps: 0, pay: 0, white: true, near: near(id) || near(T.id) }); return; }
+    }
+    // 2. vrede aanbieden aan (of eisen van) de speler
+    if (me && me.alive && !s.pendReq && atWar(s, id, s.me) && warTime(s, id, s.me) > 45 && Math.random() < 0.035) {
+      n.refuse = n.refuse || {}; if ((n.refuse["r" + s.me] || 0) > s.t) return;
+      const sc = warScore(w, s, id, s.me);
+      if (sc < -0.2) { const get = borderProvs(w, s, id, s.me, sc < -0.5 ? 2 : 1).filter(() => n.provs > 2); const pay = -Math.floor(n.pool * (sc < -0.5 ? 0.35 : 0.2));
+        s.pendReq = { id, kind: "peaceb", get, give: [], pay }; s.ev.push({ type: "friendReq", id, kind: "peaceb" }); return; }
+      if (sc > 0.35) { const give = borderProvs(w, s, s.me, id, sc > 0.6 ? 2 : 1).filter(() => me.provs > 2); const pay = Math.floor(me.pool * 0.2);
+        s.pendReq = { id, kind: "peaceb", get: [], give, pay }; s.ev.push({ type: "friendReq", id, kind: "peaceb" }); return; }
+      if (warTime(s, id, s.me) > 150) { s.pendReq = { id, kind: "peaceb", get: [], give: [], pay: 0 }; s.ev.push({ type: "friendReq", id, kind: "peaceb" }); return; }
+    }
+    if (Math.random() > 0.03) return;
+    const nbs = [...neighbours(w, s, id).keys()].filter(o => o !== s.me && s.nations[o] && s.nations[o].bot && !allied(s, id, o));
+    if (!nbs.length) return; const o = nbs[(Math.random() * nbs.length) | 0], T = s.nations[o], r = power(s, id) / Math.max(1, power(s, o));
+    // 3. rijk land koopt een grensprovincie van een buur
+    if (!atWar(s, id, o) && n.pool > poolCap(w, s, id) * 0.5 && T.provs > 3 && Math.random() < 0.6) {
+      const q = borderProvs(w, s, o, id, 1)[0]; if (q === undefined) return; const price = provPrice(w, s, q);
+      if (n.pool > price * 1.2) { n.pool -= price; T.pool += price; transfer(w, s, o, id, q); s.ev.push({ type: "sale", a: id, b: o, near: near(id) || near(o) }); }
+      return;
+    }
+    // 4. veel sterker: eist de helft van een grensprovincie
+    if (r > 2.5 && T.provs > 2 && s.t > (n.grabT || 0) && Math.random() < 0.3) {
+      n.grabT = s.t + 240; const q = borderProvs(w, s, o, id, 4).find(p => w.size[p] >= 12); if (q === undefined) return;
+      if (Math.random() < 0.7) { const nq = shareProvince(w, s, q, o, id); if (nq >= 0) { s.ev.push({ type: "split", p: q, q: nq, a: o, b: id, o, quiet: true }); s.ev.push({ type: "grab", a: id, b: o, near: near(id) || near(o) }); } }
+      else { T.target = id; T.nextT = s.t + 40; }
+    }
+  }
   // ---------- handelsdeal met zelf gekozen provincies ----------
   function touchesSet(w, s, list, ownerOk) { // elke provincie moet grenzen aan ownerOk-land of aan een andere uit de lijst
     const set = new Set(list), ok = new Set(); let ch = true;
     while (ch) { ch = false; for (const p of set) if (!ok.has(p) && w.adj[p].some(q => ok.has(q) || (!set.has(q) && ownerOk(s.owner[q])))) { ok.add(p); ch = true; } }
     return ok.size === set.size;
   }
-  function dealCheck(w, s, id, o, get, give) {
+  function dealCheck(w, s, id, o, get, give, peace) {
     const A = s.nations[id], B = s.nations[o]; if (!B || !B.alive || o === id) return { err: "kies een ander land" };
-    if (!get.length && !give.length) return { err: "kies eerst provincies" };
+    if (!get.length && !give.length) return peace ? { ok: true, vGet: 0, vGive: 0 } : { err: "kies eerst provincies" };
     for (const p of get) { if (s.owner[p] !== o) return { err: "een gekozen provincie is niet meer van " + B.name }; if (p === B.capital) return { err: "hun hoofdstad is niet te koop" }; }
     for (const p of give) { if (s.owner[p] !== id) return { err: "een gekozen provincie is niet meer van jou" }; if (p === A.capital) return { err: "je hoofdstad geef je niet weg" }; }
     if (get.length >= B.provs) return { err: B.name + " moet minstens 1 provincie overhouden" };
@@ -1971,6 +2061,7 @@ const WZ = (() => {
   }
   function bot(w, s, n) {
     const id = n.id, D = DIFF[s.diff], peace = s.t < s.peaceUntil;
+    if (!peace) botDiplo(w, s, n);
     const mine = s.armies.filter(a => a.o === id);
     if (n.focus && !n.focus.cur) {
       const opts = Object.keys(FOCUS).filter(k => focusOk(n, k));
@@ -2062,7 +2153,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -2687,7 +2778,7 @@ function doFront(pts) {
 function hideCard() { card = null; $("card").classList.add("hidden"); $("toasts").classList.remove("up"); }
 // ---------- handel met zelf gekozen provincies ----------
 let deal = null, lineM = null;
-function startDeal(o) { if (!s.nations[o]) return; lineM = null; deal = { o, get: [], give: [], pay: 0 }; sel = null; paused = true; $("bPause").textContent = "▶"; dealCard(); toast(`🤝 Tik op provincies van ${nm(o)} (krijgen) of van jou (geven)`); }
+function startDeal(o, peace) { if (!s.nations[o]) return; lineM = null; deal = { o, get: [], give: [], pay: 0, peace: !!peace }; sel = null; paused = true; $("bPause").textContent = "▶"; dealCard(); toast(peace ? `🕊️ Vredesonderhandeling: tik op provincies om te eisen of weg te geven` : `🤝 Tik op provincies van ${nm(o)} (krijgen) of van jou (geven)`); }
 function dealTap(p) {
   const o = s.owner[p], B = s.nations[deal.o];
   const tog = (list, q) => { const i = list.indexOf(q); i >= 0 ? list.splice(i, 1) : list.push(q); };
@@ -2697,23 +2788,23 @@ function dealTap(p) {
   dealCard();
 }
 function dealCard() {
-  const B = s.nations[deal.o], me = s.nations[s.me], ck = WZ.dealCheck(w, s, s.me, deal.o, deal.get, deal.give);
+  const B = s.nations[deal.o], me = s.nations[s.me], ck = WZ.dealCheck(w, s, s.me, deal.o, deal.get, deal.give, deal.peace);
   const vGet = deal.get.reduce((a, q) => a + WZ.provPrice(w, s, q), 0), vGive = deal.give.reduce((a, q) => a + WZ.provPrice(w, s, q), 0);
-  const lo = -Math.floor(Math.min(B.pool, Math.max(0, vGive - vGet) * 1.2 + 1)), hi = Math.floor(me.pool);
-  deal.pay = Math.max(lo, Math.min(hi, deal.pay || Math.max(0, Math.min(hi, vGet - vGive))));
-  showCard(`<div class="hd">${fIcon(deal.o)}<div class="ttl">🤝 Handel met ${E(B.name)}</div></div>
+  const lo = deal.peace ? -Math.floor(B.pool * 0.8) : -Math.floor(Math.min(B.pool, Math.max(0, vGive - vGet) * 1.2 + 1)), hi = Math.floor(me.pool);
+  deal.pay = Math.max(lo, Math.min(hi, deal.pay || (deal.peace ? 0 : Math.max(0, Math.min(hi, vGet - vGive)))));
+  showCard(`<div class="hd">${fIcon(deal.o)}<div class="ttl">${deal.peace ? "🕊️ Vrede met " : "🤝 Handel met "}${E(B.name)}</div></div>${deal.peace ? `<div class="info">${(() => { const sc = WZ.warScore(w, s, s.me, deal.o); return sc > 0.25 ? "⚔️ Jij wint de oorlog: je kunt land en troepen eisen." : sc < -0.25 ? "⚠️ Jij verliest de oorlog: je zult iets moeten geven." : "⚖️ De oorlog staat gelijk."; })()}</div>` : ""}
     <div class="info">🟢 Jij krijgt: <b>${deal.get.length}</b> provincie${deal.get.length === 1 ? "" : "s"} (waarde ${fmt(vGet)}) · 🔴 jij geeft: <b>${deal.give.length}</b> (waarde ${fmt(vGive)})</div>
     <div class="trp"><div class="tl"><b id="dPayT"></b><span id="dCh"></span></div><input type="range" id="dPay" min="${lo}" max="${Math.max(hi, lo + 1)}" step="${Math.max(1, Math.round((hi - lo) / 200))}" value="${deal.pay}"></div>
     <div class="hint">${ck.ok ? "👉 Tik op meer provincies om het voorstel aan te passen." : "👉 " + E(ck.err)}</div>
-    <div class="btns"><button type="button" class="go" data-a="dsend" ${ck.ok ? "" : "disabled"}>📨 Voorstel doen</button><button type="button" data-a="dstop">✖️ Stoppen</button></div>`, { deal: true });
+    <div class="btns"><button type="button" class="go" data-a="dsend" ${ck.ok || (deal.peace && !deal.get.length && !deal.give.length) ? "" : "disabled"}>${deal.peace ? "🕊️ Vrede voorstellen" : "📨 Voorstel doen"}</button><button type="button" data-a="dstop">✖️ Stoppen</button></div>`, { deal: true });
   const upd = () => { deal.pay = +$("dPay").value; $("dPayT").textContent = deal.pay > 0 ? `🪖 Jij betaalt ${fmt(deal.pay)} troepen` : deal.pay < 0 ? `🪖 ${B.name} betaalt jou ${fmt(-deal.pay)} troepen` : "🪖 Geen troepen erbij";
-    const c = WZ.dealChance(w, s, s.me, deal.o, deal.get, deal.give, deal.pay); $("dCh").textContent = ck.ok ? `kans ~${Math.round(c * 100)}%` : ""; $("dCh").style.color = c > 0.6 ? "#22c55e" : c > 0.3 ? "#f59e0b" : "#ef4444"; };
+    const c = deal.peace ? WZ.peaceChance(w, s, s.me, deal.o, deal.get, deal.give, deal.pay) : WZ.dealChance(w, s, s.me, deal.o, deal.get, deal.give, deal.pay); $("dCh").textContent = ck.ok ? `kans ~${Math.round(c * 100)}%` : ""; $("dCh").style.color = c > 0.6 ? "#22c55e" : c > 0.3 ? "#f59e0b" : "#ef4444"; };
   $("dPay").oninput = upd; upd();
 }
 function dealAct(act) {
   if (act === "dstop") { deal = null; hideCard(); resumePlay(); return; }
-  if (act === "dsend") { const B = s.nations[deal.o], r = WZ.tradeDeal(w, s, s.me, deal.o, deal.get, deal.give, deal.pay);
-    if (r.ok) { toast(`🤝 ${B.name} gaat akkoord! De provincies zijn geruild`); onEvents(s.ev.splice(0)); deal = null; hideCard(); resumePlay(); } else { toast("❌ " + r.err); dealCard(); } }
+  if (act === "dsend") { const B = s.nations[deal.o], r = deal.peace ? WZ.makePeace(w, s, s.me, deal.o, deal.get, deal.give, deal.pay) : WZ.tradeDeal(w, s, s.me, deal.o, deal.get, deal.give, deal.pay);
+    if (r.ok) { toast(deal.peace ? `🕊️ Vrede met ${B.name}! 5 minuten geen oorlog` : `🤝 ${B.name} gaat akkoord! De provincies zijn geruild`); onEvents(s.ev.splice(0)); deal = null; hideCard(); resumePlay(); } else { toast("❌ " + r.err); dealCard(); } }
 }
 // ---------- ultimatum met een lijn ----------
 function startLine(o) { if (!s.nations[o]) return; deal = null; lineM = { o }; sel = null; paused = true; $("bPause").textContent = "▶"; lineCard(); }
@@ -2792,7 +2883,7 @@ function provCard(p) {
         `<button type="button" class="atk" data-a="atk">⚔️ Aanvallen · <span data-amt></span></button>${nearest ? `<button type="button" data-a="send">🪖 Stuur leger · ${fmt(nearest.n)}</button>` : `<button type="button" data-a="ally" class="ally">🤝 Alliantie vragen</button>`}`}
         ${!al && nearest ? `<button type="button" class="ally" data-a="ally">🤝 Alliantie vragen</button>` : ""}
         <button type="button" data-a="x">✖️ ${al ? "Sluiten" : "Niet aanvallen"}</button></div>
-      ${n ? `<div class="dip"><button type="button" data-a="buy">💰 Koop<small>${fmt(WZ.provPrice(w, s, p))} troepen</small></button><button type="button" data-a="nap" ${al || WZ.nap(s, s.me, o) ? "disabled" : ""}>🕊️ Verdrag<small>${WZ.nap(s, s.me, o) ? "loopt al" : "niet aanvallen"}</small></button><button type="button" data-a="ult">📜 Ultimatum<small>eis deze provincie</small></button><button type="button" data-a="ulthalf">✂️ Halve provincie<small>eis het deel aan jouw kant · kans ~${Math.round(WZ.halfChance(w, s, s.me, p) * 100)}%</small></button><button type="button" data-a="ultline">✏️ Lijn-ultimatum<small>trek een nieuwe grens</small></button><button type="button" data-a="deal">🤝 Handel<small>kies zelf provincies</small></button><button type="button" data-a="vazal" style="grid-column:1/-1">👑 Eis vazalschap<small>${(() => { if (n.overlord) return "is al vazal van " + E(nm(n.overlord)); const c = WZ.vassalChance(w, s, s.me, o); return c ? E(n.name) + " valt onder jou, maar bestaat door · kans ~" + Math.round(c * 100) + "%" : "je moet minstens 1,8× zo sterk zijn · anders oorlog"; })()}</small></button><button type="button" data-a="unie" style="grid-column:1/-1">🫱🏻‍🫲🏽 Unificatie vragen<small>${(() => { const c = WZ.unionChance(w, s, s.me, o); return n.provs > me.provs * 0.6 ? "kan alleen met een land dat duidelijk kleiner is" : c ? "heel " + E(n.name) + " sluit zich bij je aan · kans ~" + Math.round(c * 100) + "%" : "niet tijdens een oorlog"; })()}</small></button></div>` : ""}`, { p });
+      ${n ? `<div class="dip">${WZ.atWar(s, s.me, o) ? `<button type="button" data-a="peace" style="grid-column:1/-1;background:#14532d;border-color:#22c55e">🕊️ Vrede onderhandelen<small style="color:#bbf7d0">${(() => { const sc = WZ.warScore(w, s, s.me, o); return sc > 0.25 ? "jij wint deze oorlog" : sc < -0.25 ? "jij verliest deze oorlog" : "de oorlog staat gelijk"; })()} · geef of eis land en troepen</small></button>` : ""}<button type="button" data-a="buy">💰 Koop<small>${fmt(WZ.provPrice(w, s, p))} troepen</small></button><button type="button" data-a="nap" ${al || WZ.nap(s, s.me, o) ? "disabled" : ""}>🕊️ Verdrag<small>${WZ.nap(s, s.me, o) ? "loopt al" : "niet aanvallen"}</small></button><button type="button" data-a="ult">📜 Ultimatum<small>eis deze provincie</small></button><button type="button" data-a="ulthalf">✂️ Halve provincie<small>eis het deel aan jouw kant · kans ~${Math.round(WZ.halfChance(w, s, s.me, p) * 100)}%</small></button><button type="button" data-a="ultline">✏️ Lijn-ultimatum<small>trek een nieuwe grens</small></button><button type="button" data-a="deal">🤝 Handel<small>kies zelf provincies</small></button><button type="button" data-a="vazal" style="grid-column:1/-1">👑 Eis vazalschap<small>${(() => { if (n.overlord) return "is al vazal van " + E(nm(n.overlord)); const c = WZ.vassalChance(w, s, s.me, o); return c ? E(n.name) + " valt onder jou, maar bestaat door · kans ~" + Math.round(c * 100) + "%" : "je moet minstens 1,8× zo sterk zijn · anders oorlog"; })()}</small></button><button type="button" data-a="unie" style="grid-column:1/-1">🫱🏻‍🫲🏽 Unificatie vragen<small>${(() => { const c = WZ.unionChance(w, s, s.me, o); return n.provs > me.provs * 0.6 ? "kan alleen met een land dat duidelijk kleiner is" : c ? "heel " + E(n.name) + " sluit zich bij je aan · kans ~" + Math.round(c * 100) + "%" : "niet tijdens een oorlog"; })()}</small></button></div>` : ""}`, { p });
   }
   card.upd = () => {
     const n2 = amt(), pool = s.nations[s.me].pool, need = s.mil[p] + (o && o !== s.me ? defs() : 0);
@@ -2878,6 +2969,7 @@ $("card").addEventListener("click", e => {
   if (act === "vfree") { const r = WZ.releaseVassal(w, s, s.me, o); toast(r.ok ? `🕊️ ${nm(o)} is weer vrij (met 5 minuten verdrag)` : "❌ " + r.err); hideCard(); return; }
   if (act === "unie") { const r = WZ.askUnion(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); hideCard(); } else toast("❌ " + r.err); return; }
   if (act === "deal") { startDeal(o); return; }
+  if (act === "peace") { startDeal(o, true); return; }
   if (act === "ultline") { startLine(o); return; }
   if (act === "ulthalf") { const r = WZ.ultimatumHalf(w, s, s.me, p); toast(r.ok ? `✂️ ${nm(o)} staat de helft van de provincie af!` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
   if (act === "ult") { const r = WZ.ultimatum(w, s, s.me, p); toast(r.ok ? `📜 ${nm(o)} geeft toe! De provincie is van jou` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
@@ -2936,6 +3028,9 @@ function onEvents(evs) {
       for (const k of [e.p, e.q]) { pBox.delete(k); sOrd.delete(k); dirty.add(k); for (const r of w.adj[k]) dirty.add(r); } labelT = -9;
       if (!e.quiet && (e.a === s.me || e.b === s.me)) toast(`✂️ Jij en ${nm(e.a === s.me ? e.b : e.a)} vielen tegelijk aan: de provincie is gedeeld`);
     }
+    else if (e.type === "treaty") { labelT = -9; if (e.near) toast(e.white ? `🕊️ ${nm(e.a)} en ${nm(e.b)} sluiten vrede` : `📜 Vredesverdrag: ${nm(e.a)} staat ${e.ps ? e.ps + " provincie" + (e.ps === 1 ? "" : "s") : "troepen"} af aan ${nm(e.b)}`); }
+    else if (e.type === "sale") { labelT = -9; if (e.near) toast(`💰 ${nm(e.a)} koopt een provincie van ${nm(e.b)}`); }
+    else if (e.type === "grab") { labelT = -9; if (e.near) toast(`✂️ ${nm(e.a)} dwingt ${nm(e.b)} een halve provincie af te staan`); }
     else if (e.type === "union") { for (const q of e.ps) dirty.add(q); labelT = -9; toast(e.id === s.me ? `🫱🏻‍🫲🏽 ${s.nations[e.t].name} sluit zich bij je aan! +${e.ps.length} provincie${e.ps.length === 1 ? "" : "s"}` : `📢 ${s.nations[e.t].name} gaat op in ${nm(e.id)}`); }
     else if (e.type === "annex") { for (const q of e.ps) dirty.add(q); labelT = -9; toast(e.id === s.me ? `🤝 Je lijft ${s.nations[e.t].name} in!` : `📢 ${nm(e.id)} lijft ${s.nations[e.t].name} in`); }
     else if (e.type === "annexFail" && e.id === s.me) toast(`❌ ${s.nations[e.t].name} is te groot om in te lijven`);
@@ -3003,6 +3098,7 @@ const HELP = `<div class="help">
   <div class="st"><i>🌱</i><div><b>Startplek (RoFront):</b> de kaart begint leeg. Kies een plek in het niemandsland en breid uit, provincie voor provincie. De eerste minuten heb je startbescherming.</div></div>
   <div class="st"><i>🌱</i><div><b>Uitbreiden:</b> tik op niemandsland en je troepen trekken er meteen heen. Het land kleurt pixel voor pixel. Hoeveel troepen gaan stel je onderin in.</div></div>
   <div class="st"><i>🛠️</i><div><b>Wereldmaker:</b> in het menu maak je je eigen wereld. Teken land en zee, maak landen met een eigen naam, kleur en vlag (met emblemen of zelf getekend), of laat het spel het land verdelen. Speel er daarna zelf op, of start een 👁️ simulatie en kijk wie wint.</div></div>
+  <div class="st"><i>🕊️</i><div><b>Vrede:</b> ben je in oorlog, tik dan op een provincie van je vijand en kies 🕊️ Vrede onderhandelen. Eis land en troepen als je wint, of geef wat weg als je verliest. Computerlanden sluiten ook onderling vrede en sturen jou vredesvoorstellen.</div></div>
   <div class="st"><i>🤝</i><div><b>Handel en ultimatums:</b> tik op een provincie van een ander land. Bij 🤝 Handel kies je zelf welke provincies je wilt krijgen en geven, plus troepen erbij. Met ✂️ Halve provincie eis je het deel aan jouw kant. Met ✏️ Lijn-ultimatum trek je zelf een nieuwe grens.</div></div>
   <div class="st"><i>⚜️</i><div><b>Regering (🏛️):</b> met politieke macht kies je een leider, huur je adviseurs en generaals. Koppel een generaal aan een leger via het legerkaartje. Op je eigen provincies bouw je fabrieken, bunkers en marinebases.</div></div>
   <div class="st"><i>👑</i><div><b>Vazallen:</b> eis van een zwakker land dat het jouw vazal wordt. Het bestaat door, maar telt mee voor jouw deel van de kaart, betaalt je troepen en vecht met je mee. Later kun je het inlijven.</div></div>
@@ -3076,6 +3172,25 @@ function maybeReq() {
     <button class="big" data-rq="no" type="button" style="min-height:48px">❌ Nee, bedankt</button>`);
     $("ovc").onclick = e => { const b = e.target.closest("[data-rq]"); if (!b) return; const res = WZ.answerReq(w, s, b.dataset.rq); onEvents(s.ev.splice(0));
       toast(res.err ? "❌ " + res.err : res.kind === "sold" ? `💰 Verkocht aan ${B.name}: +${fmt(res.price)} troepen` : res.kind === "bought" ? `🏷️ Gekocht van ${B.name} voor ${fmt(res.price)} troepen` : `❌ Je slaat het bod van ${B.name} af`);
+      hlProv = null; $("ovc").onclick = null; resumePlay(); };
+    return; }
+  if (r.kind === "peaceb") {
+    if (!WZ.atWar(s, s.me, B.id)) { s.pendReq = null; resumePlay(); return; }
+    const all = r.get.concat(r.give); if (all.length) { focusProv(all[0], Math.max(scale, minScale() * 3)); oy = VH * 0.25 - w.cy[all[0]] * scale; clampView(); hlProv = { p: all[0], until: performance.now() + 20000 }; }
+    const terms = [];
+    if (r.get.length) terms.push(`🟢 Jij krijgt <b style="color:var(--ink)">${r.get.length} provincie${r.get.length === 1 ? "" : "s"}</b>`);
+    if (r.give.length) terms.push(`🔴 Jij geeft <b style="color:var(--ink)">${r.give.length} provincie${r.give.length === 1 ? "" : "s"}</b>`);
+    if (r.pay < 0) terms.push(`🪖 Zij betalen jou <b style="color:var(--ink)">${fmt(-r.pay)} troepen</b>`);
+    if (r.pay > 0) terms.push(`🪖 Jij betaalt <b style="color:var(--ink)">${fmt(r.pay)} troepen</b>`);
+    const sc = WZ.warScore(w, s, s.me, B.id);
+    ov(`<h2>🕊️ Vredesvoorstel</h2>
+    <div class="fm" style="margin-top:8px"><div class="t"><img alt="" src="${flagURL(flagOf(B))}"><div><b>${E(B.name)}</b><small>${sc > 0.25 ? "jij wint deze oorlog" : sc < -0.25 ? "jij verliest deze oorlog" : "de oorlog staat gelijk"}</small></div></div></div>
+    <p>${E(B.name)} wil vrede sluiten.${terms.length ? "" : " Gewoon stoppen, zonder dat iemand iets geeft."}</p>${terms.length ? `<p>${terms.join("<br>")}</p>` : ""}
+    <p style="font-size:12.5px">Daarna 5 minuten geen oorlog tussen jullie. Jouw reserve nu: ${fmt(s.nations[s.me].pool)}</p>
+    <button class="big red" data-rq="yes" type="button">🕊️ Vrede tekenen</button>
+    <button class="big" data-rq="no" type="button" style="min-height:48px">⚔️ Doorvechten</button>`);
+    $("ovc").onclick = e => { const b = e.target.closest("[data-rq]"); if (!b) return; const res = WZ.answerReq(w, s, b.dataset.rq); onEvents(s.ev.splice(0));
+      toast(res.err ? "❌ " + res.err : res.kind === "peace" ? `🕊️ Vrede met ${B.name} getekend` : `⚔️ Je vecht door tegen ${B.name}`);
       hlProv = null; $("ovc").onclick = null; resumePlay(); };
     return; }
   if (r.kind === "ultb") { const q = r.q; if (s.owner[q] !== s.me) { s.pendReq = null; return; }
