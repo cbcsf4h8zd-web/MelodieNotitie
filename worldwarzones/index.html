@@ -56,7 +56,7 @@ button{font:inherit;color:inherit}
 .ftabs button b{position:absolute;top:-6px;right:-5px;background:var(--gold);color:#1b1206;border-radius:9px;font-size:10px;padding:1px 5px}
 .fn .rq{font-size:9.5px;color:#93a3b8;font-weight:700;margin-top:2px}
 .fe{display:grid;grid-template-columns:1fr;gap:10px;margin-top:8px}
-.fe canvas{width:min(100%,300px);height:auto;display:block;margin:0 auto;border:2px solid #000;border-radius:4px;background:#fff}
+.fe canvas{position:static;inset:auto;width:min(100%,300px);height:auto;display:block;margin:0 auto;border:2px solid #000;border-radius:4px;background:#fff}
 .fe .pal{display:flex;flex-wrap:wrap;gap:5px}
 .fe .pal button{width:30px;height:30px;border-radius:8px;border:2px solid #0008}
 .fe .pal button.on{outline:3px solid var(--gold);outline-offset:1px}
@@ -122,6 +122,19 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .fgrid img{width:54px;height:36px;border:1.5px solid #000;border-radius:3px;object-fit:cover}
 #pctLbl{font-size:10.5px;color:#cfd8e6;font-weight:800;letter-spacing:.05em;margin:0 0 4px 0;display:inline-block;background:rgba(10,16,26,.85);border-radius:6px;padding:2px 7px}
 /* overlay */
+#wm{position:fixed;inset:0;z-index:9;background:#081221;display:flex;flex-direction:column;padding:calc(8px + env(safe-area-inset-top)) 8px calc(8px + env(safe-area-inset-bottom));gap:6px}
+#wm.hidden{display:none}
+.wmTop{display:flex;gap:6px;align-items:center}.wmTop input{flex:1;min-width:0;font:inherit;font-weight:800;font-size:16px;background:#0f1d33;color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+#wm button{min-height:38px;border-radius:10px;border:1px solid var(--line);background:#132033;color:var(--ink);font:inherit;font-weight:800;font-size:13px;padding:4px 10px;white-space:nowrap;flex:none}
+#wm button.on{border-color:var(--gold);color:var(--gold)}#wm button.go{background:#15803d;border-color:#22c55e;color:#fff}
+.wmBox{flex:1;min-height:0;overflow:auto;border-radius:10px;background:#0b1830;display:flex;align-items:safe center;justify-content:center}
+#wmC{position:static;inset:auto;width:100%;height:auto;image-rendering:pixelated;touch-action:none;display:block;flex:none}
+.wmRow{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center}.wmRow::-webkit-scrollbar{display:none}
+.wmFree{flex:none;color:var(--muted);font-size:12px;font-weight:700;padding:0 6px}
+#watchBar{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom));z-index:4;display:flex;gap:6px;align-items:center;background:rgba(8,18,33,.92);border:1px solid var(--line);border-radius:14px;padding:6px 8px;color:var(--ink)}
+#watchBar.hidden{display:none}#watchBar b{font-size:13px;padding:0 4px}
+#watchBar button{min-width:40px;min-height:36px;border-radius:10px;border:1px solid var(--line);background:#132033;color:var(--ink);font-weight:800}
+#watchBar button.on{border-color:var(--gold);color:var(--gold)}
 #ov{position:fixed;inset:0;z-index:10;background:rgba(3,7,13,.78);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
 #ovc{background:#0d1726;border:1px solid var(--line);border-radius:20px;padding:18px 16px;width:100%;max-width:440px;max-height:calc(100% - 10px);overflow:auto;box-shadow:0 20px 60px rgba(0,0,0,.6)}
 #ovc h2{margin:0 0 4px;font-size:22px}
@@ -340,6 +353,35 @@ const WZ = (() => {
     const ids = (any ? sh.slice(1) : sh).map(j => "r_" + r + j);
     F("reg", "r_" + r + i, naam, icon, 40 + i * 4, any ? [] : ids, p.fx, p.info, Object.assign({ reg: r }, p.ex, any ? { any: ids } : {}));
   });
+  // uitbreiding: elke regionale boom krijgt een tweede deel (8 extra stappen na de eindfocus)
+  const RSHAPE2 = [[11], [11], [12], [13], [14, 15], [16], [16], [17, 18]];
+  const RTREE2 = {
+    weur: ["Europese markt|🛒|rate8", "NAVO-traditie|🛡️|def8", "Hogesnelheidslijnen|🚄|speed10", "Kerncentrales|⚛️|rate8 cap4", "Atlantische vloot|⚓|sea20", "Eurocorps|🎖️|atk8 cap6", "Gemeenschappelijke munt|💶|rate8 pool30", "Verenigd Europa|🌟|atk8 def8 rate8"],
+    scan: ["Noordpoolroutes|🧊|sea20", "Ijsbrekers|🚢|speed8", "Waterkracht|💧|rate10", "Sami-verkenners|🦌|def8", "Kustjagers|🛥️|sea15 atk4", "Totale verdediging|🏔️|def12", "Noordse Raad|🤝|cap10", "Rijk van het Noorderlicht|🌌|atk8 def8 rate6"],
+    oeur: ["Tankfabrieken|🏭|cap10", "Spoorlegers|🚂|speed10", "Gasnetwerk|🔥|rate10", "Winterlegers|❄️|def10", "Raketbrigades|🚀|atk10", "Volksmilitie|👥|cap8 pool30", "IJzeren gordijn|🧱|def10", "Oostblok|☭|atk8 def8 cap8"],
+    balk: ["Toerisme aan de kust|🏖️|rate8", "Grensforten|🏰|def10", "Bergjagers|🥾|atk8", "Zwarte Zee-havens|⚓|sea20", "Partizanenleger|🌲|def8 atk4", "Federatie|🤝|cap10", "Draak van de Balkan|🐉|atk10", "Heerser van twee zeeën|🌊|atk8 def8 sea10"],
+    mena: ["Zonnecentrales|☀️|rate10", "Ontziltingsfabrieken|💧|cap8", "Sultansgarde|🗡️|atk10", "Olie-embargo|🛢️|rate8 pool30", "Woestijnforten|🏰|def10", "Snelle colonnes|🏎️|speed12", "Liga van staten|🤝|cap10", "Rijk van de Halve Maan|🌙|atk10 def8 rate6"],
+    afr: ["Mobiel bankieren|📱|rate10", "Safari-verkenners|🦒|speed10", "Vredesmacht|🕊️|def10", "Mijnkonvooien|🚛|rate8 cap4", "Grote stuwdam|🌊|rate10", "Volkslegers|👥|cap10 pool30", "Afrikaanse Unie|🌍|def8 cap6", "Groot-Afrika|🦁|atk10 def8 rate6"],
+    caz: ["Nieuwe zijderoute|🛤️|rate10", "Gasleidingen|🔥|rate8", "Kaukasusjagers|🏔️|def10", "Steppetanks|🛡️|atk10", "Ruimtehaven|🚀|speed10", "Khanaatsraad|⛺|cap10", "Paardenvolk|🐎|speed8 atk4", "Groot Khanaat|🦅|atk10 def6 cap8"],
+    sazi: ["Ruimtevaartbureau|🚀|atk6 rate6", "Spoorwegnet|🚂|speed10", "Groene revolutie|🌾|rate10", "Himalaya-wacht|🏔️|def12", "Blauwwatervloot|⚓|sea20", "Callcenters|☎️|rate8 pool20", "Kernmacht|☢️|atk10", "Supermacht van Zuid-Azië|🐯|atk8 def8 rate8"],
+    oaz: ["Hogesnelheidstreinen|🚄|speed12", "Robotfabrieken|🤖|rate10 cap4", "Eilandketen|🏝️|sea15 def4", "Cyberleger|💻|atk8", "Zeldzame aarden|⛏️|rate10", "Volksleger|👥|cap12 pool30", "Hypersone raketten|🚀|atk10", "Hemelse rijk|🐉|atk10 def8 rate8"],
+    zoaz: ["Containerhavens|🚢|rate10", "Mekongdammen|🌊|rate8", "Junglecommando's|🌿|atk8 def4", "Eilandvloot|⛵|sea20", "Rijstschuur van Azië|🌾|cap10", "Halfgeleiders|💾|rate10", "ASEAN-verbond|🤝|def8 cap6", "Tijger van Azië|🐯|atk10 def8 rate6"],
+    nam: ["Snelwegennet|🛣️|speed10", "Silicon Valley|💻|rate12", "Kustwacht|🚨|def8 sea10", "Vliegdekschepen|🛳️|sea25", "Mariniers|🎖️|atk10", "Nationale Garde|🛡️|def10 cap4", "Ruimtevaart|🚀|atk6 rate6", "Hypermacht|🦅|atk10 def8 rate8"],
+    lat: ["Pan-Amerikaanse weg|🛣️|speed10", "Lithiummijnen|🔋|rate10", "Regenwoudwacht|🌳|def10", "Bevrijdingsbrigades|⚔️|atk10", "Panamakanaal|🚢|sea20", "Volksmilities|👥|cap10 pool30", "Mercosur|🤝|rate8 cap4", "Verenigd Zuid-Amerika|🌎|atk10 def8 rate6"],
+    eil: ["Onderzeeërbasis|🫧|sea20", "Kustforten|🏰|def10", "Toeristenparadijs|🏝️|rate10", "Mariniersbrigade|🎖️|atk10", "Diepzeehavens|⚓|rate8 sea10", "Eilandverbond|🤝|cap10", "Piratenvloot|🏴‍☠️|atk8 sea10", "Keizer der oceanen|🔱|atk10 def8 sea15"],
+  };
+  for (const [r, list] of Object.entries(RTREE2)) list.forEach((spec, i) => {
+    const [naam, icon, fxs] = spec.split("|"), p = parseFx(fxs), j = 12 + i;
+    F("reg", "r_" + r + j, naam, icon, 60 + i * 5, RSHAPE2[i].map(x => "r_" + r + x), p.fx, p.info, Object.assign({ reg: r }, p.ex));
+  });
+  // nieuw tabblad: de toekomst, voor iedereen
+  const FUT = [
+    ["f_comp", "Computers", "💻", [], "rate8"], ["f_raket", "Raketten", "🚀", ["f_comp"], "atk8"], ["f_sat", "Satellieten", "🛰️", ["f_comp"], "speed10"],
+    ["f_drone", "Drones", "🛸", ["f_raket"], "atk8 speed5"], ["f_cyber", "Cyberoorlog", "🦠", ["f_comp"], "atk6 def6"], ["f_gps", "GPS-precisie", "🎯", ["f_sat"], "atk8"],
+    ["f_ai", "Kunstmatige intelligentie", "🤖", ["f_cyber", "f_gps"], "rate10 atk6"], ["f_fusie", "Kernfusie", "☀️", ["f_ai"], "rate12 cap6"], ["f_schild", "Raketschild", "🛡️", ["f_raket", "f_sat"], "def15"],
+    ["f_hyper", "Hypersone wapens", "⚡", ["f_drone"], "atk12"], ["f_robot", "Robotleger", "🦾", ["f_ai", "f_drone"], "cap10 atk8"], ["f_ruimte", "Ruimtevloot", "🌌", ["f_fusie", "f_hyper"], "sea20 speed10"],
+    ["f_maan", "Maanbasis", "🌙", ["f_ruimte"], "pool50 rate8"], ["f_wereld", "Wereldmacht van de toekomst", "🌍", ["f_robot", "f_maan", "f_schild"], "atk12 def12 rate12"]];
+  FUT.forEach(([k, naam, icon, req, fxs], i) => { const p = parseFx(fxs); F("fut", k, naam, icon, 55 + i * 4, req, p.fx, p.info, p.ex); });
   // eigen tak voor nog veel meer landen: 4 stappen (1 → 2,3 → 4)
   const SIG = {
     "Zwitserland": ["Alpenreduit|🏔️|def15", "Zwitserse banken|🏦|rate10 pool30", "Neutraliteit|🕊️|def8 cap6", "Militieleger|🎯|cap12 atk6"],
@@ -882,7 +924,7 @@ const WZ = (() => {
     const rest = fo.queue.filter(x => x !== k); fo.queue = [];
     for (const x of rest) if (canQueue(s.nations[id], x)) fo.queue.push(x);
   }
-  function startFocus(s, id, k) { const n = s.nations[id]; if (!focusOk(n, k)) return false; n.focus.cur = k; n.focus.left = FOCUS[k].tijd * (n.bot ? DIFF[s.diff].ftime : 1); return true; }
+  function startFocus(s, id, k) { const n = s.nations[id]; if (!focusOk(n, k)) return false; n.focus.cur = k; n.focus.left = FOCUS[k].tijd * (n.bot ? DIFF[s.diff].ftime * 0.7 : 0.55); return true; }
 
   // ---------- bekende landkleuren (HOI/RoFront-achtig) ----------
   const KNOWN = {
@@ -1501,6 +1543,13 @@ const WZ = (() => {
     for (const n of s.nations) if (n && n.alive && n.bot) { n.think -= dt; if (n.think <= 0) { n.think = D.think * (0.7 + Math.random() * 0.6); bot(w, s, n); } }
     // einde
     const me = s.nations[s.me];
+    if (s.watch) { // simulatie: niemand is de speler, het eerste land dat zijn doel haalt wint
+      const alive = s.nations.filter(n => n && n.alive && !n.overlord);
+      if (me && !me.alive && alive.length) s.me = alive.reduce((a, b) => a.tiles > b.tiles ? a : b).id;
+      for (const n of alive) if (realTiles(s, n.id) / w.landN >= (n.goal || 0.7)) { s.over = "sim"; s.winner = n.id; break; }
+      if (!s.over && alive.length <= 1) { s.over = "sim"; s.winner = alive[0] ? alive[0].id : 0; }
+      return s.ev;
+    }
     if (me && !me.alive) { s.over = "lost"; }
     else if (me) {
       if (realTiles(s, s.me) / w.landN >= me.goal) { s.over = "won"; s.winner = s.me; }
@@ -2170,9 +2219,14 @@ function drawFlag(g, name, W, H) {
     else if (em === "ster") fStar(g, ex, ey, m * 0.28, ec);
     else if (em === "maan") { g.fillStyle = ec; g.beginPath(); g.arc(ex, ey, m * 0.24, 0, 7); g.fill(); g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(ex + m * 0.08, ey, m * 0.2, 0, 7); g.fill(); g.globalCompositeOperation = "source-over"; fStar(g, ex + m * 0.2, ey, m * 0.08, ec); }
     else if (em === "sterren") for (let i = 0; i < 5; i++) { const a = -Math.PI / 2 + i * Math.PI * 2 / 5; fStar(g, ex + Math.cos(a) * m * 0.22, ey + Math.sin(a) * m * 0.22, m * 0.08, ec); }
+    else if (em === "zon") { g.fillStyle = ec; g.beginPath(); g.arc(ex, ey, m * 0.12, 0, 7); g.fill(); for (let i = 0; i < 12; i++) { const a = i * Math.PI / 6; g.beginPath(); g.moveTo(ex + Math.cos(a - 0.12) * m * 0.15, ey + Math.sin(a - 0.12) * m * 0.15); g.lineTo(ex + Math.cos(a) * m * 0.27, ey + Math.sin(a) * m * 0.27); g.lineTo(ex + Math.cos(a + 0.12) * m * 0.15, ey + Math.sin(a + 0.12) * m * 0.15); g.fill(); } }
+    else if (em === "schild") { const s2 = m * 0.26; g.fillStyle = ec; g.beginPath(); g.moveTo(ex - s2 * 0.8, ey - s2); g.lineTo(ex + s2 * 0.8, ey - s2); g.lineTo(ex + s2 * 0.8, ey); g.quadraticCurveTo(ex + s2 * 0.7, ey + s2 * 0.75, ex, ey + s2 * 1.05); g.quadraticCurveTo(ex - s2 * 0.7, ey + s2 * 0.75, ex - s2 * 0.8, ey); g.closePath(); g.fill(); g.strokeStyle = "rgba(0,0,0,.35)"; g.lineWidth = m * 0.02; g.stroke(); }
+    else if (em === "kruisje") { g.fillStyle = ec; const a = m * 0.24, b = m * 0.07; g.fillRect(ex - b, ey - a, b * 2, a * 2); g.fillRect(ex - a, ey - b, a * 2, b * 2); }
+    else if (em && em.startsWith("e:")) { g.save(); g.font = `${Math.round(m * 0.5)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(em.slice(2), ex, ey + m * 0.03); g.restore(); }
     else if (em === "kroon") { g.fillStyle = ec; const s2 = m * 0.22; g.beginPath(); g.moveTo(ex - s2, ey + s2 * 0.6); g.lineTo(ex - s2, ey - s2 * 0.5); g.lineTo(ex - s2 * 0.5, ey); g.lineTo(ex, ey - s2 * 0.8); g.lineTo(ex + s2 * 0.5, ey); g.lineTo(ex + s2, ey - s2 * 0.5); g.lineTo(ex + s2, ey + s2 * 0.6); g.fill(); }
+    if (d[5]) { const im = flagImg(d[5]); if (im.complete && im.naturalWidth) g.drawImage(im, 0, 0, W, H); }
   }
-  else if (t === "eagle") { // [bg of strepen, kleur adelaar, dubbelkoppig]
+    else if (t === "eagle") { // [bg of strepen, kleur adelaar, dubbelkoppig]
     if (Array.isArray(d[1])) stripes(d[1], null, d[4] === "v"); else { g.fillStyle = d[1]; g.fillRect(0, 0, W, H); }
     fEagle(g, W / 2, H * 0.5, Math.min(W, H) * 0.85, d[2], d[3]);
   }
@@ -2315,7 +2369,7 @@ async function loadKlimaat() {
   return KLIM;
 }
 function klimaat(lat, lon) {
-  const K = KLIM; if (!K) return null;
+  const K = KLIM; if (!K || (mapId && mapId.startsWith("eigen_"))) return null;
   const x0 = Math.floor((lon + 180) * 2), y0 = Math.floor((89.999 - lat) * 2);
   for (let r = 0; r <= 3; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     if (Math.max(Math.abs(dx), Math.abs(dy)) !== r) continue;
@@ -2575,6 +2629,7 @@ cv.addEventListener("wheel", e => { e.preventDefault(); const f = Math.exp(-e.de
 function tap(cx, cy) {
   if (picking) { const p = provAt(cx, cy); if (p >= 0) { if (s.mode === "spawn") spawnCard(p); else pickCard(s.owner[p], p); } return; }
   if (!s || s.over) return;
+  if (s.watch) { const p = provAt(cx, cy); if (p >= 0 && s.owner[p]) watchCard(p); else hideCard(); return; }
   if (deal) { const p = provAt(cx, cy); if (p >= 0) dealTap(p); return; }
   if (lineM) return;
   const a = hitArmy(cx, cy, false);
@@ -2779,6 +2834,7 @@ $("card").addEventListener("click", e => {
   const q = e.target.closest("[data-q]"); if (q && card) { const k = q.closest(".trp").dataset.k; setFrac(+q.dataset.q / 100, k); return; }
   const b = e.target.closest("[data-a]"); if (!b || !card) return; const act = b.dataset.a, c = card;
   if (act === "x") { sel = null; hideCard(); return; }
+  if (c.watch) return;
   if (act === "play") { startAs(c.pick); return; }
   if (act === "spawn") { const r = WZ.spawnPlayer(w, s, c.spawn, regionName(c.spawn)); if (!r.ok) { toast("❌ " + r.err); return; } startAs(r.id, true); return; }
   const me = s.nations[s.me];
@@ -2911,7 +2967,10 @@ function menu(resumeData) {
     <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 Alle continenten in groot formaat op één wereldkaart · ~2200 provincies · lange potjes</div>
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <button class="big ${resumeData ? "" : "red"}" id="mGo" type="button">${settings.mode === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"}</button>
+    <button class="big" id="mWorld" type="button" style="min-height:48px">🛠️ Wereldmaker · eigen kaart, landen en simulatie</button>
     <button class="big" id="mHelp" type="button" style="min-height:44px;font-size:14px">❔ Hoe speel je?</button>`);
+  lastResume = resumeData; watchBar();
+  $("mWorld").onclick = () => worldsPanel();
   bindOpts("oMode", v => { settings.mode = v; keepSet(); $("botsBox").classList.toggle("hidden", v !== "spawn"); $("yearBox").classList.toggle("hidden", v === "spawn"); $("histBox").classList.toggle("hidden", v === "spawn" || !(settings.year === "1914" || settings.year === "1936")); $("mGo").textContent = v === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"; });
   bindOpts("oBots", v => { settings.bots = v; keepSet(); });
   const histVis = () => $("histBox").classList.toggle("hidden", settings.mode === "spawn" || !(settings.year === "1914" || settings.year === "1936"));
@@ -2925,6 +2984,7 @@ function menu(resumeData) {
 const HELP = `<div class="help">
   <div class="st"><i>🌱</i><div><b>Startplek (RoFront):</b> de kaart begint leeg. Kies een plek in het niemandsland en breid uit, provincie voor provincie. De eerste minuten heb je startbescherming.</div></div>
   <div class="st"><i>🌱</i><div><b>Uitbreiden:</b> tik op niemandsland en je troepen trekken er meteen heen. Het land kleurt pixel voor pixel. Hoeveel troepen gaan stel je onderin in.</div></div>
+  <div class="st"><i>🛠️</i><div><b>Wereldmaker:</b> in het menu maak je je eigen wereld. Teken land en zee, maak landen met een eigen naam, kleur en vlag (met emblemen of zelf getekend), of laat het spel het land verdelen. Speel er daarna zelf op, of start een 👁️ simulatie en kijk wie wint.</div></div>
   <div class="st"><i>🤝</i><div><b>Handel en ultimatums:</b> tik op een provincie van een ander land. Bij 🤝 Handel kies je zelf welke provincies je wilt krijgen en geven, plus troepen erbij. Met ✂️ Halve provincie eis je het deel aan jouw kant. Met ✏️ Lijn-ultimatum trek je zelf een nieuwe grens.</div></div>
   <div class="st"><i>⚜️</i><div><b>Regering (🏛️):</b> met politieke macht kies je een leider, huur je adviseurs en generaals. Koppel een generaal aan een leger via het legerkaartje. Op je eigen provincies bouw je fabrieken, bunkers en marinebases.</div></div>
   <div class="st"><i>👑</i><div><b>Vazallen:</b> eis van een zwakker land dat het jouw vazal wordt. Het bestaat door, maar telt mee voor jouw deel van de kaart, betaalt je troepen en vecht met je mee. Later kun je het inlijven.</div></div>
@@ -2971,6 +3031,7 @@ const EVENTS = [
 const REVOLT_EV = ["🔥 Onrust in de provincies", "Opstandelingen grijpen naar de wapens. Je stabiliteit is laag!", ["Stuur troepen", { pool: -0.2, stab: 6 }, "−20% reserve, +6 stabiliteit"], ["Laat ze gaan", { lose: 1, stab: 5 }, "je verliest een provincie, +5 stabiliteit"]];
 let nextEv = 70 + Math.random() * 40;
 function maybeHist() {
+  if (s && s.watch) { s.histPend = []; return; }
   if (!s || s.over || picking || !s.histPend || !s.histPend.length || !$("ov").classList.contains("hidden")) return;
   const h = s.histPend[0]; paused = true; hideCard();
   ov(`<h2>📜 Historisch moment</h2><p style="font-size:13px;color:var(--gold);font-weight:800">${E(h.datum)}</p>
@@ -2981,6 +3042,7 @@ function maybeHist() {
     toast(b.dataset.hs === "1" ? "📜 " + (h2 && h2.kind === "war" ? "Oorlog! Val nu aan." : "Uitgevoerd.") : "🎲 Je schrijft je eigen geschiedenis."); $("ovc").onclick = null; resumePlay(); };
 }
 function maybeReq() {
+  if (s && s.watch) { s.pendReq = null; return; }
   if (!s || s.over || picking || !s.pendReq || !$("ov").classList.contains("hidden")) return;
   const r = s.pendReq, B = s.nations[r.id]; if (!B || !B.alive) { s.pendReq = null; return; }
   paused = true; hideCard();
@@ -3022,7 +3084,7 @@ function maybeReq() {
     $("ovc").onclick = null; resumePlay(); };
 }
 function maybeEvent() {
-  if (!s || s.over || picking || paused || !$("ov").classList.contains("hidden") || s.t < nextEv || s.mode === undefined) return;
+  if (!s || s.over || picking || paused || s.watch || !$("ov").classList.contains("hidden") || s.t < nextEv || s.mode === undefined) return;
   const me = s.nations[s.me]; if (!me || !me.alive) return;
   nextEv = s.t + 80 + Math.random() * 50;
   const ev = (me.stab ?? 60) < 35 && Math.random() < 0.6 ? REVOLT_EV : EVENTS[(Math.random() * EVENTS.length) | 0];
@@ -3074,7 +3136,7 @@ function intPanel(tab) {
 }
 // leider kiezen bij de start (gratis)
 function leaderPick() {
-  if (!s || s.over || picking || !$("ov").classList.contains("hidden")) return;
+  if (!s || s.over || picking || s.watch || !$("ov").classList.contains("hidden")) return;
   const me = s.nations[s.me]; if (!me || !me.alive || me.leaderChosen) return; paused = true; hideCard();
   ov(`<h2>👤 Kies je leider</h2><p>Wie gaat ${E(me.name)} leiden? Elke leider geeft een eigen bonus. Later wisselen kost politieke macht.</p>
     ${WZ.leaderOptions(me).map(o => { const X = WZ.LEADERS[o.type]; return `<div class="fm"><div class="t"><span style="font-size:30px">${X.icon}</span><div><b>${E(X.naam)} ${E(o.naam)}</b><small>${E(X.info)}</small></div></div><button type="button" data-lp="${o.type}">Kies deze leider</button></div>`; }).join("")}`);
@@ -3125,38 +3187,66 @@ function flagPanel() {
 // ---------- vlaggenmaker ----------
 const PAL = ["#fff", "#000", "#C8102E", "#8B0000", "#FF7F00", "#FFD700", "#009739", "#0B5D1E", "#5EB6E4", "#0047AB", "#001F5B", "#7B2D8E", "#8B4513", "#808080"];
 let ed = null;
+// ---------- vlaggenmaker (ook voor eigen landen) ----------
+const EMB = [["geen", "Geen"], ["ster", "⭐ Ster"], ["sterren", "✨ 5 sterren"], ["schijf", "● Schijf"], ["maan", "☪️ Maan"], ["kroon", "👑 Kroon"], ["zon", "☀️ Zon"], ["schild", "🛡️ Schild"], ["kruisje", "✚ Kruisje"],
+  ...["🦅", "🦁", "🐉", "🐻", "🐺", "🐍", "🦄", "⚔️", "🔱", "⚓", "🌲", "🍁", "🌹", "🕊️", "🏰", "⚡", "🔥", "💀", "🌙", "🗡️"].map(e => ["e:" + e, e])];
+const FIMG = {};
+function flagImg(src) { let im = FIMG[src]; if (!im) { im = FIMG[src] = new Image(); im.onload = () => { for (const k in flagURLs) delete flagURLs[k]; if (wm) { wmLanden(); } if (s) { updFlags(true); setHudFlag && s.nations[s.me] && setHudFlag(); } }; im.src = src; } return im; }
+function preloadFlagImgs(defs) { return Promise.all(defs.filter(d => d && d[0] === "cu" && d[5]).map(d => new Promise(r => { const im = flagImg(d[5]); if (im.complete) r(); else { im.addEventListener("load", r); im.addEventListener("error", r); } }))); }
+let fed = null;
+function flagEditor(o) {
+  // o: { title, name, def, nameLabel, onSave(def, name), onBack }
+  if (!fed) { const d = o.def && o.def[0] === "cu" ? o.def : null; fed = { pat: d ? d[1] : "h3", c: d ? d[2].slice() : ["#C8102E", "#fff", "#0047AB"], em: d ? d[3] : "geen", ec: d ? d[4] : "#FFD700", slot: 0, name: o.name || "", draw: d ? d[5] || null : null, pen: false, pc: "#000", ps: 6 }; }
+  const dc = document.createElement("canvas"); dc.width = 150; dc.height = 100; const dg = dc.getContext("2d");
+  if (fed.draw) { const im = flagImg(fed.draw); if (im.complete) dg.drawImage(im, 0, 0, 150, 100); else im.addEventListener("load", () => { dg.drawImage(im, 0, 0, 150, 100); upd(); }); }
+  let drawn = !!fed.draw;
+  const def = (full) => ["cu", fed.pat, fed.c.slice(), fed.em, fed.ec, full && drawn ? dc.toDataURL("image/png") : null];
+  ov(`<h2>${o.title || "🎨 Vlag maken"}</h2><p>Kies een patroon, kleuren en een embleem. Of teken er zelf op met ✏️ Tekenen.</p>
+    <div class="fe"><div style="height:180px;display:flex;justify-content:center"><canvas id="feC" width="300" height="200" style="width:270px;height:180px;touch-action:none;border-radius:6px"></canvas></div>
+    <div class="opts" id="fePen"><button type="button" data-pm="0" class="${fed.pen ? "" : "on"}">👆 Kiezen</button><button type="button" data-pm="1" class="${fed.pen ? "on" : ""}">✏️ Tekenen</button><button type="button" data-pm="g">🩹 Gum</button><button type="button" data-pm="w">🧽 Tekening wissen</button></div>
+    ${o.nameLabel === false ? "" : `<div><div class="lab" style="margin-top:0">${o.nameLabel || "Naam van je land"}</div><input type="text" id="feN" maxlength="32" value="${E(fed.name)}"></div>`}
+    <div><div class="lab" style="margin-top:0">Patroon</div>${opts("feP", [["h3", "☰ 3 liggend"], ["h2", "▭ 2 liggend"], ["v3", "▥ 3 staand"], ["v2", "◫ 2 staand"], ["nordic", "✚ Noords kruis"], ["kruis", "➕ Kruis"], ["driehoek", "◀ Driehoek"], ["diagonaal", "◩ Diagonaal"], ["rand", "▣ Rand"], ["effen", "■ Effen"]], fed.pat)}</div>
+    <div><div class="lab" style="margin-top:0">Embleem</div>${opts("feE", EMB, fed.em)}</div>
+    <div><div class="lab" style="margin-top:0">Kleuren · tik eerst op wat je wilt kleuren</div>
+      <div class="slot">${[0, 1, 2].map(i => `<button type="button" data-sl="${i}" class="${fed.slot === i ? "on" : ""}"><i style="background:${fed.c[i]}"></i>Kleur ${i + 1}</button>`).join("")}<button type="button" data-sl="3" class="${fed.slot === 3 ? "on" : ""}"><i style="background:${fed.ec}"></i>Embleem</button><button type="button" data-sl="4" class="${fed.slot === 4 ? "on" : ""}"><i style="background:${fed.pc}"></i>Pen</button></div>
+      <div class="pal" style="margin-top:8px">${PAL.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="kleur"></button>`).join("")}<input type="color" id="feCol" aria-label="eigen kleur" style="width:34px;height:34px;border:0;padding:0;background:none"></div></div>
+    </div>
+    <button class="big red" id="feS" type="button" style="margin-top:12px">✔️ Opslaan</button>
+    <button class="big" id="feX" type="button" style="min-height:44px;font-size:14px">Terug</button>`);
+  const cv2 = $("feC"), g2 = cv2.getContext("2d");
+  const draw = () => { const d = def(); d[5] = null; FL["__ed"] = d; delete flagURLs["__ed"]; g2.clearRect(0, 0, 300, 200); drawFlag(g2, "__ed", 300, 200); if (drawn) g2.drawImage(dc, 0, 0, 300, 200); };
+  const upd = () => draw(); upd();
+  bindOpts("feP", v => { fed.pat = v; upd(); }); bindOpts("feE", v => { fed.em = v; upd(); });
+  if ($("feN")) $("feN").oninput = e => { fed.name = e.target.value; };
+  let erase = false, last = null;
+  $("fePen").onclick = e => { const b = e.target.closest("[data-pm]"); if (!b) return; const m = b.dataset.pm;
+    if (m === "w") { dg.clearRect(0, 0, 150, 100); drawn = false; upd(); return; }
+    fed.pen = m !== "0"; erase = m === "g"; $("fePen").querySelectorAll("[data-pm]").forEach(x => x.classList.toggle("on", x === b)); if (fed.pen && !erase) { fed.slot = 4; $("ovc").querySelectorAll("[data-sl]").forEach(x => x.classList.toggle("on", x.dataset.sl === "4")); } };
+  const pos = e => { const r = cv2.getBoundingClientRect(); return [(e.clientX - r.left) / r.width * 150, (e.clientY - r.top) / r.height * 100]; };
+  const line = (a, b) => { dg.save(); dg.globalCompositeOperation = erase ? "destination-out" : "source-over"; dg.strokeStyle = fed.pc; dg.lineWidth = erase ? 10 : fed.ps / 2; dg.lineCap = "round"; dg.beginPath(); dg.moveTo(a[0], a[1]); dg.lineTo(b[0] + 0.01, b[1]); dg.stroke(); dg.restore(); drawn = true; };
+  cv2.onpointerdown = e => { if (!fed.pen) return; cv2.setPointerCapture(e.pointerId); last = pos(e); line(last, last); upd(); };
+  cv2.onpointermove = e => { if (!fed.pen || !last) return; const p = pos(e); line(last, p); last = p; upd(); };
+  cv2.onpointerup = cv2.onpointercancel = () => { last = null; };
+  const setCol = c => { if (fed.slot === 3) fed.ec = c; else if (fed.slot === 4) fed.pc = c; else fed.c[fed.slot] = c; const b = $("ovc").querySelector(`[data-sl="${fed.slot}"] i`); if (b) b.style.background = c; upd(); };
+  $("feCol").oninput = e => setCol(e.target.value);
+  $("ovc").onclick = e => {
+    const sl = e.target.closest("[data-sl]"); if (sl) { fed.slot = +sl.dataset.sl; $("ovc").querySelectorAll("[data-sl]").forEach(x => x.classList.toggle("on", x === sl)); return; }
+    const c = e.target.closest("[data-c]"); if (c) setCol(c.dataset.c);
+  };
+  $("feS").onclick = () => { const d = def(true); if (d[5]) flagImg(d[5]); delete FL["__ed"]; const nm2 = (fed.name || "").trim().slice(0, 32); fed = null; $("ovc").onclick = null; o.onSave(d, nm2); };
+  $("feX").onclick = () => { delete FL["__ed"]; fed = null; $("ovc").onclick = null; o.onBack(); };
+}
 function flagMaker() {
   const me = s.nations[s.me];
-  if (!ed) { const d = me.flagDef && me.flagDef[0] === "cu" ? me.flagDef : null; ed = { pat: d ? d[1] : "h3", c: d ? d[2].slice() : ["#C8102E", "#fff", "#0047AB"], em: d ? d[3] : "geen", ec: d ? d[4] : "#FFD700", slot: 0, name: me.name }; }
-  const def = () => ["cu", ed.pat, ed.c.slice(), ed.em, ed.ec];
-  ov(`<h2>🎨 Eigen vlag maken</h2><p>Kies een patroon, de kleuren en een embleem. Je kunt je land ook een nieuwe naam geven.</p>
-    <div class="fe"><div style="height:180px;display:flex;justify-content:center"><canvas id="feC" width="300" height="200" style="width:270px;height:180px"></canvas></div>
-    <div><div class="lab" style="margin-top:0">Naam van je land</div><input type="text" id="feN" maxlength="32" value="${E(ed.name)}"></div>
-    <div><div class="lab" style="margin-top:0">Patroon</div>${opts("feP", [["h3", "☰ 3 liggend"], ["h2", "▭ 2 liggend"], ["v3", "▥ 3 staand"], ["v2", "◫ 2 staand"], ["nordic", "✚ Noords kruis"], ["kruis", "➕ Kruis"], ["driehoek", "◀ Driehoek"], ["diagonaal", "◩ Diagonaal"], ["rand", "▣ Rand"], ["effen", "■ Effen"]], ed.pat)}</div>
-    <div><div class="lab" style="margin-top:0">Embleem</div>${opts("feE", [["geen", "Geen"], ["ster", "⭐ Ster"], ["sterren", "✨ 5 sterren"], ["schijf", "● Schijf"], ["maan", "☪️ Maan"], ["kroon", "👑 Kroon"]], ed.em)}</div>
-    <div><div class="lab" style="margin-top:0">Kleuren · tik eerst op wat je wilt kleuren</div>
-      <div class="slot">${[0, 1, 2].map(i => `<button type="button" data-sl="${i}" class="${ed.slot === i ? "on" : ""}"><i style="background:${ed.c[i]}"></i>Kleur ${i + 1}</button>`).join("")}<button type="button" data-sl="3" class="${ed.slot === 3 ? "on" : ""}"><i style="background:${ed.ec}"></i>Embleem</button></div>
-      <div class="pal" style="margin-top:8px">${PAL.map(c => `<button type="button" data-c="${c}" style="background:${c}" aria-label="kleur"></button>`).join("")}</div></div>
-    </div>
-    <button class="big red" id="feS" type="button" style="margin-top:12px">✔️ Opslaan en gebruiken</button>
-    <button class="big" id="feX" type="button" style="min-height:44px;font-size:14px">Terug</button>`);
-  const draw = () => { const g = $("feC").getContext("2d"); g.clearRect(0, 0, 300, 200); drawFlag(g, "__ed", 300, 200); };
-  FL["__ed"] = def(); draw();
-  const upd = () => { FL["__ed"] = def(); draw(); };
-  bindOpts("feP", v => { ed.pat = v; upd(); }); bindOpts("feE", v => { ed.em = v; upd(); });
-  $("feN").oninput = e => { ed.name = e.target.value; };
-  $("ovc").onclick = e => {
-    const sl = e.target.closest("[data-sl]"); if (sl) { ed.slot = +sl.dataset.sl; $("ovc").querySelectorAll("[data-sl]").forEach(x => x.classList.toggle("on", x === sl)); return; }
-    const c = e.target.closest("[data-c]"); if (c) { if (ed.slot === 3) ed.ec = c.dataset.c; else ed.c[ed.slot] = c.dataset.c; const b = $("ovc").querySelector(`[data-sl="${ed.slot}"] i`); if (b) b.style.background = c.dataset.c; upd(); }
-  };
-  $("feS").onclick = () => {
-    const nm2 = (ed.name || "").trim().slice(0, 32) || me.name, key = "★ " + nm2, d = def();
-    FL[key] = d; delete flagURLs[key]; delete FL["__ed"];
-    let saved = {}; try { saved = JSON.parse(localStorage.getItem("wwz2flags") || "{}"); } catch (e) { } saved[key] = d; try { localStorage.setItem("wwz2flags", JSON.stringify(saved)); } catch (e) { }
-    me.flag = key; me.flagDef = d; me.name = nm2; labelT = -9; setMyName(nm2); setHudFlag(); updMyFlag(true); save();
-    toast(`🎨 ${nm2} heeft een nieuwe vlag!`); ed = null; $("ovc").onclick = null; resumePlay();
-  };
-  $("feX").onclick = () => { delete FL["__ed"]; ed = null; flagPanel(); };
+  flagEditor({ title: "🎨 Eigen vlag maken", name: me.name, def: me.flagDef,
+    onSave: (d, nm2) => {
+      nm2 = nm2 || me.name; const key = "★ " + nm2;
+      FL[key] = d; delete flagURLs[key];
+      let saved = {}; try { saved = JSON.parse(localStorage.getItem("wwz2flags") || "{}"); } catch (e) { } saved[key] = d; try { localStorage.setItem("wwz2flags", JSON.stringify(saved)); } catch (e) { }
+      me.flag = key; me.flagDef = d; me.name = nm2; labelT = -9; setMyName(nm2); setHudFlag(); updMyFlag(true); save();
+      toast(`🎨 ${nm2} heeft een nieuwe vlag!`); resumePlay();
+    },
+    onBack: () => flagPanel() });
 }
 function startAs(id, spawned) {
   nextEv = (s ? s.t : 0) + 70 + Math.random() * 40;
@@ -3205,6 +3295,8 @@ function facPanel() {
 function end() {
   save(); clearSave(); hideCard(); sel = null; $("alert").classList.add("hidden");
   const me = s.nations[s.me], t = Math.round(s.t), dur = t < 60 ? t + " seconden" : Math.floor(t / 60) + " minuten";
+  if (s.over === "sim") { const W2 = s.nations[s.winner], wid = s.world; ov(`<h2 class="big">🏆 ${E(W2 ? W2.name : "?")} wint!</h2><p>De simulatie van ${E(s.worldName || "je wereld")} is klaar na ${dur} speeltijd. ${W2 ? E(W2.name) + " beheerst " + (WZ.share(w, s, W2.id) * 100).toFixed(0) + "% van de kaart." : ""}</p><button class="big red" id="eA" type="button">🔁 Nog een keer</button><button class="big" id="eN" type="button">Menu</button>`);
+    $("eA").onclick = () => { loadWorlds(); const wd = worlds.find(x => x.id === wid); if (wd) playWorld(wd, true); else menu(null); }; $("eN").onclick = () => menu(null); watchBar(); return; }
   if (s.over === "won") ov(`<h2 class="big">🏆 OVERWINNING!</h2><p>${E(me.name)} beheerst ${(WZ.share(w, s, s.me) * 100).toFixed(1)}% van de kaart na ${dur}.</p><p>${s.diff === "relaxed" ? "Klaar voor Standaard?" : s.diff === "standaard" ? "Durf je Brutaal?" : "Respect. Dit is het zwaarste niveau."}</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
   else if (!me.alive) ov(`<h2 class="big">☠️ JE BENT GEËLIMINEERD</h2><p>${me.killedBy ? E(nm(me.killedBy)) + " heeft je laatste provincie veroverd." : "Je laatste provincie is gevallen."}</p><p>Je hield het ${dur} vol.</p><p>Tip: zet aan het begin je legers aan de grens, en verdedig je hoofdstad.</p><button class="big red" id="eN" type="button">Revanche</button>`);
   else ov(`<h2 class="big">💀 VERLOREN</h2><p>${E(nm(s.winner))} heeft ${(WZ.share(w, s, s.winner) * 100).toFixed(0)}% van de kaart veroverd.</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
@@ -3213,7 +3305,7 @@ function end() {
 $("bPause").onclick = () => { if (!s || s.over) return; paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; toast(paused ? "⏸ Gepauzeerd" : "▶ Verder"); };
 $("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel;
 let focusTab = "nat", focusSnooze = -1;
-const FTABS = [["nat", "🏳️ Nationaal"], ["reg", "🗺️ Regio"], ["pol", "🏛️ Politiek"], ["ind", "🏭 Industrie"], ["eco", "💰 Economie"], ["tech", "🔬 Onderzoek"], ["leger", "🪖 Leger"], ["lucht", "✈️ Lucht"], ["vloot", "⚓ Vloot"], ["log", "🚂 Logistiek"], ["dipl", "🌐 Diplomatie"]];
+const FTABS = [["nat", "🏳️ Nationaal"], ["reg", "🗺️ Regio"], ["pol", "🏛️ Politiek"], ["ind", "🏭 Industrie"], ["eco", "💰 Economie"], ["tech", "🔬 Onderzoek"], ["leger", "🪖 Leger"], ["lucht", "✈️ Lucht"], ["vloot", "⚓ Vloot"], ["log", "🚂 Logistiek"], ["fut", "🚀 Toekomst"], ["dipl", "🌐 Diplomatie"]];
 function focusPanel() {
   if (!s || s.over || picking) return; paused = true; $("bPause").textContent = "▶"; hideCard();
   const me = s.nations[s.me], fo = me.focus, tag = WZ.natTag(me);
@@ -3246,15 +3338,223 @@ const mapCache = {}, mapG = {};
 const mapKey = () => settings.map === "mega" ? "wereld-mega" : settings.map + "-" + settings.size;
 async function loadMap(id) {
   $("loading").classList.remove("hidden");
+  if (id.startsWith("eigen_") && !mapG[id]) { loadWorlds(); const wd = worlds.find(x => "eigen_" + x.id + "-normaal" === id); if (wd) mapG[id] = buildG(wd).G; }
   if (!mapCache[id] || mapCache[id]._mut) { const G = mapG[id] || (mapG[id] = await (await fetch("maps/" + id + ".json")).json()); mapCache[id] = WZ.makeWorld(G, id.split("-")[1]); }
   w = mapCache[id]; mapId = id; W = w.W; H = w.H; N = w.N; pBox.clear(); sOrd.clear(); sieged = new Set();
   off = document.createElement("canvas"); off.width = W; off.height = H; octx = off.getContext("2d"); img = octx.createImageData(W, H); px = img.data;
   await loadKlimaat(); makeTerrain(); $("loading").classList.add("hidden");
 }
 
+// ---------- Wereldmaker: eigen kaart, eigen landen, eigen simulatie ----------
+const WM_W = 320, WM_H = 200, WSEA = 255, WFREE = 254;
+let worlds = [], wm = null;
+function loadWorlds() { try { worlds = JSON.parse(localStorage.getItem("wwz2worlds") || "[]"); } catch (e) { worlds = []; } }
+async function saveWorlds() {
+  try { localStorage.setItem("wwz2worlds", JSON.stringify(worlds)); } catch (e) { toast("⚠️ Opslaan op dit apparaat lukt niet (te vol)"); }
+  if (db && uid) try { await db.doc("data/users/" + uid + "/wwz2worlds").set({ list: JSON.stringify(worlds), at: new Date().toISOString() }); } catch (e) { }
+}
+function rleEnc(g) { const out = []; let v = g[0], n = 0; for (let i = 0; i <= g.length; i++) { if (i < g.length && g[i] === v && n < 65535) n++; else { out.push(v, n); if (i < g.length) { v = g[i]; n = 1; } } } const u = new Uint16Array(out); let b = ""; const by = new Uint8Array(u.buffer); for (let i = 0; i < by.length; i++) b += String.fromCharCode(by[i]); return btoa(b); }
+function rleDec(str, N) { const bin = Uint8Array.from(atob(str), c => c.charCodeAt(0)), r = new Uint16Array(bin.buffer); const g = new Uint8Array(N).fill(WSEA); let p = 0; for (let k = 0; k < r.length; k += 2) { g.fill(r[k], p, p + r[k + 1]); p += r[k + 1]; } return g; }
+const SYL = ["Ka", "Mor", "Vel", "Dra", "Zan", "Tha", "Ri", "Or", "Bel", "Na", "Gor", "Lu", "Ves", "Ar", "Kel", "Sy", "Tor", "Ul", "Ber", "Ila", "Fen", "Qua", "Ro", "Sel", "Mar", "Vo", "Ky", "Eld", "Bra", "Om"];
+const SUF = ["ia", "ar", "heim", "stan", "land", "ora", "is", "eth", "onië", "burg", "ië", "ova", "rijk", "mar", "dor", "ania", "oen"];
+function fantasyName(taken) { for (let t = 0; t < 50; t++) { const n = SYL[(Math.random() * SYL.length) | 0] + (Math.random() < 0.4 ? SYL[(Math.random() * SYL.length) | 0].toLowerCase() : "") + SUF[(Math.random() * SUF.length) | 0]; if (!taken.has(n)) return n; } return "Land " + (taken.size + 1); }
+function hsl2hex(h, s2, l) { const f = n => { const k = (n + h / 30) % 12, a = s2 * Math.min(l, 1 - l), c = l - a * Math.max(-1, Math.min(k - 3, 9 - k, 1)); return Math.round(c * 255).toString(16).padStart(2, "0"); }; return "#" + f(0) + f(8) + f(4); }
+function randFlag() { const P = ["h3", "h2", "v3", "v2", "nordic", "kruis", "driehoek", "diagonaal", "rand", "effen"], c = () => PAL[(Math.random() * PAL.length) | 0]; let c3 = [c(), c(), c()]; while (c3[1] === c3[0]) c3[1] = c(); const em = Math.random() < 0.55 ? EMB[1 + ((Math.random() * (EMB.length - 1)) | 0)][0] : "geen"; return ["cu", P[(Math.random() * P.length) | 0], c3, em, Math.random() < 0.5 ? "#FFD700" : "#fff", null]; }
+function newCountry(world, naam) { const taken = new Set(world.landen.map(l => l.naam)); return { naam: naam || fantasyName(taken), col: hsl2hex((Math.random() * 360) | 0, 0.55, 0.5), flag: randFlag() }; }
+// nieuwe willekeurige wereld met continenten
+function genWorld(grid) {
+  const ox = Math.random() * 1000, oy = Math.random() * 1000, f = 0.018 + Math.random() * 0.01, v = new Float32Array(WM_W * WM_H);
+  for (let y = 0; y < WM_H; y++) for (let x = 0; x < WM_W; x++) {
+    let n = 0, a = 1, fr = f, tot = 0; for (let o = 0; o < 5; o++) { n += vnoise(ox + x * fr, oy + y * fr) * a; tot += a; a *= 0.5; fr *= 2; }
+    const ex = Math.min(x, WM_W - 1 - x) / (WM_W * 0.12), ey = Math.min(y, WM_H - 1 - y) / (WM_H * 0.14);
+    v[y * WM_W + x] = n / tot - 0.35 * Math.max(0, 1 - Math.min(ex, ey, 1));
+  }
+  const srt = Float32Array.from(v).sort(), thr = srt[Math.floor(srt.length * (0.58 + Math.random() * 0.1))];
+  for (let i = 0; i < grid.length; i++) grid[i] = v[i] > thr ? WFREE : WSEA;
+}
+// vrij land verdelen over k nieuwe landen
+function autoCountries(world, grid, k) {
+  const free = []; for (let i = 0; i < grid.length; i++) if (grid[i] === WFREE) free.push(i);
+  if (!free.length) return 0;
+  const tmp = [], nbs = i => { const x = i % WM_W, y = (i / WM_W) | 0; tmp.length = 0; if (x > 0) tmp.push(i - 1); if (x < WM_W - 1) tmp.push(i + 1); if (y > 0) tmp.push(i - WM_W); if (y < WM_H - 1) tmp.push(i + WM_W); return tmp; };
+  const seeds = [free[(Math.random() * free.length) | 0]];
+  while (seeds.length < k) { let best = -1, bd = -1; for (let z = 0; z < 40; z++) { const t = free[(Math.random() * free.length) | 0]; let d = 1e9; for (const u of seeds) { const dx = t % WM_W - u % WM_W, dy = ((t / WM_W) | 0) - ((u / WM_W) | 0); d = Math.min(d, dx * dx + dy * dy); } if (d > bd) { bd = d; best = t; } } seeds.push(best); }
+  let made = 0; const lab = new Int16Array(grid.length).fill(-1), q = [];
+  const addSeed = t => { if (world.landen.length >= 250) return; world.landen.push(newCountry(world)); lab[t] = world.landen.length - 1; q.push(t); made++; };
+  for (const t of seeds) if (lab[t] < 0) addSeed(t);
+  const flood = () => { for (let h = 0; h < q.length; h++) { const t = q[h]; for (const u of nbs(t).slice()) if (grid[u] === WFREE && lab[u] < 0) { lab[u] = lab[t]; q.push(u); } } q.length = 0; };
+  flood();
+  // losse eilanden zonder land: groot genoeg = eigen land, anders bij het dichtstbijzijnde
+  for (const t of free) if (lab[t] < 0) { const comp = [t]; lab[t] = -2; for (let h = 0; h < comp.length; h++) for (const u of nbs(comp[h]).slice()) if (grid[u] === WFREE && lab[u] === -1) { lab[u] = -2; comp.push(u); }
+    if (comp.length >= 60) { for (const u of comp) lab[u] = -1; addSeed(comp[(comp.length / 2) | 0]); flood(); }
+    else { let bi = -1, bd = 1e9; const tx = t % WM_W, ty = (t / WM_W) | 0; for (let z = 0; z < 600; z++) { const u = free[(Math.random() * free.length) | 0]; if (lab[u] < 0) continue; const d = (u % WM_W - tx) ** 2 + (((u / WM_W) | 0) - ty) ** 2; if (d < bd) { bd = d; bi = lab[u]; } } for (const u of comp) lab[u] = bi >= 0 ? bi : -3; } }
+  for (const t of free) grid[t] = lab[t] >= 0 ? lab[t] : WSEA;
+  return made;
+}
+function worldGrid(world) { return world.g ? rleDec(world.g, WM_W * WM_H) : new Uint8Array(WM_W * WM_H).fill(WSEA); }
+function worldsPanel() {
+  loadWorlds();
+  ov(`<h2>🛠️ Wereldmaker</h2><p>Maak je eigen wereldkaart met eigen landen en vlaggen. Speel er zelf op, of kijk naar een simulatie waarin alle landen tegen elkaar vechten.</p>
+    <button class="big red" id="wNew" type="button">＋ Nieuwe wereld</button>
+    ${worlds.map((x, i) => `<div class="fm"><div class="t"><span style="font-size:26px">🗺️</span><div><b>${E(x.naam)}</b><small>${x.landen.length} landen</small></div></div>
+      <div class="opts"><button type="button" data-we="${i}">✏️ Bewerken</button><button type="button" data-wp="${i}">🎮 Spelen</button><button type="button" data-ws="${i}">👁️ Simulatie</button><button type="button" data-wd="${i}">🗑️</button></div></div>`).join("")}
+    <button class="big" id="wBack" type="button" style="min-height:44px;font-size:14px">Terug</button>`);
+  $("wNew").onclick = () => { const world = { id: Date.now().toString(36), naam: "Mijn wereld " + (worlds.length + 1), landen: [], g: null }; const g = new Uint8Array(WM_W * WM_H); genWorld(g); world.g = rleEnc(g); worlds.push(world); saveWorlds(); openWM(world); };
+  $("wBack").onclick = () => menu(lastResume);
+  $("ovc").onclick = e => {
+    const b = e.target.closest("[data-we],[data-wp],[data-ws],[data-wd]"); if (!b) return;
+    if (b.dataset.we) openWM(worlds[+b.dataset.we]);
+    if (b.dataset.wp) playWorld(worlds[+b.dataset.wp], false);
+    if (b.dataset.ws) playWorld(worlds[+b.dataset.ws], true);
+    if (b.dataset.wd) { const i = +b.dataset.wd; if (b.dataset.sure) { worlds.splice(i, 1); saveWorlds(); worldsPanel(); } else { b.dataset.sure = 1; b.textContent = "Zeker?"; } }
+  };
+}
+function openWM(world) {
+  closeOv(); hideCard();
+  wm = { world, grid: worldGrid(world), tool: "land", brush: 6, cur: world.landen.length ? 0 : -1, zoom: 1, undo: [] };
+  let el = $("wm"); if (!el) { el = document.createElement("div"); el.id = "wm"; document.body.appendChild(el); }
+  el.classList.remove("hidden");
+  el.innerHTML = `<div class="wmTop"><button type="button" id="wmX">← Terug</button><input id="wmN" maxlength="30" value="${E(world.naam)}"><button type="button" id="wmS" class="go">💾 Bewaar</button></div>
+    <div class="wmBox" id="wmBox"><canvas id="wmC" width="${WM_W}" height="${WM_H}"></canvas></div>
+    <div class="wmRow" id="wmTools"></div>
+    <div class="wmRow" id="wmLanden"></div>
+    <div class="wmRow" id="wmAct"><button type="button" data-w="gen">🎲 Nieuwe kaart</button><button type="button" data-w="auto">🗺️ Vrij land verdelen</button><button type="button" data-w="clear">🧽 Alles zee</button><button type="button" data-w="play" class="go">🎮 Spelen</button><button type="button" data-w="sim" class="go">👁️ Simulatie</button></div>`;
+  $("wmX").onclick = () => { wmSave(); closeWM(); worldsPanel(); };
+  $("wmS").onclick = () => { wmSave(); toast("💾 Wereld bewaard"); };
+  $("wmN").oninput = e => { world.naam = e.target.value.slice(0, 30) || "Mijn wereld"; };
+  wmTools(); wmLanden(); wmDraw();
+  const c = $("wmC"); let last = null;
+  const tileAt = e => { const r = c.getBoundingClientRect(); return [Math.floor((e.clientX - r.left) / r.width * WM_W), Math.floor((e.clientY - r.top) / r.height * WM_H)]; };
+  const paint = (x, y) => { const R = wm.brush, v = wm.tool === "zee" ? WSEA : wm.tool === "land" ? WFREE : wm.cur; if (wm.tool === "land_c" && wm.cur < 0) return;
+    for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) { if (dx * dx + dy * dy > R * R) continue; const X = x + dx, Y = y + dy; if (X < 0 || Y < 0 || X >= WM_W || Y >= WM_H) continue; wm.grid[Y * WM_W + X] = v; } };
+  const stroke = (a, b) => { const n = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / Math.max(1, wm.brush / 2))); for (let k = 0; k <= n; k++) paint(Math.round(a[0] + (b[0] - a[0]) * k / n), Math.round(a[1] + (b[1] - a[1]) * k / n)); };
+  c.onpointerdown = e => { if (wm.tool === "pan") return; c.setPointerCapture(e.pointerId); wm.undo.push(wm.grid.slice()); if (wm.undo.length > 25) wm.undo.shift(); last = tileAt(e); stroke(last, last); wmDraw(); };
+  c.onpointermove = e => { if (!last) return; const p = tileAt(e); stroke(last, p); last = p; wmDraw(); };
+  c.onpointerup = c.onpointercancel = () => { if (last) { last = null; wmLanden(); } };
+  $("wmAct").onclick = e => { const b = e.target.closest("[data-w]"); if (!b) return; const k = b.dataset.w;
+    if (k === "gen") { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Zeker? Alles weg"; return; } wm.undo.push(wm.grid.slice()); genWorld(wm.grid); world.landen = []; wm.cur = -1; b.dataset.sure = ""; b.textContent = "🎲 Nieuwe kaart"; wmLanden(); wmDraw(); }
+    if (k === "clear") { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "Zeker?"; return; } wm.undo.push(wm.grid.slice()); wm.grid.fill(WSEA); b.dataset.sure = ""; b.textContent = "🧽 Alles zee"; wmDraw(); }
+    if (k === "auto") wmAutoPanel();
+    if (k === "play" || k === "sim") { wmSave(); closeWM(); playWorld(world, k === "sim"); }
+  };
+}
+function closeWM() { const el = $("wm"); if (el) el.classList.add("hidden"); wm = null; }
+function wmSave() { if (!wm) return; wm.world.g = rleEnc(wm.grid); const i = worlds.findIndex(x => x.id === wm.world.id); if (i < 0) worlds.push(wm.world); else worlds[i] = wm.world; saveWorlds(); }
+function wmTools() {
+  const T = [["land", "🌍 Land"], ["zee", "🌊 Zee"], ["land_c", "🏳️ Land kleuren"], ["pan", "✋ Schuiven"]];
+  $("wmTools").innerHTML = T.map(([k, l]) => `<button type="button" data-t="${k}" class="${wm.tool === k ? "on" : ""}">${l}</button>`).join("") +
+    [2, 4, 7, 12].map(b => `<button type="button" data-b="${b}" class="${wm.brush === b ? "on" : ""}">${b === 2 ? "•" : b === 4 ? "●" : b === 7 ? "⬤" : "⬤⬤"}</button>`).join("") +
+    `<button type="button" data-z="1">🔍 ${wm.zoom}×</button><button type="button" data-u="1">↶</button>`;
+  $("wmTools").onclick = e => { const b = e.target.closest("button"); if (!b) return;
+    if (b.dataset.t) { wm.tool = b.dataset.t; if (wm.tool === "land_c" && wm.cur < 0) toast("Maak eerst een land met ＋ Nieuw land"); }
+    if (b.dataset.b) wm.brush = +b.dataset.b;
+    if (b.dataset.z) { wm.zoom = wm.zoom >= 4 ? 1 : wm.zoom * 2; $("wmC").style.width = (100 * wm.zoom) + "%"; }
+    if (b.dataset.u && wm.undo.length) { wm.grid = wm.undo.pop(); wmDraw(); wmLanden(); }
+    $("wmC").style.touchAction = wm.tool === "pan" ? "auto" : "none"; wmTools(); };
+}
+function wmCounts() { const cnt = new Map(); for (const v of wm.grid) cnt.set(v, (cnt.get(v) || 0) + 1); return cnt; }
+function wmLanden() {
+  const L = wm.world.landen, cnt = wmCounts();
+  $("wmLanden").innerHTML = `<button type="button" data-l="new" class="go">＋ Nieuw land</button>` + L.map((l, i) => `<button type="button" data-l="${i}" class="${i === wm.cur ? "on" : ""}"><img alt="" src="${flagURL(wmFlagKey(l))}" style="height:14px;border-radius:2px;vertical-align:-2px"> ${E(l.naam)}<small style="opacity:.6"> ${cnt.get(i) || 0}</small>${i === wm.cur ? " ✏️" : ""}</button>`).join("") + (cnt.get(WFREE) ? `<span class="wmFree">🟩 vrij land: ${cnt.get(WFREE)}</span>` : "");
+  $("wmLanden").onclick = e => { const b = e.target.closest("[data-l]"); if (!b) return;
+    if (b.dataset.l === "new") { if (L.length >= 250) { toast("Maximaal 250 landen"); return; } L.push(newCountry(wm.world)); wm.cur = L.length - 1; wm.tool = "land_c"; wmTools(); wmLanden(); countryPanel(wm.cur, true); return; }
+    const i = +b.dataset.l; if (i === wm.cur) countryPanel(i); else { wm.cur = i; wm.tool = "land_c"; wmTools(); wmLanden(); } };
+}
+function wmFlagKey(l) { const key = "✦ " + l.naam; FL[key] = l.flag; return key; }
+function wmDraw() {
+  const c = $("wmC"); if (!c) return; const g = c.getContext("2d"), im = g.createImageData(WM_W, WM_H), d = im.data, L = wm.world.landen;
+  const cols = L.map(l => [parseInt(l.col.slice(1, 3), 16), parseInt(l.col.slice(3, 5), 16), parseInt(l.col.slice(5, 7), 16)]);
+  for (let i = 0; i < wm.grid.length; i++) { const v = wm.grid[i], x = i % WM_W, y = (i / WM_W) | 0; let r, gg, b;
+    if (v === WSEA) { const n = hash2(x, y) * 8; r = 22 + n; gg = 52 + n; b = 86 + n; }
+    else { [r, gg, b] = v === WFREE ? [104, 140, 84] : cols[v] || [150, 150, 150]; const ed = (x > 0 && wm.grid[i - 1] !== v) || (y > 0 && wm.grid[i - WM_W] !== v) || (x < WM_W - 1 && wm.grid[i + 1] !== v) || (y < WM_H - 1 && wm.grid[i + WM_W] !== v); if (ed) { r *= 0.55; gg *= 0.55; b *= 0.55; } }
+    d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = 255; }
+  g.putImageData(im, 0, 0);
+}
+function wmAutoPanel() {
+  const cnt = wmCounts(); if (!cnt.get(WFREE)) { toast("Er is geen vrij (groen) land meer. Teken eerst land met 🌍 Land"); return; }
+  ov(`<h2>🗺️ Vrij land verdelen</h2><p>Het groene land zonder eigenaar wordt verdeeld in nieuwe landen, elk met een eigen naam, kleur en vlag. Die kun je daarna nog aanpassen.</p>${opts("wmK", [["4", "4"], ["8", "8"], ["15", "15"], ["25", "25"], ["40", "40"]], "15")}
+    <button class="big red" id="wmKgo" type="button">Verdelen</button><button class="big" id="wmKx" type="button" style="min-height:44px;font-size:14px">Terug</button>`);
+  let k = 15; bindOpts("wmK", v => k = +v);
+  $("wmKgo").onclick = () => { wm.undo.push(wm.grid.slice()); const n = autoCountries(wm.world, wm.grid, k); closeOv(); wmLanden(); wmDraw(); toast(`🗺️ ${n} nieuwe landen gemaakt`); };
+  $("wmKx").onclick = closeOv;
+}
+function countryPanel(i, fresh) {
+  const l = wm.world.landen[i]; if (!l) return;
+  ov(`<h2>${fresh ? "＋ Nieuw land" : "✏️ Land bewerken"}</h2>
+    <div class="fm"><div class="t"><img alt="" src="${flagURL(wmFlagKey(l))}" style="width:60px;height:40px;border-radius:4px"><div><b>${E(l.naam)}</b><small>tik op 🎨 om de vlag te ontwerpen</small></div></div></div>
+    <div class="lab">Naam</div><input type="text" id="cpN" maxlength="28" value="${E(l.naam)}">
+    <div class="lab">Kleur op de kaart</div><div class="pal">${PAL.concat(["#e11d48", "#f97316", "#84cc16", "#14b8a6", "#6366f1", "#ec4899"]).map(c => `<button type="button" data-c="${c}" style="background:${c};${c === l.col ? "outline:3px solid #fff" : ""}" aria-label="kleur"></button>`).join("")}<input type="color" id="cpCol" value="${l.col.length === 7 ? l.col : "#888888"}" style="width:34px;height:34px;border:0;padding:0;background:none"></div>
+    <button class="big" id="cpF" type="button" style="margin-top:10px">🎨 Vlag ontwerpen</button>
+    <button class="big" id="cpR" type="button" style="min-height:44px;font-size:14px">🎲 Willekeurige vlag</button>
+    <button class="big red" id="cpOk" type="button">✔️ Klaar${fresh ? " · nu op de kaart kleuren" : ""}</button>
+    <button class="big" id="cpDel" type="button" style="min-height:44px;font-size:14px;color:#fca5a5">🗑️ Land verwijderen</button>`);
+  const keep = () => { l.naam = ($("cpN").value || "").trim().slice(0, 28) || l.naam; };
+  const toHex = c => c.length === 4 ? "#" + c[1] + c[1] + c[2] + c[2] + c[3] + c[3] : c;
+  $("ovc").onclick = e => { const c = e.target.closest("[data-c]"); if (c) { keep(); l.col = toHex(c.dataset.c); countryPanel(i, fresh); } };
+  $("cpCol").oninput = e => { l.col = e.target.value; };
+  $("cpR").onclick = () => { keep(); l.flag = randFlag(); countryPanel(i, fresh); };
+  $("cpF").onclick = () => { keep(); flagEditor({ title: "🎨 Vlag van " + E(l.naam), name: l.naam, def: l.flag, onSave: (d, nm2) => { l.flag = d; if (nm2) l.naam = nm2; countryPanel(i, fresh); }, onBack: () => countryPanel(i, fresh) }); };
+  $("cpOk").onclick = () => { keep(); const dup = wm.world.landen.some((x, j) => j !== i && x.naam === l.naam); if (dup) { toast("Die naam bestaat al"); return; } closeOv(); wmLanden(); wmDraw(); if (fresh) toast("🏳️ Kleur nu het land op de kaart"); };
+  $("cpDel").onclick = e => { if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Zeker? Het land wordt weer vrij land"; return; }
+    wm.world.landen.splice(i, 1); for (let t = 0; t < wm.grid.length; t++) { const v = wm.grid[t]; if (v === i) wm.grid[t] = WFREE; else if (v !== WSEA && v !== WFREE && v > i) wm.grid[t] = v - 1; }
+    wm.cur = wm.world.landen.length ? 0 : -1; closeOv(); wmLanden(); wmDraw(); };
+}
+// kaart klaarmaken voor het spel
+function buildG(world) {
+  const grid = worldGrid(world); let changed = 0;
+  if (grid.includes(WFREE)) { let free = 0; for (const v of grid) if (v === WFREE) free++; changed = autoCountries(world, grid, Math.max(2, Math.round(free / 1800))); world.g = rleEnc(grid); saveWorlds(); }
+  const cnt = new Map(); for (const v of grid) if (v !== WSEA) cnt.set(v, (cnt.get(v) || 0) + 1);
+  const used = world.landen.map((l, i) => i).filter(i => (cnt.get(i) || 0) >= 12), remap = new Map(used.map((i, j) => [i, j]));
+  const g2 = new Uint8Array(grid.length); for (let t = 0; t < grid.length; t++) { const v = grid[t]; g2[t] = v === WSEA ? 255 : remap.has(v) ? remap.get(v) : 255; }
+  return { G: { W: WM_W, H: WM_H, wrap: false, n: used.map(i => world.landen[i].naam), r: rleEnc(g2) }, landen: used.map(i => world.landen[i]), changed };
+}
+function applyCustom(landen) {
+  const by = new Map(landen.map(l => [l.naam, l]));
+  for (const n of s.nations) { if (!n) continue; const l = by.get(n.name); if (!l) continue;
+    n.col = [parseInt(l.col.slice(1, 3), 16), parseInt(l.col.slice(3, 5), 16), parseInt(l.col.slice(5, 7), 16)];
+    const key = "✦ " + l.naam; n.flag = key; n.flagDef = l.flag; FL[key] = l.flag; delete flagURLs[key]; }
+}
+let lastResume = null;
+async function playWorld(world, watch) {
+  const b = buildG(world); if (b.landen.length < 2) { toast("❌ Je wereld heeft minstens 2 landen nodig"); openWM(world); return; }
+  if (b.changed) toast(`🗺️ Vrij land is verdeeld in ${b.changed} nieuwe landen`);
+  const id = "eigen_" + world.id + "-normaal"; mapG[id] = b.G; delete mapCache[id];
+  closeWM(); closeOv(); clearSave(); await loadMap(id);
+  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: mapId, size: "normaal", year: "2026" }); s.me = 0; s.world = world.id;
+  applyCustom(b.landen); await preloadFlagImgs(b.landen.map(l => l.flag)); for (const k in flagURLs) delete flagURLs[k];
+  if (watch) { startWatch(world); return; }
+  $("pickHint").textContent = "👆 Tik op het land waarmee je wilt spelen";
+  fullPaint = true; paintAll(); labelT = -9; updFlags(true);
+  picking = true; $("pickHint").classList.remove("hidden"); $("hud").classList.add("hidden"); $("bottom").classList.remove("hidden"); $("bar").classList.add("hidden"); $("pctLbl").classList.add("hidden");
+  scale = minScale(); clampView();
+}
+// ---------- simulatie: alle landen spelen zelf, jij kijkt ----------
+function startWatch(world) {
+  let best = null; for (const n of s.nations) if (n && n.alive && (!best || n.tiles > best.tiles)) best = n;
+  s.me = best.id; s.watch = true; s.worldName = world.naam;
+  picking = false; $("pickHint").classList.add("hidden"); $("bottom").classList.add("hidden"); $("bar").classList.add("hidden"); $("pctLbl").classList.add("hidden");
+  $("hud").classList.remove("hidden"); setMyName("👁️ " + world.naam); setHudFlag();
+  fullPaint = true; paintAll(); labelT = -9; updFlags(true); scale = minScale(); clampView();
+  speed = 2; paused = false; $("bPause").textContent = "⏸"; watchBar(); toast("👁️ Simulatie gestart · alle landen spelen zelf");
+}
+function watchBar() {
+  let el = $("watchBar"); if (!el) { el = document.createElement("div"); el.id = "watchBar"; document.body.appendChild(el); }
+  el.classList.toggle("hidden", !(s && s.watch));
+  if (!s || !s.watch) return;
+  el.innerHTML = `<b>👁️ Simulatie</b>${[1, 2, 5, 10].map(v => `<button type="button" data-sp="${v}" class="${speed === v ? "on" : ""}">${v}×</button>`).join("")}<button type="button" data-sp="r">🏆</button>`;
+  el.onclick = e => { const b = e.target.closest("[data-sp]"); if (!b) return; if (b.dataset.sp === "r") { ranking(); return; } speed = +b.dataset.sp; watchBar(); };
+}
+function watchCard(p) {
+  const o = s.owner[p], n = s.nations[o]; if (!n) { hideCard(); return; }
+  const L = n.leader && WZ.LEADERS[n.leader.type];
+  showCard(`<div class="hd">${fIcon(o)}<div class="ttl">${E(n.name)}</div></div>
+    <div class="info">${n.provs} provincies · ${(WZ.share(w, s, o) * 100).toFixed(1)}% van de kaart · 🪖 ${fmt(n.pool)} in reserve${L ? "<br>" + L.icon + " " + E(L.naam) + " " + E(n.leader.naam) : ""}${n.allies.length ? "<br>🤝 Bondgenoten: " + n.allies.map(a => E(nm(a))).join(", ") : ""}${n.target && s.nations[n.target] ? "<br>⚔️ In oorlog met " + E(nm(n.target)) : ""}</div>
+    <div class="btns"><button type="button" class="wide" data-a="x">✖️ Sluiten</button></div>`, { p, watch: true });
+}
+
 // ---------- opslaan ----------
 async function save() {
-  if (!s || s.over || picking || !s.me) return;
+  if (!s || s.over || picking || !s.me || s.watch) return;
   const data = { map: mapId, naam: s.nations[s.me].name, json: WZ.serialize(s), at: new Date().toISOString() };
   try { localStorage.setItem("wwz2", JSON.stringify(data)); } catch (e) { }
   if (db && uid) try { await db.doc("data/users/" + uid + "/wwz2").set(data); } catch (e) { }
@@ -3263,7 +3563,7 @@ async function clearSave() { try { localStorage.removeItem("wwz2"); } catch (e) 
 async function resume(d) {
   closeOv(); await loadMap(d.map); const sv = WZ.deserialize(w, d.json);
   if (!sv || sv.over) { toast("Dit spel kon niet geladen worden"); menu(null); return; }
-  s = sv; picking = false; nextEv = s.t + 60; for (const n of s.nations) if (n && n.flagDef) { FL[n.flag] = n.flagDef; delete flagURLs[n.flag]; } paintAll(); labelT = -9;
+  s = sv; picking = false; nextEv = s.t + 60; for (const n of s.nations) if (n && n.flagDef) { FL[n.flag] = n.flagDef; delete flagURLs[n.flag]; } await preloadFlagImgs(s.nations.filter(n => n && n.flagDef).map(n => n.flagDef)); paintAll(); labelT = -9;
   setMyName(s.nations[s.me].name); setHudFlag();
   $("hud").classList.remove("hidden"); $("bottom").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("pctLbl").classList.remove("hidden");
   focusProv(s.nations[s.me].capital, Math.max(minScale() * 2.2, 3 / w.L)); paused = false; $("bPause").textContent = "⏸";
@@ -3278,6 +3578,7 @@ resize(); requestAnimationFrame(loop);
   try { saved = JSON.parse(localStorage.getItem("wwz2") || "null"); } catch (e) { }
   try {
     if (window.claude) { db = await claude.use("db"); const u = await claude.use("user"); uid = u ? await u.id() : null; }
+    if (db && uid) try { loadWorlds(); if (!worlds.length) { const ws = await db.doc("data/users/" + uid + "/wwz2worlds").get(); if (ws.exists) { const d = ws.data(); worlds = JSON.parse(d.list || "[]"); try { localStorage.setItem("wwz2worlds", d.list); } catch (e) { } } } } catch (e) { }
     if (db && uid) { const snap = await db.doc("data/users/" + uid + "/wwz2").get(); if (snap.exists) { const d = snap.data(); if (!saved || String(d.at) > String(saved.at)) saved = d; } }
   } catch (e) { db = null; }
   // achtergrondkaart voor het menu
