@@ -1363,7 +1363,7 @@ const WZ = (() => {
     const push = (x, v) => { heap.push([x, v]); let i = heap.length - 1; while (i > 0) { const pi = (i - 1) >> 1; if (heap[pi][0] <= heap[i][0]) break; [heap[pi], heap[i]] = [heap[i], heap[pi]]; i = pi; } };
     const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let i = 0; for (;;) { const l = 2 * i + 1, r = l + 1; let m = i; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === i) break; [heap[m], heap[i]] = [heap[i], heap[m]]; i = m; } } return top; };
     while (heap.length) {
-      const [dd, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === goal) break; if (++steps > 6000) break;
+      const [dd, u] = pop(); if (done[u]) continue; done[u] = 1; if (u === goal) break; if (++steps > P * 3 + 6000) break;
       const friendly = s.owner[u] === o || allied(s, o, s.owner[u]);
       for (const v of w.adj[u]) { if (v !== goal && s.owner[v] && s.owner[v] !== o && nap(s, o, s.owner[v])) continue; const c = (s.owner[v] === o || allied(s, o, s.owner[v]) ? 1 : 2.5) * pdist(w, u, v); const nd = dd + c; if (nd < d[v]) { d[v] = nd; prev[v] = u; sea[v] = 0; push(nd, v); } }
       if (friendly) for (const e of w.seaAdj[u]) { const v = e.q, nd = dd + e.d * 1.6 + 6; if (nd < d[v]) { d[v] = nd; prev[v] = u; sea[v] = 1; push(nd, v); } }
@@ -1372,12 +1372,30 @@ const WZ = (() => {
     const path = []; let c = goal; while (c !== a.p && c >= 0) { path.push({ q: c, sea: !!sea[c] }); c = prev[c]; }
     return path.reverse();
   }
+  // geen gewone route? dan een lange overtocht: naar de dichtstbijzijnde eigen kust, over zee naar de kust bij het doel, en verder over land
+  function routeFar(w, s, a, goal) {
+    const o = a.o, ok = id2 => id2 === o || allied(s, o, id2);
+    // landingskust: kustprovincie die over land het dichtst bij het doel ligt
+    const seen = new Uint8Array(w.P), q = [goal]; seen[goal] = 1; let land = -1;
+    for (let h = 0; h < q.length && land < 0; h++) { const u = q[h]; if (w.coastP[u]) { land = u; break; } for (const v of w.adj[u]) if (!seen[v]) { seen[v] = 1; q.push(v); } }
+    if (land < 0) return null;
+    // vertrekkust: eigen (of bondgenoot) kust die het dichtst bij de landingskust ligt en die het leger kan bereiken
+    const starts = []; for (let p = 0; p < w.P; p++) if (w.coastP[p] && ok(s.owner[p]) && s.owner[p]) starts.push(p);
+    starts.sort((x, y) => pdist(w, x, land) - pdist(w, y, land));
+    for (const c of starts.slice(0, 12)) {
+      const p1 = c === a.p ? [] : routeDeep(w, s, a, c); if (!p1) continue;
+      const tmp = { o, p: land }, p2 = land === goal ? [] : routeDeep(w, s, tmp, goal); if (!p2) continue;
+      return p1.concat([{ q: land, sea: true }], p2);
+    }
+    return null;
+  }
   function order(w, s, a, goal) {
     if (!a || goal === a.p && !a.path.length) return { err: "is er al" };
     if (a.prog > 0 && a.path.length) { // halverwege een grens: eerst terug naar de huidige provincie
       a.prog = 0;
     }
-    const path = routeDeep(w, s, a, goal);
+    let path = routeDeep(w, s, a, goal);
+    if (!path) path = routeFar(w, s, a, goal);
     if (!path) return { err: "geen route" };
     a.path = path; a.goal = goal; a.prog = 0; a.fight = 0;
     return { ok: true, len: path.length, sea: path.some(x => x.sea) };
@@ -2044,7 +2062,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
