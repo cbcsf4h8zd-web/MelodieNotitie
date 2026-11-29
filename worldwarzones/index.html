@@ -182,8 +182,6 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <div><button class="tb" id="bFac" type="button" aria-label="Allianties">🤝</button><button class="tb" id="bRank" type="button" aria-label="Ranglijst">🏆</button></div>
     <div><button class="tb" id="bFocus" type="button" aria-label="Focusboom" style="width:94px;font-size:14px;font-weight:800">🎯 Focus</button></div>
     <div><button class="tb" id="bForm" type="button" aria-label="Rijken vormen">👑</button><button class="tb" id="bInt" type="button" aria-label="Binnenland">🏛️</button></div>
-    <div><button class="tb" id="bTech" type="button" aria-label="Onderzoek">🔬</button><button class="tb" id="bEco" type="button" aria-label="Economie en leger">📊</button></div>
-    <div><button class="tb" id="bAdv" type="button" aria-label="Adviseur" style="width:94px;font-size:13px;font-weight:800;position:relative">🧑‍💼 Advies<span id="advN" style="display:none;position:absolute;top:-5px;right:-5px;background:var(--red);color:#fff;border-radius:10px;font-size:11px;min-width:18px;height:18px;line-height:18px;padding:0 4px"></span></button></div>
   </div>
 </div>
 <div id="peace" class="hidden"></div>
@@ -3306,9 +3304,9 @@ const HELP = `<div class="help">
   <div class="st"><i>🌱</i><div><b>Startplek (RoFront):</b> de kaart begint leeg. Kies een plek in het niemandsland en breid uit, provincie voor provincie. De eerste minuten heb je startbescherming.</div></div>
   <div class="st"><i>🌱</i><div><b>Uitbreiden:</b> tik op niemandsland en je troepen trekken er meteen heen. Het land kleurt pixel voor pixel. Hoeveel troepen gaan stel je onderin in.</div></div>
   <div class="st"><i>🛠️</i><div><b>Wereldmaker:</b> in het menu maak je je eigen wereld. Teken land en zee, maak landen met een eigen naam, kleur en vlag (met emblemen of zelf getekend), of laat het spel het land verdelen. Speel er daarna zelf op, of start een 👁️ simulatie en kijk wie wint.</div></div>
-  <div class="st"><i>🧑‍💼</i><div><b>Adviseur:</b> tik op 🧑‍💼 Advies voor tips met een knop om het meteen te doen. Je kunt ook focussen, onderzoek, de markt, onrust, je leger en fabrieken aan de adviseur overlaten.</div></div>
-  <div class="st"><i>📊</i><div><b>Economie:</b> je provincies leveren 🌾 voedsel, ⛓️ staal en 🛢️ olie, afhankelijk van het terrein. Bij 📊 zie je je voorraad, koop en verkoop je grondstoffen, kies je hoeveel tanks, artillerie en vliegtuigen je maakt, en zie je onrust, oorlogsmoeheid en verkiezingen. Een tekort maakt je flink zwakker.</div></div>
-  <div class="st"><i>🔬</i><div><b>Onderzoek:</b> ontdek nieuwe technieken door 6 tijdperken heen: van spoorwegen tot mechs. Tanks, artillerie en vliegtuigen moet je eerst onderzoeken.</div></div>
+  <div class="st"><i>🧑‍💼</i><div><b>Adviseur:</b> tik bovenin op 🧑‍💼 (naast je grondstoffen) voor tips met een knop om het meteen te doen. Je kunt ook focussen, onderzoek, de markt, onrust, je leger en fabrieken aan de adviseur overlaten.</div></div>
+  <div class="st"><i>📊</i><div><b>Economie:</b> je provincies leveren 🌾 voedsel, ⛓️ staal en 🛢️ olie, afhankelijk van het terrein. Tik bovenin op je grondstoffen: daar zie je je voorraad, koop en verkoop je grondstoffen, kies je hoeveel tanks, artillerie en vliegtuigen je maakt, en zie je onrust, oorlogsmoeheid en verkiezingen. Een tekort maakt je flink zwakker.</div></div>
+  <div class="st"><i>🔬</i><div><b>Onderzoek:</b> tik bovenin op 🔬 en ontdek nieuwe technieken door 6 tijdperken heen: van spoorwegen tot mechs. Tanks, artillerie en vliegtuigen moet je eerst onderzoeken.</div></div>
   <div class="st"><i>⛰️</i><div><b>Terrein en legers:</b> bergen, jungle en bos zijn makkelijker te verdedigen. Legers zonder bevoorrading (diep in vijandelijk land) verliezen troepen en moraal. Een leger met lage moraal vecht slechter: laat het eerst uitrusten in eigen land.</div></div>
   <div class="st"><i>🕊️</i><div><b>Vrede:</b> ben je in oorlog, tik dan op een provincie van je vijand en kies 🕊️ Vrede onderhandelen. Eis land en troepen als je wint, of geef wat weg als je verliest. Computerlanden sluiten ook onderling vrede en sturen jou vredesvoorstellen.</div></div>
   <div class="st"><i>🤝</i><div><b>Handel en ultimatums:</b> tik op een provincie van een ander land. Bij 🤝 Handel kies je zelf welke provincies je wilt krijgen en geven, plus troepen erbij. Met ✂️ Halve provincie eis je het deel aan jouw kant. Met ✏️ Lijn-ultimatum trek je zelf een nieuwe grens.</div></div>
@@ -3608,10 +3606,13 @@ function pauseMenu() {
   ov(`<h2>⏸ Gepauzeerd</h2><p>${(WZ.share(w, s, s.me) * 100).toFixed(1)}% veroverd · ${Math.floor(s.t / 60)} min gespeeld</p>
     <button class="big red" id="pC" type="button">▶ Verder spelen</button>
     <div class="lab">Snelheid</div>${opts("pS", [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(speed))}
+    <button class="big" id="pA" type="button">🧑‍💼 Adviseur en strategie</button>
+    <button class="big" id="pE" type="button">📊 Economie en leger</button>
+    <button class="big" id="pT" type="button">🔬 Onderzoek</button>
     <button class="big" id="pH" type="button">❔ Hoe speel je?</button>
     <button class="big" id="pQ" type="button">🏳️ Stoppen en nieuw spel</button>`);
   bindOpts("pS", v => speed = +v);
-  $("pC").onclick = resumePlay; $("pH").onclick = () => help(pauseMenu);
+  $("pC").onclick = resumePlay; $("pH").onclick = () => help(pauseMenu); $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel; $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel;
   $("pQ").onclick = () => { if ($("pQ").dataset.sure) { clearSave(); menu(null); } else { $("pQ").dataset.sure = 1; $("pQ").textContent = "Zeker? Je spel wordt gewist"; } };
 }
 function resumePlay() { closeOv(); paused = false; $("bPause").textContent = "⏸"; }
@@ -3648,7 +3649,7 @@ function end() {
   $("eN").onclick = () => menu(null);
 }
 $("bPause").onclick = () => { if (!s || s.over) return; paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; toast(paused ? "⏸ Gepauzeerd" : "▶ Verder"); };
-$("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel; $("bTech").onclick = techPanel; $("bAdv").onclick = advPanel; $("bEco").onclick = () => ecoPanel(); $("resRow").onclick = () => ecoPanel("res");
+$("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel; $("resRow").onclick = e => { const t = e.target.closest("[data-r]"); const k = t ? t.dataset.r : "res"; if (k === "tech") techPanel(); else if (k === "adv") advPanel(); else ecoPanel("res"); };
 let focusTab = "nat", focusSnooze = -1;
 const FTABS = [["nat", "🏳️ Nationaal"], ["reg", "🗺️ Regio"], ["pol", "🏛️ Politiek"], ["ind", "🏭 Industrie"], ["eco", "💰 Economie"], ["tech", "🔬 Onderzoek"], ["leger", "🪖 Leger"], ["lucht", "✈️ Lucht"], ["vloot", "⚓ Vloot"], ["log", "🚂 Logistiek"], ["fut", "🚀 Toekomst"], ["dipl", "🌐 Diplomatie"]];
 function focusPanel() {
@@ -3703,11 +3704,11 @@ function deepProv(p) {
 function mixTxt(m) { return `🪖 ${Math.round((1 - m.tank - m.art - m.air) * 100)}% infanterie` + Object.entries(WZ.UNITS).map(([k, U]) => m[k] > 0.005 ? ` · ${U.icon} ${Math.round(m[k] * 100)}%` : "").join(""); }
 function armyDeep(a) { const m = WZ.mixOf(a), mor = Math.round((a.mor ?? 1) * 100);
   return `<div class="info" style="margin-top:6px">${mixTxt(m)}<br>💪 Moraal ${mor}%${a.nosup ? " · <b style='color:#ef4444'>⚠️ geen bevoorrading: verliest troepen</b>" : ""} · ${terrTxt(a.p)}</div>`; }
-let hudResT = -1;
+let hudResT = -1, advCount = 0;
 function resRow() {
   const me = s.nations[s.me]; if (!me || !me.res) return "";
   return Object.entries(WZ.RES).map(([k, r]) => { const net = me.rIn ? me.rIn[k] - me.rOut[k] : 0, sh = me.short && me.short[k];
-    return `<span style="color:${sh ? "#ef4444" : net < 0 ? "#f59e0b" : "inherit"}">${r.icon} <b>${Math.floor(me.res[k])}</b>${sh ? "⚠️" : ""}</span>`; }).join("") + `<span>🔬 ${WZ.TECHERAS[Math.min(5, WZ.era(me))].split(" · ")[0]}</span>`;
+    return `<span style="color:${sh ? "#ef4444" : net < 0 ? "#f59e0b" : "inherit"}">${r.icon} <b>${Math.floor(me.res[k])}</b>${sh ? "⚠️" : ""}</span>`; }).join("") + `<span data-r="tech">🔬 ${WZ.TECHERAS[Math.min(5, WZ.era(me))].split(" · ")[0]}</span><span data-r="adv" style="position:relative">🧑‍💼${advCount ? `<b style="background:var(--red);color:#fff;border-radius:8px;font-size:10px;padding:0 4px;margin-left:2px">${advCount}</b>` : ""}</span>`;
 }
 let ecoTab = "res";
 function ecoPanel(tab) {
@@ -3806,7 +3807,7 @@ function autoMix(me, say) {
 let advT = 0, advTipT = 0;
 function autoRun() {
   const me = s && s.nations[s.me]; if (!me || !me.alive || s.watch || picking || s.over) return;
-  const A = me.auto || {}; const n = adviceList(); $("advN").textContent = n.length ? n.length : ""; $("advN").style.display = n.length ? "" : "none";
+  const A = me.auto || {}; const n = adviceList(); advCount = n.length;
   if (A.focus && me.focus && !me.focus.cur) { const k = bestFocus(me); if (k) { WZ.startFocus(s, s.me, k); toast("🧑‍💼 Adviseur start focus: " + WZ.FOCUS[k].naam); } }
   me.autoR = !!A.tech;
   if (A.market && me.res) for (const k in WZ.RES) { if (me.short && me.short[k] && me.pool > 50 * WZ.PRICE[k] * 3) WZ.market(s, s.me, k, 50); else if (me.res[k] > WZ.resCap(me) * 0.95) WZ.market(s, s.me, k, -50); }
@@ -3817,7 +3818,7 @@ function autoRun() {
     for (const p of own.slice(0, 12)) { const r = WZ.build(w, s, s.me, p, "fab"); if (r.ok) { dirty.add(p); toast("🧑‍💼 Adviseur bouwt een fabriek"); break; } }
   }
   // af en toe een tip als melding
-  if (s.t > advTipT && n.length && n[0].pr >= 6 && $("ov").classList.contains("hidden")) { advTipT = s.t + 75; toast(`🧑‍💼 ${n[0].icon} ${n[0].title} · tik op 🧑‍💼 Advies`); }
+  if (s.t > advTipT && n.length && n[0].pr >= 6 && $("ov").classList.contains("hidden")) { advTipT = s.t + 75; toast(`🧑‍💼 ${n[0].icon} ${n[0].title} · tik bovenin op 🧑‍💼`); }
 }
 function advPanel() {
   if (!s || s.over || picking) return; paused = true; hideCard(); const me = s.nations[s.me]; me.auto = me.auto || {};
