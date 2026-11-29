@@ -70,7 +70,7 @@ button{font:inherit;color:inherit}
 #tr div{display:flex;gap:6px}
 .tb{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel);font-size:19px;display:flex;align-items:center;justify-content:center}
 /* banners */
-#peace,#alert{position:fixed;left:8px;top:calc(118px + env(safe-area-inset-top));max-width:calc(100% - 128px)!important;white-space:normal;font-size:12px!important;z-index:5;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;max-width:calc(100% - 20px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+#peace,#alert{position:fixed;left:8px;top:calc(142px + env(safe-area-inset-top));max-width:calc(100% - 128px)!important;white-space:normal;font-size:12px!important;z-index:5;border-radius:12px;padding:8px 12px;font-weight:800;font-size:13px;max-width:calc(100% - 20px);text-align:center;box-shadow:0 6px 20px rgba(0,0,0,.45)}
 #peace{background:#12314f;border:1px solid #3b82f6}
 #alert{background:#7f1d1d;border:2px solid var(--red);display:flex;gap:8px;align-items:center;pointer-events:auto;white-space:normal}
 #alert b{background:#fff;color:#7f1d1d;border-radius:8px;padding:4px 8px;font-size:12px;white-space:nowrap}
@@ -174,6 +174,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <div class="nm"><span class="flag" id="myFlag"></span><span id="myName"></span></div>
     <div class="bar"><i id="poolBar"></i></div>
     <div class="row"><span>🪖 <b id="pool">0</b></span><span>🗺️ <b id="share">0%</b> / <span id="goal">100%</span></span><span id="stab">😐 60</span><span id="pp" title="Politieke macht">⚜️ 0</span><span id="clock">0:00</span></div>
+    <div class="row" id="resRow" style="margin-top:3px"></div>
     <div id="focusLine"></div>
   </div>
   <div id="tr">
@@ -181,6 +182,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
     <div><button class="tb" id="bFac" type="button" aria-label="Allianties">🤝</button><button class="tb" id="bRank" type="button" aria-label="Ranglijst">🏆</button></div>
     <div><button class="tb" id="bFocus" type="button" aria-label="Focusboom" style="width:94px;font-size:14px;font-weight:800">🎯 Focus</button></div>
     <div><button class="tb" id="bForm" type="button" aria-label="Rijken vormen">👑</button><button class="tb" id="bInt" type="button" aria-label="Binnenland">🏛️</button></div>
+    <div><button class="tb" id="bTech" type="button" aria-label="Onderzoek">🔬</button><button class="tb" id="bEco" type="button" aria-label="Economie en leger">📊</button></div>
   </div>
 </div>
 <div id="peace" class="hidden"></div>
@@ -566,6 +568,8 @@ const WZ = (() => {
     if (n.leader && LEADERS[n.leader.type]) for (const e in LEADERS[n.leader.type].fx) f[e] += LEADERS[n.leader.type].fx[e];
     for (const k of (n.adv || [])) { const A = ADVISORS[k]; if (A) for (const e in A.fx) f[e] += A.fx[e]; }
     if (n.havens) f.sea += Math.min(0.5, n.havens * 0.1);
+    for (const k of (n.tech || [])) { const T = TECH[k]; if (T && T.fx) for (const e in T.fx) f[e] += T.fx[e]; }
+    if (n.deepFx) for (const e in n.deepFx) f[e] += n.deepFx[e];
     for (const fn of (n.formed || [])) { const F = FORMS.find(x => x.naam === fn); if (F) for (const e in RANK[F.rank].fx) f[e] += RANK[F.rank].fx[e] * sc; }
     n.fx = f; return f;
   }
@@ -648,17 +652,179 @@ const WZ = (() => {
   function assignGeneral(s, id, gid, a) { const n = s.nations[id]; for (const x of s.armies) if (x.gen === gid) x.gen = 0; if (a) { if (a.o !== id) return { err: "niet jouw leger" }; a.gen = gid; } return { ok: true }; }
   const genOf = (s, a) => { if (a.gt) return GTRAITS[a.gt]; if (!a.gen) return null; const n = s.nations[a.o], g = n && n.gens && n.gens.find(g => g.id === a.gen); return g ? GTRAITS[g.trait] : null; };
   // gebouwen in provincies
-  const BLD = { fab: { naam: "Fabriek", icon: "🏭", kost: 0.25, max: 3, info: "+6% groei van je hele land per fabriek" }, bunker: { naam: "Bunker", icon: "🧱", kost: 0.12, max: 3, info: "provincie +50% verdediging per bunker" }, haven: { naam: "Marinebasis", icon: "⚓", kost: 0.15, max: 2, info: "+10% zee voor je hele land", kust: true } };
+  const BLD = { fab: { naam: "Fabriek", icon: "🏭", staal: 60, kost: 0.25, max: 3, info: "+6% groei van je hele land per fabriek" }, bunker: { naam: "Bunker", icon: "🧱", staal: 40, kost: 0.12, max: 3, info: "provincie +50% verdediging per bunker" }, haven: { naam: "Marinebasis", icon: "⚓", staal: 50, kost: 0.15, max: 2, info: "+10% zee voor je hele land", kust: true } };
   function build(w, s, id, p, k) {
     const n = s.nations[id], B = BLD[k]; if (s.owner[p] !== id) return { err: "niet jouw provincie" };
     if (B.kust && !w.coastP[p]) return { err: "alleen aan de kust" };
     s.bld = s.bld || {}; const b = s.bld[p] = s.bld[p] || {}; if ((b[k] || 0) >= B.max) return { err: "maximaal " + B.max };
     const cost = poolCap(w, s, id) * B.kost; if (n.pool < cost) return { err: "te weinig reserve (" + Math.round(cost) + " nodig)" };
-    n.pool -= cost; b[k] = (b[k] || 0) + 1; countBld(w, s); if (k === "bunker") s.mil[p] = Math.max(s.mil[p], milMax(w, s, p) * 0.8); return { ok: true, cost };
+    const st = B.staal || 0; if (n.res && n.res.staal < st) return { err: "te weinig staal (" + st + " nodig)" };
+    n.pool -= cost; if (n.res) n.res.staal -= st; b[k] = (b[k] || 0) + 1; countBld(w, s); if (k === "bunker") s.mil[p] = Math.max(s.mil[p], milMax(w, s, p) * 0.8); return { ok: true, cost };
   }
   function countBld(w, s) { for (const n of s.nations) if (n) { n.fabs = 0; n.havens = 0; } if (s.bld) for (const p in s.bld) { const n = s.nations[s.owner[p]]; if (!n) continue; n.fabs += s.bld[p].fab || 0; n.havens += s.bld[p].haven || 0; } for (const n of s.nations) if (n && n.fx) calcFx(n); }
   const bunk = (s, p) => (s.bld && s.bld[p] && s.bld[p].bunker) || 0;
   function hoiInit(w, s) { for (const n of s.nations) if (n && !n.leader) { const o = leaderOptions(n); const pick = o[hashS(n.name + "L") % o.length]; n.leader = { type: pick.type, naam: pick.naam }; n.pp = 30; calcFx(n); } }
+  // ================= DIEPTE: grondstoffen, legersoorten, bevoorrading, moraal, terrein, bevolking, onrust, verkiezingen, onderzoek =================
+  const TERR = [
+    { naam: "Vlakte", icon: "🌾", def: 1, spd: 1, tank: 1, res: { voedsel: 1, staal: 0.2, olie: 0.1 } },
+    { naam: "Bos", icon: "🌲", def: 1.15, spd: 0.9, tank: 0.7, res: { voedsel: 0.4, staal: 0.6, olie: 0.1 } },
+    { naam: "Jungle", icon: "🌴", def: 1.3, spd: 0.75, tank: 0.5, res: { voedsel: 0.6, staal: 0.1, olie: 0.4 } },
+    { naam: "Woestijn", icon: "🏜️", def: 1, spd: 0.9, tank: 1.1, res: { voedsel: 0.1, staal: 0.2, olie: 1.1 } },
+    { naam: "Gebergte", icon: "⛰️", def: 1.45, spd: 0.7, tank: 0.4, res: { voedsel: 0.2, staal: 1.1, olie: 0.1 } },
+    { naam: "Toendra", icon: "❄️", def: 1.1, spd: 0.8, tank: 0.8, res: { voedsel: 0.1, staal: 0.5, olie: 0.7 } }];
+  const RES = { voedsel: { naam: "Voedsel", icon: "🌾" }, staal: { naam: "Staal", icon: "⛓️" }, olie: { naam: "Olie", icon: "🛢️" } };
+  const UNITS = { tank: { naam: "Tanks", icon: "🛡️", tech: "tank1" }, art: { naam: "Artillerie", icon: "💥", tech: "art1" }, air: { naam: "Vliegtuigen", icon: "✈️", tech: "air1" } };
+  const TECHERAS = ["1900 · Begin", "1918 · Interbellum", "1939 · Wereldoorlog", "1960 · Koude Oorlog", "2000 · Modern", "2040 · Toekomst"];
+  const TECH = {
+    ind1: { naam: "Lopende band", icon: "🏭", era: 0, req: [], t: 45, fx: { rate: 0.06 } },
+    inf1: { naam: "Moderne geweren", icon: "🔫", era: 0, req: [], t: 45, fx: { atk: 0.04 } },
+    art1: { naam: "Artillerie", icon: "💥", era: 0, req: [], t: 50, unlock: "art" },
+    rail1: { naam: "Spoorwegen", icon: "🚂", era: 0, req: [], t: 45, fx: { speed: 0.06 } },
+    tank1: { naam: "Eerste tanks", icon: "🛡️", era: 1, req: ["inf1"], t: 60, unlock: "tank" },
+    air1: { naam: "Vliegtuigen", icon: "✈️", era: 1, req: ["ind1"], t: 60, unlock: "air" },
+    radio: { naam: "Radio", icon: "📻", era: 1, req: ["rail1"], t: 55, fx: { def: 0.04, speed: 0.03 } },
+    ind2: { naam: "Zware industrie", icon: "🏗️", era: 1, req: ["ind1"], t: 60, fx: { rate: 0.06, cap: 0.04 }, rb: { staal: 0.15 } },
+    tank2: { naam: "Middelzware tanks", icon: "🛡️", era: 2, req: ["tank1"], t: 70, lvl: "tank" },
+    air2: { naam: "Bommenwerpers", icon: "💣", era: 2, req: ["air1"], t: 70, lvl: "air" },
+    art2: { naam: "Raketartillerie", icon: "🎆", era: 2, req: ["art1", "radio"], t: 70, lvl: "art" },
+    radar: { naam: "Radar", icon: "📡", era: 2, req: ["radio"], t: 65, fx: { def: 0.06 } },
+    olie1: { naam: "Synthetische olie", icon: "🛢️", era: 2, req: ["ind2"], t: 65, rb: { olie: 0.25 } },
+    log1: { naam: "Bevoorradingslijnen", icon: "🚛", era: 2, req: ["rail1"], t: 60, fx: { speed: 0.04 }, supply: 0.5 },
+    jet: { naam: "Straaljagers", icon: "🛩️", era: 3, req: ["air2"], t: 80, lvl: "air" },
+    tank3: { naam: "Gevechtstanks", icon: "🛡️", era: 3, req: ["tank2"], t: 80, lvl: "tank" },
+    comp: { naam: "Computers", icon: "💻", era: 3, req: ["radar"], t: 80, rsp: 0.25 },
+    agri: { naam: "Groene revolutie", icon: "🌾", era: 3, req: ["ind2"], t: 70, rb: { voedsel: 0.3 } },
+    atom: { naam: "Kernenergie", icon: "⚛️", era: 3, req: ["comp"], t: 85, fx: { rate: 0.08 }, olieUse: 0.2 },
+    drone: { naam: "Drones", icon: "🛸", era: 4, req: ["jet", "comp"], t: 90, lvl: "air" },
+    sat: { naam: "Satellieten", icon: "🛰️", era: 4, req: ["comp"], t: 90, fx: { atk: 0.05, def: 0.05 } },
+    robot: { naam: "Robotfabrieken", icon: "🤖", era: 4, req: ["comp", "atom"], t: 95, fx: { rate: 0.1 }, rb: { staal: 0.2 } },
+    tank4: { naam: "Moderne tanks", icon: "🛡️", era: 4, req: ["tank3"], t: 90, lvl: "tank" },
+    rocket: { naam: "Precisieraketten", icon: "🎯", era: 4, req: ["art2", "sat"], t: 90, lvl: "art" },
+    ai: { naam: "Kunstmatige intelligentie", icon: "🧠", era: 5, req: ["robot", "drone"], t: 110, fx: { atk: 0.05 }, rsp: 0.25 },
+    fusion: { naam: "Kernfusie", icon: "☀️", era: 5, req: ["atom", "ai"], t: 110, fx: { rate: 0.1 }, olieUse: 0.5 },
+    mech: { naam: "Mechs", icon: "🦾", era: 5, req: ["tank4", "ai"], t: 110, lvl: "tank" }
+  };
+  for (const k in TECH) { const T = TECH[k], bits = []; if (T.fx) for (const e in T.fx) bits.push("+" + Math.round(T.fx[e] * 100) + "% " + FXN[e]); if (T.unlock) bits.push("ontgrendelt " + UNITS[T.unlock].naam.toLowerCase()); if (T.lvl) bits.push(UNITS[T.lvl].naam + " sterker"); if (T.rb) for (const r in T.rb) bits.push("+" + Math.round(T.rb[r] * 100) + "% " + RES[r].naam.toLowerCase()); if (T.rsp) bits.push("onderzoek " + Math.round(T.rsp * 100) + "% sneller"); if (T.supply) bits.push("half zoveel verlies zonder bevoorrading"); if (T.olieUse) bits.push(Math.round(T.olieUse * 100) + "% minder olieverbruik"); T.info = bits.join(", "); }
+  const hasT = (n, k) => !!(n.tech && n.tech.includes(k));
+  const lvl = (n, u) => { let l = hasT(n, UNITS[u].tech) ? 1 : 0; for (const k of (n.tech || [])) if (TECH[k] && TECH[k].lvl === u) l++; return l; };
+  function era(n) { let e = 0; for (const k of (n.tech || [])) if (TECH[k]) e = Math.max(e, TECH[k].era); return (n.tech || []).length ? e + (Object.keys(TECH).filter(k => TECH[k].era === e).every(k => hasT(n, k)) ? 1 : 0) : 0; }
+  function techOk(n, k) { const T = TECH[k]; return T && !hasT(n, k) && T.req.every(r => hasT(n, r)); }
+  function startTech(s, id, k) { const n = s.nations[id]; if (!techOk(n, k)) return { err: "nog niet beschikbaar" }; if (n.rs && n.rs.k === k) return { err: "loopt al" }; n.rs = { k, left: TECH[k].t }; return { ok: true }; }
+  const rSpeed = n => 1 + (n.tech || []).reduce((x, k) => x + ((TECH[k] && TECH[k].rsp) || 0), 0) + Math.min(0.3, (n.fabs || 0) * 0.05);
+  // terrein komt van de kaart (de app rekent het per provincie uit); zonder terrein: vlakte
+  const terOf = (w, p) => (w.terr && w.terr[p]) || 0;
+  function setTerrain(w, arr) { w.terr = arr; w.resP = null; }
+  // grondstoffen per provincie per seconde
+  function provRes(w, p) {
+    if (!w.resP || w.resP.length < w.P) { const o = w.resP || []; w.resP = new Array(w.P); for (let i = 0; i < w.P; i++) w.resP[i] = o[i] || null; }
+    let r = w.resP[p]; if (r) return r;
+    const T = TERR[terOf(w, p)], m = Math.sqrt(w.size[p] || 1) / 8, h = (((p + 1) * 2654435761) >>> 0) / 4294967296;
+    r = { voedsel: T.res.voedsel * m, staal: T.res.staal * m, olie: T.res.olie * m };
+    if (h < 0.15) { const k = ["voedsel", "staal", "olie"][((h * 1000) | 0) % 3]; r[k] = r[k] * 2 + 0.3 * m; r.rijk = k; }
+    return (w.resP[p] = r);
+  }
+  const resCap = n => 300 + (n.provs || 0) * 25;
+  function mixOf(a) { return a.mx || { tank: 0, art: 0, air: 0 }; }
+  // gevechtskracht van een leger door soorten troepen, moraal en bevoorrading
+  function armyMul(w, s, a, attacking, q) {
+    const n = s.nations[a.o]; if (!n) return 1; const m = mixOf(a), T = TERR[terOf(w, q)], noOil = n.short && n.short.olie;
+    let f = 1 + m.tank * (attacking ? 0.7 : 0.3) * (1 + 0.25 * Math.max(0, lvl(n, "tank") - 1)) * T.tank * (noOil ? 0.25 : 1)
+      + m.art * (attacking ? 0.45 : 0.4) * (1 + 0.25 * Math.max(0, lvl(n, "art") - 1)) * (attacking && s.bld && s.bld[q] && s.bld[q].bunker ? 1.6 : 1)
+      + m.air * 0.8 * (1 + 0.25 * Math.max(0, lvl(n, "air") - 1)) * (noOil ? 0.2 : 1);
+    f *= 0.55 + 0.45 * (a.mor ?? 1);
+    if (a.nosup) f *= 0.75;
+    return f;
+  }
+  function unitSpeed(w, s, a, q) { const n = s.nations[a.o], m = mixOf(a); return TERR[terOf(w, q)].spd * (1 + (n && n.short && n.short.olie ? 0 : m.tank * 0.35 + m.air * 0.2)); }
+  function mixInto(a, add, mx) { const t = a.n + add; if (t <= 0) return; const m0 = mixOf(a); a.mx = { tank: (m0.tank * a.n + mx.tank * add) / t, art: (m0.art * a.n + mx.art * add) / t, air: (m0.air * a.n + mx.air * add) / t }; }
+  function setMix(s, id, mix) { const n = s.nations[id]; const m = {}; let tot = 0; for (const u in UNITS) { m[u] = Math.max(0, Math.min(0.6, +mix[u] || 0)); if (lvl(n, u) < 1) m[u] = 0; tot += m[u]; } if (tot > 0.8) for (const u in m) m[u] *= 0.8 / tot; n.mix = m; return { ok: true }; }
+  // staal per nieuwe soldaat, olie per soldaat in het veld per seconde
+  const STEEL = { tank: 0.08, art: 0.05, air: 0.1 }, OIL = { tank: 0.0006, air: 0.001 };
+  function deepInit(w, s, n) {
+    if (n.res) return; n.res = { voedsel: 150, staal: 150, olie: 150 }; n.tech = n.tech || []; n.mix = n.mix || { tank: 0, art: 0, air: 0 }; n.pm = n.pm || { tank: 0, art: 0, air: 0 }; n.ww = 0; n.nextEl = s.t + 240;
+    if (s.year && +s.year >= 1914) for (const k of ["ind1", "inf1", "art1", "rail1"]) if (!n.tech.includes(k)) n.tech.push(k);
+    if (s.year && +s.year >= 1936) for (const k of ["tank1", "air1", "radio", "ind2"]) if (!n.tech.includes(k)) n.tech.push(k);
+    if (s.year && +s.year >= 1989) for (const k of ["tank2", "air2", "art2", "radar", "olie1", "log1", "jet", "tank3", "comp", "agri"]) if (!n.tech.includes(k)) n.tech.push(k);
+    if (s.year && +s.year >= 2026) for (const k of ["atom", "sat", "drone"]) if (!n.tech.includes(k)) n.tech.push(k);
+    if (n.bot) { const m = {}; for (const u in UNITS) m[u] = lvl(n, u) ? 0.08 + Math.random() * 0.15 : 0; n.mix = m; n.pm = Object.assign({}, m); }
+    n.fx = null;
+  }
+  // één stap van de diepte-simulatie (ongeveer elke seconde)
+  function deepStep(w, s, dt) {
+    s.unr = s.unr || {};
+    const prod = new Map();
+    for (let p = 0; p < w.P; p++) { const o = s.owner[p]; if (!o) continue; let r = prod.get(o); if (!r) prod.set(o, r = { voedsel: 0, staal: 0, olie: 0 }); const R = provRes(w, p), f = s.core && s.core[p] === o ? 1 : 0.6; r.voedsel += R.voedsel * f; r.staal += R.staal * f; r.olie += R.olie * f; }
+    const warN = new Map(), addW = (a, b) => { if (!a || !b || a === b) return; (warN.get(a) || warN.set(a, new Set()).get(a)).add(b); (warN.get(b) || warN.set(b, new Set()).get(b)).add(a); };
+    for (const n of s.nations) if (n && n.alive && n.target && s.nations[n.target] && s.nations[n.target].alive) addW(n.id, n.target);
+    const gar = new Set(); for (const a of s.armies) { if (a.fight) addW(a.o, a.fight); if (!a.path.length) gar.add(a.p * 1000 + a.o); }
+    const field = new Map(); for (const a of s.armies) { const f = field.get(a.o) || { n: 0, oil: 0 }; const m = mixOf(a); f.n += a.n; f.oil += a.n * (m.tank * OIL.tank + m.air * OIL.air); field.set(a.o, f); }
+    for (const n of s.nations) {
+      if (!n || !n.alive) continue; deepInit(w, s, n);
+      const r = prod.get(n.id) || { voedsel: 0, staal: 0, olie: 0 }, F = field.get(n.id) || { n: 0, oil: 0 }, soft = n.bot ? 0.7 : 1;
+      for (const k of (n.tech || [])) { const T = TECH[k]; if (T && T.rb) for (const x in T.rb) r[x] *= 1 + T.rb[x]; }
+      const oilCut = (n.tech || []).reduce((x, k) => x + ((TECH[k] && TECH[k].olieUse) || 0), 0);
+      const use = { voedsel: (n.provs * 0.6 + (n.pool + F.n) / 8000) * soft, staal: n.provs * 0.12 * soft + (n._steel || 0) * (n.bot ? 0.6 : 1), olie: (n.provs * 0.1 + F.oil) * Math.max(0.3, 1 - oilCut) * soft };
+      n._steel = 0; n.rIn = r; n.rOut = use; const cap = resCap(n), was = n.short || {}; n.short = {};
+      for (const k in RES) { n.res[k] = Math.max(0, Math.min(cap, n.res[k] + (r[k] - use[k]) * dt)); if (n.res[k] <= 0 && r[k] < use[k]) n.short[k] = true; if (n.short[k] && !was[k] && !n.bot) s.ev.push({ type: "short", k }); }
+      // oorlogsmoeheid
+      const wars = warN.has(n.id) ? warN.get(n.id).size : 0;
+      n.ww = Math.max(0, Math.min(100, (n.ww || 0) + (wars ? 0.12 * Math.min(3, wars) : -0.35) * dt));
+      // onderzoek
+      if (n.rs) { n.rs.left -= dt * rSpeed(n) * (n.bot ? 0.8 : 1); if (n.rs.left <= 0) { const k = n.rs.k; n.rs = null; if (!hasT(n, k)) n.tech.push(k); n.fx = null; if (!n.bot) s.ev.push({ type: "tech", k }); if (n.bot && TECH[k].unlock) n.mix[TECH[k].unlock] = 0.1 + Math.random() * 0.2; } }
+      if (!n.rs && (n.bot || n.autoR)) { const o = Object.keys(TECH).filter(k => techOk(n, k)); if (o.length) { o.sort((a, b) => TECH[a].era - TECH[b].era); const k = o[(Math.random() * Math.min(3, o.length)) | 0]; n.rs = { k, left: TECH[k].t }; } }
+      // effecten van tekorten en oorlogsmoeheid
+      const d = {}; if (n.short.voedsel) { d.rate = -0.25; d.cap = -0.1; } if (n.short.olie) d.speed = -0.15; if (n.ww > 30) d.rate = (d.rate || 0) - (n.ww - 30) * 0.003;
+      const key = JSON.stringify(d); if (key !== n._dk) { n._dk = key; n.deepFx = d; n.fx = null; }
+      if (!n.bot) { if (n.short.voedsel) n.stab = Math.max(0, (n.stab ?? 60) - 0.25 * dt); if (n.ww > 50) n.stab = Math.max(0, (n.stab ?? 60) - 0.04 * (n.ww - 50) / 10 * dt); }
+      // verkiezingen (spelers met een president)
+      if (!n.bot && n.leader && n.leader.type === "president" && s.t > (n.nextEl || 0)) {
+        n.nextEl = s.t + 240; const ch = elChance(n), win = Math.random() < ch;
+        if (win) { n.stab = Math.min(100, (n.stab ?? 60) + 8); n.pp = Math.min(999, (n.pp || 0) + 50); }
+        else { const o = leaderOptions(n).filter(x => x.type !== "president"); const pick = o[(Math.random() * o.length) | 0]; if (pick) { n.leader = { type: pick.type, naam: pick.naam }; n.fx = null; } n.stab = Math.max(0, (n.stab ?? 60) - 8); n.ww = Math.max(0, n.ww - 25); }
+        s.ev.push({ type: "election", win, ch });
+      }
+    }
+    // onrust in veroverde provincies
+    for (let p = 0; p < w.P; p++) {
+      const o = s.owner[p]; if (!o) { delete s.unr[p]; continue; } const n = s.nations[o], core = !s.core || s.core[p] === o;
+      let u = s.unr[p] || 0; if (core && !u) continue;
+      const g = gar.has(p * 1000 + o);
+      u += ((core ? -0.6 : 0.2) + ((n.stab ?? 60) < 40 ? 0.3 : 0) + (n.ww > 60 ? 0.15 : 0) - (g ? 0.9 : 0) - (n.stab ?? 60) / 400) * dt * (n.bot ? 0.4 : 1);
+      if (u <= 0) { delete s.unr[p]; if (!core && s.core && Math.random() < 0.02 * dt) s.core[p] = o; continue; }
+      if (u >= 100) { delete s.unr[p]; provRevolt(w, s, p); continue; }
+      s.unr[p] = u;
+    }
+    // bevoorrading en moraal van legers
+    const supCut = id => { const n = s.nations[id]; return (n.tech || []).some(k => TECH[k] && TECH[k].supply) ? 0.5 : 1; };
+    for (const a of s.armies) {
+      if (a.fight && !(s.nations[a.fight] && s.nations[a.fight].alive)) a.fight = 0;
+      const o = s.owner[a.p], home = o === a.o || (o && allied(s, a.o, o));
+      a.nosup = !home && !w.adj[a.p].some(q => s.owner[q] === a.o || (s.owner[q] && allied(s, a.o, s.owner[q])));
+      if (a.nosup) { a.n -= a.n * 0.006 * supCut(a.o) * dt; a.mor = Math.max(0.3, (a.mor ?? 1) - 0.01 * dt); }
+      else if (home && !a.fight) a.mor = Math.min(1, (a.mor ?? 1) + 0.03 * dt);
+    }
+  }
+  function elChance(n) { return Math.max(0.1, Math.min(0.9, 0.25 + (n.stab ?? 60) / 100 * 0.6 - (n.ww || 0) / 250)); }
+  function provRevolt(w, s, p) {
+    const o = s.owner[p], c = s.core ? s.core[p] : 0, C = s.nations[c], O0 = s.nations[o];
+    if (O0 && (O0.capital === p || O0.provs <= 1)) { s.unr[p] = 60; return; }
+    if (C && C.alive && c !== o) transfer(w, s, o, c, p);
+    else { const O = s.nations[o]; if (O && O.provs > 1 && O.capital !== p) { s.owner[p] = 0; O.provs--; O.tiles -= w.size[p]; s.mil[p] = milMax(w, s, p) * 0.5; recountOne(w, s, o); s.ev.push({ type: "capture", q: p, by: 0, o }); } }
+    s.ev.push({ type: "uprising", p, o, to: C && C.alive ? c : 0 });
+  }
+  function suppress(w, s, id, p) {
+    const n = s.nations[id]; if (s.owner[p] !== id) return { err: "niet van jou" }; const u = (s.unr || {})[p] || 0; if (u < 5) return { err: "hier is geen onrust" };
+    const cost = Math.round(poolCap(w, s, id) * 0.08); if (n.pool < cost) return { err: "kost " + cost + " troepen" };
+    n.pool -= cost; s.unr[p] = Math.max(0, u - 45); n.stab = Math.max(0, (n.stab ?? 60) - 2); return { ok: true, cost };
+  }
+  // markt: grondstoffen kopen en verkopen voor troepen
+  const PRICE = { voedsel: 14, staal: 20, olie: 24 };
+  function market(s, id, k, amt) {
+    const n = s.nations[id]; if (!RES[k]) return { err: "?" }; amt = Math.round(amt);
+    if (amt > 0) { const c = Math.round(amt * PRICE[k]); if (n.pool < c) return { err: "je hebt " + c + " troepen nodig" }; n.pool -= c; n.res[k] = Math.min(resCap(n), n.res[k] + amt); return { ok: true, c }; }
+    const a = Math.min(-amt, Math.floor(n.res[k])); if (a <= 0) return { err: "je hebt geen " + RES[k].naam.toLowerCase() }; const c = Math.round(a * PRICE[k] * 0.6); n.res[k] -= a; n.pool += c; return { ok: true, c, a };
+  }
+
   // ---------- vormbare rijken ----------
   const RANK = {
     keizerrijk: { naam: "Keizerrijk", icon: "👑", fx: { atk: 0.15, cap: 0.15 }, info: "+15% aanval, +15% max. reserve" },
@@ -1323,12 +1489,12 @@ const WZ = (() => {
     if (B.traitorUntil > s.t || A.traitorUntil > s.t) return 0;
     let p = 0.35 + 0.3 * Math.min(1, power(s, from) / Math.max(1, power(s, to)));
     if (s.armies.some(x => x.o === from && x.fight === to) || s.armies.some(x => x.o === to && x.fight === from)) p -= 0.45;
-    if (B.target === from) p -= 0.5;
-    if (s.diff === "brutaal" && from === s.me) p -= 0.15;
+    if (B.target === from) p -= 0.3;
+    if (s.diff === "brutaal" && from === s.me) p -= 0.05;
     if (s.diff === "relaxed" && from === s.me) p += 0.15;
     if (A.ideo && A.ideo === B.ideo) p += 0.25; else if (A.ideo && B.ideo) p -= 0.2;
     if (FX(A).def > 1.2 || FX(B).def > 1.2) p += 0.1;
-    return Math.max(0, Math.min(0.92, p));
+    return Math.max(from === s.me ? 0.12 : 0, Math.min(0.92, p));
   }
   // Eén knop "alliantie vragen": wordt lid, nodigt uit, of richt samen een alliantie op.
   function askAlliance(s, from, to) {
@@ -1345,14 +1511,14 @@ const WZ = (() => {
   function betray(s, a, b) { const A = s.nations[a]; if (!allied(s, a, b)) return false; A.allies = A.allies.filter(x => x !== b); s.nations[b].allies = s.nations[b].allies.filter(x => x !== a); if (A.fac && A.fac === s.nations[b].fac) leaveFac(s, a); A.traitorUntil = s.t + 60; s.ev.push({ type: "traitor", id: a, vs: b }); return true; }
 
   // ---------- legers ----------
-  function addArmy(s, o, p, n) { const a = { id: s.seq++, o, p, n, path: [], prog: 0, sea: false, fight: 0, front: null }; s.armies.push(a); return a; }
+  function addArmy(s, o, p, n) { const N0 = s.nations[o], pm = (N0 && N0.pm) || { tank: 0, art: 0, air: 0 }; const a = { id: s.seq++, o, p, n, path: [], prog: 0, sea: false, fight: 0, front: null, mx: Object.assign({}, pm), mor: 1 }; s.armies.push(a); return a; }
   function armiesIn(s, p) { return s.armies.filter(a => a.p === p && a.prog < 0.5); }
   function createArmy(w, s, id, p, amount) {
     const n = s.nations[id]; if (s.owner[p] !== id) return { err: "niet jouw provincie" };
     amount = Math.min(n.pool, amount); if (amount < MIN_ARMY) return { err: "te weinig reserve" };
     n.pool -= amount;
     const idle = s.armies.find(a => a.o === id && a.p === p && !a.path.length);
-    if (idle) { idle.n += amount; return { ok: true, a: idle, merged: true }; }
+    if (idle) { mixInto(idle, amount, n.pm || { tank: 0, art: 0, air: 0 }); idle.n += amount; return { ok: true, a: idle, merged: true }; }
     const na = addArmy(s, id, p, amount); if (n.bot && Math.random() < 0.25) { const ks = Object.keys(GTRAITS); na.gt = ks[(Math.random() * ks.length) | 0]; } return { ok: true, a: na };
   }
   // route mag door vijandelijk land: herhaaldelijk naar de volgende stap rekenen
@@ -1454,6 +1620,7 @@ const WZ = (() => {
   function tick(w, s, dt) {
     s.ev = []; if (s.over) return s.ev;
     s.t += dt; const D = DIFF[s.diff];
+    s._dd = (s._dd || 0) + dt; if (s._dd >= 1) { const d0 = s._dd; s._dd = 0; deepStep(w, s, d0); }
     // productie
     for (const n of s.nations) {
       if (!n || !n.alive) continue;
@@ -1461,6 +1628,9 @@ const WZ = (() => {
       if (!n.bot) { let ppr = 0.6; for (const k of (n.adv || [])) ppr += (ADVISORS[k] && ADVISORS[k].pp) || 0; n.pp = Math.min(999, (n.pp || 0) + ppr * dt); }
       { let gain = rate * dt; const ov = n.overlord && s.nations[n.overlord];
         if (ov && ov.alive) { const tr = gain * 0.3; gain -= tr; ov.pool = Math.min(poolCap(w, s, ov.id) * 1.2, ov.pool + tr); } else if (n.overlord) n.overlord = 0;
+        { const mx = n.short && n.short.staal ? { tank: 0, art: 0, air: 0 } : (n.mix || { tank: 0, art: 0, air: 0 }), pm = n.pm || { tank: 0, art: 0, air: 0 }, add = Math.max(0, Math.min(cap - n.pool, gain)), t = n.pool + add;
+          if (t > 0 && add > 0) n.pm = { tank: (pm.tank * n.pool + mx.tank * add) / t, art: (pm.art * n.pool + mx.art * add) / t, air: (pm.air * n.pool + mx.air * add) / t };
+          n._steel = (n._steel || 0) + add * (mx.tank * STEEL.tank + mx.art * STEEL.art + mx.air * STEEL.air); }
         n.pool = Math.min(cap, n.pool + gain); }
       if (n.focus && n.focus.cur) { n.focus.left -= dt * (n.leader && LEADERS[n.leader.type] && LEADERS[n.leader.type].focus ? 1 + LEADERS[n.leader.type].focus : 1); if (n.focus.left <= 0) finishFocus(w, s, n, n.focus.cur); }
     }
@@ -1539,7 +1709,7 @@ const WZ = (() => {
     for (const a of s.armies) {
       if (!a.path.length) { a.fight = 0; continue; }
       const step = a.path[0], qv = step.q, len = Math.max(1, step.sea ? (w.seaAdj[a.p].find(e => e.q === qv) || { d: pdist(w, a.p, qv) }).d + 4 : pdist(w, a.p, qv));
-      const fA = FX(s.nations[a.o]), gm = genOf(s, a), speed = (step.sea ? 10 * fA.sea : 8) * w.L * TUNE.speed * fA.speed * (1 + ((gm && gm.speed) || 0));
+      const fA = FX(s.nations[a.o]), gm = genOf(s, a), speed = (step.sea ? 10 * fA.sea : 8 * unitSpeed(w, s, a, qv)) * w.L * TUNE.speed * fA.speed * (1 + ((gm && gm.speed) || 0));
       const ownQ = s.owner[qv], hostileQ = ownQ === 0 || hostile(s, a.o, ownQ);
       if (ownQ && ownQ !== a.o && nap(s, a.o, ownQ) && !allied(s, a.o, ownQ)) { a.path = []; a.prog = 0; a.fight = 0; continue; }
       if (hostileQ && ownQ !== 0 && (s.t < s.peaceUntil || s.t < (s.nations[ownQ].immuneUntil || 0))) { a.prog = Math.min(a.prog, 0.45); continue; }
@@ -1556,6 +1726,14 @@ const WZ = (() => {
     // verdediging herstelt, maar niet tijdens een aanval
     for (let p = 0; p < w.P; p++) { if (att.has(p)) continue; const m = milMax(w, s, p); if (s.mil[p] < m) s.mil[p] = Math.min(m, s.mil[p] + m * 0.03 * dt); }
     s.armies = s.armies.filter(a => a.n >= 20);
+    // mislukte aanval van de speler: je houdt het stuk van de provincie dat je al had ingenomen
+    if (s.siege) for (const k in s.siege) if (s.t - s.siege[k].t > 3) delete s.siege[k];
+    if (s.psiege) for (const k in s.psiege) { const q = +k, ps = s.psiege[k]; if (s.t - ps.t < 1.5) continue; delete s.psiege[k];
+      if (q >= w.P || !s.owner[q] || s.owner[q] === s.me || !s.nations[s.me] || !s.nations[s.me].alive) continue;
+      const size = w.size[q], prog = ps.dmg / (ps.dmg + Math.max(1, s.mil[q])); if (prog < 0.15 || size < 8) continue;
+      const tiles = frontTiles(w, s, q, s.me, Math.round(size * Math.min(0.85, prog)));
+      if (tiles.length >= 3 && size - tiles.length >= 3) { const o = s.owner[q]; splitOffTiles(w, s, q, tiles, s.me); s.mil[q] *= 1 - tiles.length / size; recount(w, s); s.ev.push({ type: "partial", q, o, pct: Math.round(tiles.length / size * 100) }); }
+    }
     // computerlanden
     s.think -= dt;
     for (const n of s.nations) if (n && n.alive && n.bot) { n.think -= dt; if (n.think <= 0) { n.think = D.think * (0.7 + Math.random() * 0.6); bot(w, s, n); } }
@@ -1589,10 +1767,13 @@ const WZ = (() => {
     let gA = 0, gL = 0, gS = 0, gD = 0; for (const a of attackers) { const g = genOf(s, a); if (g) { gA = Math.max(gA, g.atk || 0); gL = Math.max(gL, g.loss || 0); gS = Math.max(gS, g.sea || 0); } }
     const meA = (attackers[0].o === s.me ? (DIFF[s.diff].meAtk || 1) : 1) * (1 + gA), meL = meA / (1 - gL);
     const seaPen = (attackers.every(a => a.path[0] && a.path[0].sea) ? 0.7 * Math.min(1.3, fa.sea) * (1 + gS) : 1) * fa.atk * meA;
-    const capBonus = (s.nations[o] && s.nations[o].capital === q ? 1.25 : 1) * (1 + 0.25 * bunk(s, q));
+    const capBonus = (s.nations[o] && s.nations[o].capital === q ? 1.25 : 1) * (1 + 0.25 * bunk(s, q)) * TERR[terOf(w, q)].def;
+    const am = attackers.reduce((x, a) => x + a.n * armyMul(w, s, a, true, q), 0) / A;
+    for (const a of attackers) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.012 * dt);
     if (defs.length) {
       const Dn = defs.reduce((x, a) => x + a.n, 0); for (const d of defs) { const g = genOf(s, d); if (g) gD = Math.max(gD, g.def || 0); }
-      const toDef = A * K * seaPen * dt * (0.85 + Math.random() * 0.3), toAtt = Dn * K * 1.2 * capBonus * fd.def * (1 + gD) * dt * (0.85 + Math.random() * 0.3);
+      const dm = defs.reduce((x, d) => x + d.n * armyMul(w, s, d, false, q), 0) / Dn; for (const d of defs) d.mor = Math.max(0.3, (d.mor ?? 1) - 0.008 * dt);
+      const toDef = A * K * seaPen * am * dt * (0.85 + Math.random() * 0.3), toAtt = Dn * K * 1.2 * capBonus * fd.def * (1 + gD) * dm * dt * (0.85 + Math.random() * 0.3);
       for (const d of defs) d.n -= toDef * d.n / Dn;
       for (const a of attackers) a.n -= toAtt / meL * a.n / A;
       if (!s.battles) s.battles = {};
@@ -1601,7 +1782,8 @@ const WZ = (() => {
     } else {
       const m = s.mil[q];
       if (!s.siege) s.siege = {}; const sg = s.siege[q]; if (!sg || sg.by !== attackers[0].o || s.t - sg.t > 1) s.siege[q] = { by: attackers[0].o, m0: Math.max(m, 1), t: s.t }; else sg.t = s.t;
-      s.mil[q] = m - A * K * 1.6 * seaPen * dt;
+      const hit = A * K * 1.6 * seaPen * am * dt / TERR[terOf(w, q)].def; s.mil[q] = m - hit;
+      if (attackers.some(a => a.o === s.me)) { s.psiege = s.psiege || {}; const ps = s.psiege[q] || (s.psiege[q] = { dmg: 0 }); ps.dmg += hit * attackers.filter(a => a.o === s.me).reduce((x, a) => x + a.n, 0) / A; ps.t = s.t; }
       // reserve schiet automatisch te hulp bij een aanval op eigen land
       const Od = s.nations[o]; if (Od && Od.pool > 0) { const give = Math.min(Od.pool, poolCap(w, s, o) * (o === s.me ? 0.03 : 0.012) * dt, Math.max(0, milMax(w, s, q) - s.mil[q])); Od.pool -= give; s.mil[q] += give; }
       for (const a of attackers) a.n -= m * K * TUNE.milHit * capBonus * (o ? fd.def : 1) * dt / meL * a.n / A;
@@ -1621,6 +1803,7 @@ const WZ = (() => {
   function splitWorld(w, p, tilesB) {
     const q = w.P, n = q + 1, tmp = new Int32Array(4);
     for (const k of ["cx", "cy", "ctile", "size", "val", "pCtry", "coastP"]) w[k] = growA(w[k], n);
+    if (w.terr) { w.terr = growA(w.terr, n); w.terr[q] = w.terr[p]; } if (w.resP) w.resP[p] = null;
     w.adj.push([]); w.seaAdj.push([]); w.P = n; w._mut = true;
     const oldSize = w.size[p];
     for (const t of tilesB) w.prov[t] = q;
@@ -1686,7 +1869,8 @@ const WZ = (() => {
     for (const a of attackers) if (a.o === by || allied(s, a.o, by)) { a.fight = 0; if (a.o === by) { a.prog = 0.5; } else { a.path = []; a.prog = 0; } }
     // vreemde legers die nog in deze provincie stonden worden teruggeduwd
     for (const a of s.armies) if (a.p === q && a.o !== by && !allied(s, a.o, by)) { const back = w.adj[q].find(p => s.owner[p] === a.o); if (back !== undefined) { a.p = back; a.path = []; a.prog = 0; } else a.n = 0; }
-    s.ev.push({ type: "capture", q, by, o }); if (s.siege) delete s.siege[q];
+    if (o && s.core && s.core[q] !== by) { s.unr = s.unr || {}; s.unr[q] = Math.max(s.unr[q] || 0, 25); }
+    s.ev.push({ type: "capture", q, by, o }); if (s.siege) delete s.siege[q]; if (s.psiege) delete s.psiege[q];
     if (o && by) { s.wl = s.wl || {}; s.wl[by + ">" + o] = (s.wl[by + ">" + o] || 0) + 1; s.wt = s.wt || {}; const wk = napKey(by, o); if (s.wt[wk] === undefined) s.wt[wk] = s.t; }
     if (s.bld && s.bld[q]) { if (s.bld[q].bunker) s.bld[q].bunker--; countBld(w, s); }
     if (O && !O.bot) O.stab = Math.max(0, (O.stab ?? 60) - 2.5); if (B && !B.bot && o) B.stab = Math.min(100, (B.stab ?? 60) + 0.6);
@@ -1746,7 +1930,7 @@ const WZ = (() => {
     if (!o || !B || o === id) return { err: "niet te koop" };
     if (!canTrade(w, s, o, id, p)) return { err: B.capital === p ? "de hoofdstad is niet te koop" : "je moet ernaast liggen" };
     if (me.pool < price) return { err: "te weinig reserve (" + price + " nodig)" };
-    if (!peace && atWar(s, id, o)) return { err: "jullie zijn in oorlog · sluit eerst vrede" };
+    if (atWar(s, id, o)) return { err: "jullie zijn in oorlog · sluit eerst vrede" };
     B.refuse = B.refuse || {}; if ((B.refuse[id] || 0) > s.t) return { err: B.name + " wil voorlopig niet onderhandelen" };
     const want = B.pool < poolCap(w, s, o) * 0.5 || allied(s, id, o) || nap(s, id, o) ? 0.85 : 0.45;
     if (B.provs < 3 || Math.random() > want) { B.refuse[id] = s.t + 40; return { err: B.name + " weigert" }; }
@@ -1768,7 +1952,7 @@ const WZ = (() => {
     if (s.armies.some(a => (a.o === o && a.fight === id) || (a.o === id && a.fight === o))) return 0;
     const ratio = power(s, id) / Math.max(1, power(s, o));
     let c = 0.08 + (allied(s, id, o) ? 0.35 : 0) + (nap(s, id, o) ? 0.12 : 0) + (A.ideo && A.ideo === B.ideo ? 0.15 : 0) + Math.max(0, Math.min(0.3, (ratio - 1.5) * 0.08));
-    if (B.target === id) c *= 0.3;
+    if (B.target === id) c *= 0.6;
     return Math.max(0, Math.min(0.9, c + ((s.nations[id].adv || []).includes("diplomaat") ? 0.15 : 0)));
   }
   function mergeInto(w, s, id, o) {
@@ -1854,7 +2038,7 @@ const WZ = (() => {
     const B = s.nations[o]; if (!B || allied(s, id, o)) return { err: "al bondgenoot" };
     if (nap(s, id, o)) return { err: "jullie hebben al een verdrag" };
     B.refuse = B.refuse || {}; if ((B.refuse["n" + id] || 0) > s.t) return { err: B.name + " wil voorlopig niet" };
-    const ratio = power(s, id) / Math.max(1, power(s, o)), want = Math.min(0.9, 0.3 + ratio * 0.35) - (B.target === id ? 0.25 : 0);
+    const ratio = power(s, id) / Math.max(1, power(s, o)), want = Math.max(0.2, Math.min(0.9, 0.35 + ratio * 0.35) - (B.target === id ? 0.15 : 0));
     if (Math.random() > want) { B.refuse["n" + id] = s.t + 45; return { err: B.name + " weigert" }; }
     s.naps = s.naps || {}; s.naps[napKey(id, o)] = s.t + 240; stopFighting(s, id, o); if (B.target === id) B.target = 0;
     for (const a of s.armies) if ((a.o === id && s.owner[a.p] === o) || (a.o === o && s.owner[a.p] === id) || ((a.o === id || a.o === o) && a.path.some(st => s.owner[st.q] === (a.o === id ? o : id)))) { a.path = []; a.prog = 0; }
@@ -1870,7 +2054,8 @@ const WZ = (() => {
     if (A.target === b) A.target = 0; if (B.target === a) B.target = 0; if (A.lockT === b) A.lockT = 0; if (B.lockT === a) B.lockT = 0;
     A.nextT = s.t + 60; B.nextT = s.t + 60;
     s.naps = s.naps || {}; s.naps[napKey(a, b)] = s.t + (dur || 300); stopFighting(s, a, b);
-    for (const x of s.armies) if ((x.o === a && (s.owner[x.p] === b || x.path.some(st => s.owner[st.q] === b))) || (x.o === b && (s.owner[x.p] === a || x.path.some(st => s.owner[st.q] === a)))) { x.path = []; x.prog = 0; }
+    for (const x of s.armies) if ((x.o === a && (s.owner[x.p] === b || x.path.some(st => s.owner[st.q] === b))) || (x.o === b && (s.owner[x.p] === a || x.path.some(st => s.owner[st.q] === a)))) { x.path = []; x.prog = 0;
+      if (s.owner[x.p] === (x.o === a ? b : a)) { let best = -1, bd = Infinity; for (let p = 0; p < w.P; p++) if (s.owner[p] === x.o) { const d = pdist(w, p, x.p); if (d < bd) { bd = d; best = p; } } if (best >= 0) x.p = best; else x.n = 0; } }
     if (s.wt) delete s.wt[napKey(a, b)]; if (s.wl) { delete s.wl[a + ">" + b]; delete s.wl[b + ">" + a]; }
   }
   function peaceCheck(w, s, id, o, get, give) {
@@ -1952,7 +2137,7 @@ const WZ = (() => {
     if (give.length >= A.provs) return { err: "je moet minstens 1 provincie overhouden" };
     if (get.length && !touchesSet(w, s, get, x => x === id)) return { err: "wat je krijgt moet aan jouw land grenzen" };
     if (give.length && !touchesSet(w, s, give, x => x === o)) return { err: "wat je geeft moet aan " + B.name + " grenzen" };
-    if (s.armies.some(a => (a.o === o && a.fight === id) || (a.o === id && a.fight === o))) return { err: "jullie zijn in oorlog" };
+    if (!peace && atWar(s, id, o)) return { err: "jullie zijn in oorlog · sluit eerst vrede" };
     const vGet = get.reduce((a, p) => a + provPrice(w, s, p), 0), vGive = give.reduce((a, p) => a + provPrice(w, s, p), 0);
     return { ok: true, vGet, vGive };
   }
@@ -1988,6 +2173,14 @@ const WZ = (() => {
     for (const a of s.armies) if (a.p === q && a.o === to) a.p = nq;
     s.ev.push({ type: "split", p: q, q: nq, a: from, b: to, o: from, quiet: true });
     return nq;
+  }
+  // de tegels van provincie q die het dichtst bij het land van 'by' liggen (of bij de kust bij een landing)
+  function frontTiles(w, s, q, by, count) {
+    const tmp = new Int32Array(4), seen = new Set(), qu = [];
+    for (let k = w.start[q]; k < w.start[q + 1]; k++) { const t = w.list[k], m = w.nb(t, tmp); for (let j = 0; j < m; j++) { const u = tmp[j]; if (w.land[u] && s.owner[w.prov[u]] === by) { seen.add(t); qu.push(t); break; } } }
+    if (!qu.length) for (let k = w.start[q]; k < w.start[q + 1]; k++) { const t = w.list[k], m = w.nb(t, tmp); for (let j = 0; j < m; j++) if (!w.land[tmp[j]]) { seen.add(t); qu.push(t); break; } }
+    for (let h = 0; h < qu.length && qu.length < count; h++) { const m = w.nb(qu[h], tmp); for (let j = 0; j < m; j++) { const u = tmp[j]; if (w.land[u] && w.prov[u] === q && !seen.has(u)) { seen.add(u); qu.push(u); } } }
+    return qu.slice(0, count);
   }
   // halve provincie eisen: het deel dat het dichtst bij jouw grens ligt
   function halfChance(w, s, id, p) { const o = s.owner[p]; if (!o || o === id) return 0; const r = power(s, id) / Math.max(1, power(s, o)); return r >= 1.6 ? 0.85 : r >= 1.2 ? 0.4 : 0.06; }
@@ -2154,7 +2347,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -2498,9 +2691,10 @@ function terr(lat, lon, nz) {
   return [84, 136, 68, 0.18];
 }
 let T = null;
+const KCLS = { Af: 2, Am: 2, BWh: 3, BWk: 3, Dfc: 1, Dfd: 1, Dwc: 1, Dwd: 1, Dsc: 1, Dsd: 1, Cfc: 1, Csc: 1, Cwc: 1, EF: 5 };
 function makeTerrain() {
   const d = MAPDEF[mapId.split("-")[0]] || MAPDEF.wereld, k = 34 * w.L;
-  T = new Uint8Array(N * 4);
+  T = new Uint8Array(N * 4); const cnt = new Uint16Array(w.P * 6);
   for (let i = 0; i < N; i++) {
     if (!w.land[i]) continue;
     const x = i % W, y = (i / W) | 0;
@@ -2509,8 +2703,12 @@ function makeTerrain() {
     const lon = d[0] + (x + 0.5) / W * (d[1] - d[0]) + jx, lat = d[2] - (y + 0.5) / H * (d[2] - d[3]) + jy;
     const nz = vnoise(x / k, y / k) * 0.8 + vnoise(x / (k / 3), y / (k / 3)) * 0.2;
     const c = terr(lat, ((lon + 540) % 360) - 180, nz), j = (hash2(x, y) - 0.5) * 0.06;
+    { const kc = klimaat(lat, ((lon + 540) % 360) - 180), al = Math.abs(lat); let cl = kc ? (kc === "ET" ? (al < 58 ? 4 : 5) : KCLS[kc] || 0) : al > 68 ? 5 : al > 55 ? 1 : al < 12 ? 2 : 0; const pr = w.prov[i]; if (pr >= 0) cnt[pr * 6 + cl] = Math.min(65535, cnt[pr * 6 + cl] + 1); }
     T[i * 4] = Math.min(255, c[0]); T[i * 4 + 1] = Math.min(255, c[1]); T[i * 4 + 2] = Math.min(255, c[2]); T[i * 4 + 3] = Math.max(0, c[3] + j) * 255;
   }
+  // terrein per provincie: wat het meeste voorkomt (bergen tellen dubbel)
+  const tr = new Uint8Array(w.P); for (let p = 0; p < w.P; p++) { let b = 0, bv = -1; for (let c = 0; c < 6; c++) { const v = cnt[p * 6 + c] * (c === 4 ? 2.2 : 1); if (v > bv) { bv = v; b = c; } } tr[p] = b; }
+  WZ.setTerrain(w, tr);
 }
 const SEA = [16, 30, 52], SHALLOW = [28, 52, 82], DEEP = [11, 21, 38];
 function paintTile(i, tmp) {
@@ -2855,12 +3053,12 @@ function provCard(p) {
   const amt = () => Math.floor(s.nations[s.me].pool * frac);
   if (o === s.me) {
     showCard(`<div class="hd">${fIcon(o)}<div class="ttl">Jouw provincie${regionName(p) && regionName(p) !== me.name ? " · " + E(regionName(p)) : ""}</div><div class="rel">${p === me.capital ? "★ Hoofdstad" : "Eigen"}</div></div>
-      <div class="info">🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` · 🪖 ${fmt(defs())} in je legers hier` : ""}</div>
+      <div class="info">${terrTxt(p)} · 🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` · 🪖 ${fmt(defs())} in je legers hier` : ""}</div>
       ${trpRow("pool")}
       <div class="btns"><button type="button" class="go" data-a="new">➕ Nieuw leger · <span data-amt></span></button><button type="button" data-a="flag">🏳️ Vlag kiezen</button></div>
       <div class="dip">${p !== me.capital ? `<button type="button" data-a="sell">💰 Verkoop<small>+${fmt(WZ.provPrice(w, s, p))} troepen</small></button>` : `<button type="button" disabled>★ Hoofdstad<small>niet te koop</small></button>`}<button type="button" data-a="int">🏛️ Regering<small>⚜️ ${Math.floor(me.pp || 0)} macht</small></button><button type="button" data-a="x">✖️ Sluiten</button></div>
       <div class="dip">${Object.entries(WZ.BLD).map(([k, B]) => { const have = (s.bld && s.bld[p] && s.bld[p][k]) || 0, cost = WZ.poolCap(w, s, s.me) * B.kost, kust = B.kust && !w.coastP[p];
-        return `<button type="button" data-b="${k}" ${have >= B.max || kust ? "disabled" : ""}>${B.icon} ${E(B.naam)} ${have}/${B.max}<small>${kust ? "alleen aan kust" : have >= B.max ? "vol" : fmt(cost) + " troepen"}</small></button>`; }).join("")}</div>`, { p });
+        return `<button type="button" data-b="${k}" ${have >= B.max || kust ? "disabled" : ""}>${B.icon} ${E(B.naam)} ${have}/${B.max}<small>${kust ? "alleen aan kust" : have >= B.max ? "vol" : fmt(cost) + " troepen"}</small></button>`; }).join("")}</div>${deepProv(p)}`, { p });
   } else if (!o) {
     const nearest0 = nearestArmy(p);
     showCard(`<div class="hd">${fIcon(0)}<div class="ttl">🌱 Niemandsland${regionName(p) ? " · " + E(regionName(p)) : ""}</div><div class="rel">Vrij land</div></div>
@@ -2907,6 +3105,7 @@ function armyCard(a, keep) {
     ${trpRow("army")}
     <div class="btns" style="margin-top:9px"><button type="button" data-a="split">✂️ Halveren</button><button type="button" data-a="stop">⛔ Stoppen</button>
     <button type="button" class="go" data-a="reinf">➕ Versterken · <span id="rA"></span></button><button type="button" data-a="x">✖️ Sluiten</button></div>
+    ${armyDeep(a)}
     ${a.o === s.me ? genRow(a) : ""}
     <div class="hint">👉 Kies hierboven hoeveel er meegaan, en tik dan op een provincie.</div>`, { army: a, p: a.p });
   card.upd = () => {
@@ -2969,6 +3168,7 @@ $("card").addEventListener("click", e => {
   if (act === "vannex") { const r = WZ.annexVassal(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); hideCard(); } else toast("❌ " + r.err); return; }
   if (act === "vfree") { const r = WZ.releaseVassal(w, s, s.me, o); toast(r.ok ? `🕊️ ${nm(o)} is weer vrij (met 5 minuten verdrag)` : "❌ " + r.err); hideCard(); return; }
   if (act === "unie") { const r = WZ.askUnion(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); hideCard(); } else toast("❌ " + r.err); return; }
+  if (act === "supp") { const r = WZ.suppress(w, s, s.me, p); toast(r.ok ? `👮 Onrust onderdrukt (−${fmt(r.cost)} troepen)` : "❌ " + r.err); provCard(p); return; }
   if (act === "deal") { startDeal(o); return; }
   if (act === "peace") { startDeal(o, true); return; }
   if (act === "ultline") { startLine(o); return; }
@@ -2999,6 +3199,7 @@ function hud() {
   else { fl.className = ""; fl.textContent = me.ideo ? `${WZ.IDEO[me.ideo].icon} ${WZ.IDEO[me.ideo].naam}` : ""; $("bFocus").classList.remove("glow"); }
   $("bForm").classList.toggle("glow", (s.formReady || []).some(k => !(s.formedBy || {})[k]));
   $("pp").textContent = "⚜️ " + Math.floor(me.pp || 0);
+  if (Math.floor(s.t) !== hudResT) { hudResT = Math.floor(s.t); $("resRow").innerHTML = resRow(); }
   { const st = Math.round(me.stab ?? 60); $("stab").textContent = (st >= 65 ? "😀 " : st >= 40 ? "😐 " : st >= 25 ? "😠 " : "🔥 ") + st; $("stab").style.color = st < 25 ? "#f87171" : st < 40 ? "#fbbf24" : ""; $("bInt").classList.toggle("glow", st < 35 || Object.keys(WZ.DECIS).some(k => !((me.cds || {})[k] > s.t) && k === "propaganda" && st < 50)); }
   const pz = $("peace");
   if (me.immuneUntil && s.t < me.immuneUntil && s.t >= s.peaceUntil) { pz.textContent = `🛡️ Startbescherming · nog ${Math.ceil(me.immuneUntil - s.t)}s niemand kan je aanvallen`; pz.classList.remove("hidden"); }
@@ -3029,6 +3230,11 @@ function onEvents(evs) {
       for (const k of [e.p, e.q]) { pBox.delete(k); sOrd.delete(k); dirty.add(k); for (const r of w.adj[k]) dirty.add(r); } labelT = -9;
       if (!e.quiet && (e.a === s.me || e.b === s.me)) toast(`✂️ Jij en ${nm(e.a === s.me ? e.b : e.a)} vielen tegelijk aan: de provincie is gedeeld`);
     }
+    else if (e.type === "tech") toast(`🔬 Onderzoek klaar: ${WZ.TECH[e.k].icon} ${WZ.TECH[e.k].naam}`);
+    else if (e.type === "short") toast(`⚠️ Tekort aan ${WZ.RES[e.k].icon} ${WZ.RES[e.k].naam.toLowerCase()}! Kijk bij 📊`);
+    else if (e.type === "election") toast(e.win ? "🗳️ Verkiezingen gewonnen! +8 stabiliteit, +50 ⚜️" : "🗳️ Verkiezingen verloren: er is een nieuwe leider");
+    else if (e.type === "uprising") { labelT = -9; if (e.o === s.me) toast(`🔥 Opstand! ${regionName(e.p) || "Een provincie"} ${e.to ? "gaat terug naar " + nm(e.to) : "maakt zich los"}`); }
+    else if (e.type === "partial") { labelT = -9; toast(`✂️ De aanval is gestopt, maar je houdt ${e.pct}% van de provincie die je al had ingenomen`); }
     else if (e.type === "treaty") { labelT = -9; if (e.near) toast(e.white ? `🕊️ ${nm(e.a)} en ${nm(e.b)} sluiten vrede` : `📜 Vredesverdrag: ${nm(e.a)} staat ${e.ps ? e.ps + " provincie" + (e.ps === 1 ? "" : "s") : "troepen"} af aan ${nm(e.b)}`); }
     else if (e.type === "sale") { labelT = -9; if (e.near) toast(`💰 ${nm(e.a)} koopt een provincie van ${nm(e.b)}`); }
     else if (e.type === "grab") { labelT = -9; if (e.near) toast(`✂️ ${nm(e.a)} dwingt ${nm(e.b)} een halve provincie af te staan`); }
@@ -3099,6 +3305,9 @@ const HELP = `<div class="help">
   <div class="st"><i>🌱</i><div><b>Startplek (RoFront):</b> de kaart begint leeg. Kies een plek in het niemandsland en breid uit, provincie voor provincie. De eerste minuten heb je startbescherming.</div></div>
   <div class="st"><i>🌱</i><div><b>Uitbreiden:</b> tik op niemandsland en je troepen trekken er meteen heen. Het land kleurt pixel voor pixel. Hoeveel troepen gaan stel je onderin in.</div></div>
   <div class="st"><i>🛠️</i><div><b>Wereldmaker:</b> in het menu maak je je eigen wereld. Teken land en zee, maak landen met een eigen naam, kleur en vlag (met emblemen of zelf getekend), of laat het spel het land verdelen. Speel er daarna zelf op, of start een 👁️ simulatie en kijk wie wint.</div></div>
+  <div class="st"><i>📊</i><div><b>Economie:</b> je provincies leveren 🌾 voedsel, ⛓️ staal en 🛢️ olie, afhankelijk van het terrein. Bij 📊 zie je je voorraad, koop en verkoop je grondstoffen, kies je hoeveel tanks, artillerie en vliegtuigen je maakt, en zie je onrust, oorlogsmoeheid en verkiezingen. Een tekort maakt je flink zwakker.</div></div>
+  <div class="st"><i>🔬</i><div><b>Onderzoek:</b> ontdek nieuwe technieken door 6 tijdperken heen: van spoorwegen tot mechs. Tanks, artillerie en vliegtuigen moet je eerst onderzoeken.</div></div>
+  <div class="st"><i>⛰️</i><div><b>Terrein en legers:</b> bergen, jungle en bos zijn makkelijker te verdedigen. Legers zonder bevoorrading (diep in vijandelijk land) verliezen troepen en moraal. Een leger met lage moraal vecht slechter: laat het eerst uitrusten in eigen land.</div></div>
   <div class="st"><i>🕊️</i><div><b>Vrede:</b> ben je in oorlog, tik dan op een provincie van je vijand en kies 🕊️ Vrede onderhandelen. Eis land en troepen als je wint, of geef wat weg als je verliest. Computerlanden sluiten ook onderling vrede en sturen jou vredesvoorstellen.</div></div>
   <div class="st"><i>🤝</i><div><b>Handel en ultimatums:</b> tik op een provincie van een ander land. Bij 🤝 Handel kies je zelf welke provincies je wilt krijgen en geven, plus troepen erbij. Met ✂️ Halve provincie eis je het deel aan jouw kant. Met ✏️ Lijn-ultimatum trek je zelf een nieuwe grens.</div></div>
   <div class="st"><i>⚜️</i><div><b>Regering (🏛️):</b> met politieke macht kies je een leider, huur je adviseurs en generaals. Koppel een generaal aan een leger via het legerkaartje. Op je eigen provincies bouw je fabrieken, bunkers en marinebases.</div></div>
@@ -3437,7 +3646,7 @@ function end() {
   $("eN").onclick = () => menu(null);
 }
 $("bPause").onclick = () => { if (!s || s.over) return; paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; toast(paused ? "⏸ Gepauzeerd" : "▶ Verder"); };
-$("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel;
+$("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel; $("bTech").onclick = techPanel; $("bEco").onclick = () => ecoPanel(); $("resRow").onclick = () => ecoPanel("res");
 let focusTab = "nat", focusSnooze = -1;
 const FTABS = [["nat", "🏳️ Nationaal"], ["reg", "🗺️ Regio"], ["pol", "🏛️ Politiek"], ["ind", "🏭 Industrie"], ["eco", "💰 Economie"], ["tech", "🔬 Onderzoek"], ["leger", "🪖 Leger"], ["lucht", "✈️ Lucht"], ["vloot", "⚓ Vloot"], ["log", "🚂 Logistiek"], ["fut", "🚀 Toekomst"], ["dipl", "🌐 Diplomatie"]];
 function focusPanel() {
@@ -3477,6 +3686,79 @@ async function loadMap(id) {
   w = mapCache[id]; mapId = id; W = w.W; H = w.H; N = w.N; pBox.clear(); sOrd.clear(); sieged = new Set();
   off = document.createElement("canvas"); off.width = W; off.height = H; octx = off.getContext("2d"); img = octx.createImageData(W, H); px = img.data;
   await loadKlimaat(); makeTerrain(); $("loading").classList.add("hidden");
+}
+
+// ---------- diepte: grondstoffen, leger, bevolking, onderzoek ----------
+const fmt1 = v => v >= 100 ? Math.round(v) : v.toFixed(1).replace(".", ",");
+function terrTxt(p) { const T = WZ.TERR[WZ.terOf(w, p)]; return `${T.icon} ${T.naam}${T.def > 1 ? " (+" + Math.round((T.def - 1) * 100) + "% verdediging)" : ""}`; }
+function resTxt(p) { const R = WZ.provRes(w, p); return Object.entries(WZ.RES).map(([k, r]) => `${r.icon} ${fmt1(R[k])}`).join(" · ") + (R.rijk ? ` · ✨ rijke vindplaats ${WZ.RES[R.rijk].icon}` : ""); }
+function deepProv(p) {
+  const u = Math.round((s.unr || {})[p] || 0), core = !s.core || s.core[p] === s.owner[p];
+  return `<div class="info" style="margin-top:6px">${terrTxt(p)} · per seconde: ${resTxt(p)}${core ? "" : " · veroverd gebied (60% opbrengst)"}</div>` +
+    (u ? `<div class="trp" style="margin-top:6px"><div class="tl"><b>😠 Onrust ${u}%</b><span>bij 100% komt de provincie in opstand</span></div><div class="pb" style="height:8px;border-radius:4px;background:#24364f;overflow:hidden"><i style="display:block;height:100%;width:${u}%;background:${u > 70 ? "#ef4444" : u > 40 ? "#f59e0b" : "#eab308"}"></i></div>
+      <div class="qk" style="margin-top:6px"><button type="button" data-a="supp">👮 Onderdrukken · ${fmt(Math.round(WZ.poolCap(w, s, s.me) * 0.08))} troepen</button></div><div class="hint" style="margin-top:4px">Tip: een leger dat hier stilstaat houdt de onrust ook laag.</div></div>` : "");
+}
+function mixTxt(m) { return `🪖 ${Math.round((1 - m.tank - m.art - m.air) * 100)}% infanterie` + Object.entries(WZ.UNITS).map(([k, U]) => m[k] > 0.005 ? ` · ${U.icon} ${Math.round(m[k] * 100)}%` : "").join(""); }
+function armyDeep(a) { const m = WZ.mixOf(a), mor = Math.round((a.mor ?? 1) * 100);
+  return `<div class="info" style="margin-top:6px">${mixTxt(m)}<br>💪 Moraal ${mor}%${a.nosup ? " · <b style='color:#ef4444'>⚠️ geen bevoorrading: verliest troepen</b>" : ""} · ${terrTxt(a.p)}</div>`; }
+let hudResT = -1;
+function resRow() {
+  const me = s.nations[s.me]; if (!me || !me.res) return "";
+  return Object.entries(WZ.RES).map(([k, r]) => { const net = me.rIn ? me.rIn[k] - me.rOut[k] : 0, sh = me.short && me.short[k];
+    return `<span style="color:${sh ? "#ef4444" : net < 0 ? "#f59e0b" : "inherit"}">${r.icon} <b>${Math.floor(me.res[k])}</b>${sh ? "⚠️" : ""}</span>`; }).join("") + `<span>🔬 ${WZ.TECHERAS[Math.min(5, WZ.era(me))].split(" · ")[0]}</span>`;
+}
+let ecoTab = "res";
+function ecoPanel(tab) {
+  if (!s || s.over || picking) return; paused = true; hideCard(); if (tab) ecoTab = tab;
+  const me = s.nations[s.me]; if (!me.res) { toast("Even wachten…"); resumePlay(); return; }
+  const tabs = `<div class="ftabs">${[["res", "📦 Grondstoffen"], ["leger", "🪖 Leger"], ["volk", "👥 Bevolking"]].map(([k, l]) => `<button type="button" data-et="${k}" class="${ecoTab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  let body = "";
+  if (ecoTab === "res") {
+    const cap = WZ.resCap(me);
+    body = `<p style="font-size:12.5px">Grondstoffen komen uit je provincies (terrein bepaalt wat). Voedsel houdt je volk en leger in leven, staal heb je nodig voor tanks, artillerie, vliegtuigen en gebouwen, olie laat tanks en vliegtuigen rijden en vliegen.</p>` +
+      Object.entries(WZ.RES).map(([k, r]) => { const inn = me.rIn ? me.rIn[k] : 0, out = me.rOut ? me.rOut[k] : 0, net = inn - out, sh = me.short && me.short[k];
+        return `<div class="fm ${sh ? "" : "ok"}"><div class="t"><span style="font-size:26px">${r.icon}</span><div><b>${r.naam}: ${Math.floor(me.res[k])} / ${cap}</b><small>+${fmt1(inn)} binnen · −${fmt1(out)} verbruik · <b style="color:${net < 0 ? "#ef4444" : "#22c55e"}">${net >= 0 ? "+" : ""}${fmt1(net)}/s</b>${sh ? " · ⚠️ TEKORT: " + (k === "voedsel" ? "minder groei en stabiliteit" : k === "staal" ? "alleen nog infanterie, niet bouwen" : "tanks en vliegtuigen staan stil") : ""}</small></div></div>
+          <div class="opts" style="margin-top:6px"><button type="button" data-mk="${k}:50" style="color:var(--ink)">🛒 Koop 50 · ${fmt(50 * WZ.PRICE[k])} 🪖</button><button type="button" data-mk="${k}:-50" style="color:var(--ink)">💰 Verkoop 50 · +${fmt(Math.round(50 * WZ.PRICE[k] * 0.6))} 🪖</button></div></div>`; }).join("");
+  } else if (ecoTab === "leger") {
+    const mix = me.mix || { tank: 0, art: 0, air: 0 };
+    body = `<p style="font-size:12.5px">Kies welk deel van je <b style="color:var(--ink)">nieuwe troepen</b> zware wapens worden. Die zijn sterker, maar kosten staal om te maken en olie om te bewegen. De rest is infanterie.</p>
+      <div class="fm ok"><div class="t"><span style="font-size:26px">🪖</span><div><b>Je reserve nu</b><small>${mixTxt(me.pm || mix)}</small></div></div></div>` +
+      Object.entries(WZ.UNITS).map(([k, U]) => { const L = WZ.lvl(me, k), T = WZ.TECH[U.tech];
+        return `<div class="fm ${L ? "" : "gone"}"><div class="t"><span style="font-size:26px">${U.icon}</span><div><b>${U.naam}${L ? " · niveau " + L : ""}</b><small>${k === "tank" ? "+70% aanval, snel, zwak in bos/jungle/bergen, olie nodig" : k === "art" ? "+45% aanval, extra sterk tegen bunkers, ook goed in verdediging" : "+80% kracht in aanval én verdediging, olie nodig"} · ${Math.round(WZ.STEEL[k] * 1000)} staal per 1000 soldaten</small></div></div>
+          ${L ? `<div class="row" style="display:flex;gap:10px;align-items:center;margin-top:6px"><input type="range" data-mx="${k}" min="0" max="60" value="${Math.round((mix[k] || 0) * 100)}" style="flex:1;accent-color:var(--gold)"><b id="mx_${k}" style="width:42px;text-align:right">${Math.round((mix[k] || 0) * 100)}%</b></div>` : `<small style="display:block;margin-top:6px;color:var(--muted);font-weight:700">🔒 Onderzoek eerst ${T.icon} ${E(T.naam)}</small>`}</div>`; }).join("");
+  } else {
+    let pop = 0; const unr = []; for (let p = 0; p < w.P; p++) if (s.owner[p] === s.me) { pop += Math.sqrt(w.size[p]) * 0.4; const u = (s.unr || {})[p]; if (u > 3) unr.push([p, u]); }
+    unr.sort((a, b) => b[1] - a[1]); const pres = me.leader && me.leader.type === "president";
+    body = `<div class="fm ok"><div class="t"><span style="font-size:26px">👥</span><div><b>${fmt1(pop)} miljoen inwoners</b><small>${me.provs} provincies · stabiliteit ${Math.round(me.stab ?? 60)}</small></div></div></div>
+      <div class="fm"><div class="t"><span style="font-size:26px">😩</span><div><b>Oorlogsmoeheid ${Math.round(me.ww || 0)}%</b><small>stijgt in oorlog, daalt in vrede · boven 30%: minder groei · boven 50%: stabiliteit zakt</small></div></div><div class="pb" style="height:8px;border-radius:4px;background:#24364f;overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${Math.round(me.ww || 0)}%;background:#f59e0b"></i></div></div>
+      <div class="fm"><div class="t"><span style="font-size:26px">🗳️</span><div><b>Verkiezingen</b><small>${pres ? `over ${Math.max(0, Math.ceil((me.nextEl || 0) - s.t))}s · kans om te winnen ~${Math.round(WZ.elChance(me) * 100)}% · verlies je, dan komt er een andere leider` : "alleen met een president als leider (kies er een via 🏛️ Regering)"}</small></div></div></div>
+      <div class="lab">😠 Onrust in veroverde provincies</div>
+      ${unr.length ? unr.slice(0, 8).map(([p, u]) => `<div class="fm"><div class="t"><span style="font-size:22px">${u > 70 ? "🔥" : "😠"}</span><div><b>${E(regionName(p) || "Provincie")} · ${Math.round(u)}%</b><small>${terrTxt(p)}</small></div></div><div class="opts" style="margin-top:6px"><button type="button" data-su="${p}">👮 Onderdrukken</button><button type="button" data-go="${p}">📍 Bekijk</button></div></div>`).join("") : `<p style="font-size:12.5px">Geen onrust. Veroverde provincies worden onrustig, vooral als je stabiliteit laag is.</p>`}`;
+  }
+  ov(`<h2>📊 Economie en leger</h2>${tabs}${body}<button class="big" id="eB" type="button" style="margin-top:12px">Verder spelen</button>`);
+  $("ovc").oninput = e => { const r = e.target.closest("[data-mx]"); if (!r) return; const m = Object.assign({}, me.mix); m[r.dataset.mx] = +r.value / 100; WZ.setMix(s, s.me, m); for (const k in me.mix) { const el = $("mx_" + k); if (el) el.textContent = Math.round(me.mix[k] * 100) + "%"; } };
+  $("ovc").onclick = e => {
+    const t = e.target.closest("[data-et]"); if (t) { ecoPanel(t.dataset.et); return; }
+    const mk = e.target.closest("[data-mk]"); if (mk) { const [k, a] = mk.dataset.mk.split(":"); const r = WZ.market(s, s.me, k, +a); toast(r.ok ? (+a > 0 ? `🛒 ${a} ${WZ.RES[k].naam.toLowerCase()} gekocht` : `💰 ${r.a} ${WZ.RES[k].naam.toLowerCase()} verkocht voor ${fmt(r.c)} troepen`) : "❌ " + r.err); ecoPanel(); return; }
+    const su = e.target.closest("[data-su]"); if (su) { const r = WZ.suppress(w, s, s.me, +su.dataset.su); toast(r.ok ? "👮 Onrust onderdrukt" : "❌ " + r.err); ecoPanel(); return; }
+    const go = e.target.closest("[data-go]"); if (go) { $("ovc").onclick = $("ovc").oninput = null; closeOv(); resumePlay(); focusProv(+go.dataset.go, Math.max(scale, minScale() * 3)); provCard(+go.dataset.go); return; }
+  };
+  $("eB").onclick = () => { $("ovc").onclick = $("ovc").oninput = null; resumePlay(); };
+}
+function techPanel() {
+  if (!s || s.over || picking) return; paused = true; hideCard();
+  const me = s.nations[s.me]; if (!me.tech) { toast("Even wachten…"); resumePlay(); return; }
+  const e0 = Math.min(5, WZ.era(me)), cur = me.rs, CT = cur && WZ.TECH[cur.k];
+  const st = k => WZ.hasT(me, k) ? "done" : cur && cur.k === k ? "cur" : WZ.techOk(me, k) ? "ok" : "lock";
+  ov(`<h2>🔬 Onderzoek</h2><p>Tijdperk: <b style="color:var(--ink)">${WZ.TECHERAS[e0]}</b> · onderzoekssnelheid ×${WZ.rSpeed(me).toFixed(2).replace(".", ",")} (fabrieken en computers helpen)</p>
+    ${CT ? `<div class="fm ok"><div class="t"><span style="font-size:26px">${CT.icon}</span><div><b>Bezig: ${E(CT.naam)}</b><small>nog ${Math.ceil(cur.left / WZ.rSpeed(me))}s · ${E(CT.info)}</small></div></div><div class="pb" style="height:8px;border-radius:4px;background:#24364f;overflow:hidden;margin-top:6px"><i style="display:block;height:100%;width:${Math.round((1 - cur.left / CT.t) * 100)}%;background:var(--gold)"></i></div></div>` : `<p style="color:#f59e0b;font-weight:800">⚠️ Je onderzoekt niets. Kies hieronder iets.</p>`}
+    <div class="opts"><button type="button" id="tAuto" class="${me.autoR ? "on" : ""}">🤖 Automatisch onderzoeken: ${me.autoR ? "aan" : "uit"}</button></div>
+    ${WZ.TECHERAS.map((en, i) => { const ks = Object.keys(WZ.TECH).filter(k => WZ.TECH[k].era === i); return `<div class="lab">${en}</div>` + ks.map(k => { const T = WZ.TECH[k], x = st(k);
+      return `<div class="fm ${x === "done" ? "ok" : x === "lock" ? "gone" : ""}"><div class="t"><span style="font-size:24px">${T.icon}</span><div><b>${E(T.naam)}${x === "done" ? " ✅" : ""}</b><small>${E(T.info)} · ${T.t}s${x === "lock" ? " · nodig: " + T.req.filter(r => !WZ.hasT(me, r)).map(r => WZ.TECH[r].naam).join(", ") : ""}</small></div></div>${x === "ok" ? `<button type="button" data-tk="${k}">🔬 Onderzoeken${cur ? " (in plaats van " + E(CT.naam) + ")" : ""}</button>` : x === "cur" ? `<small style="display:block;margin-top:6px;color:var(--gold);font-weight:800">⏳ bezig</small>` : ""}</div>`; }).join(""); }).join("")}
+    <button class="big" id="tB" type="button" style="margin-top:12px">Verder spelen</button>`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-tk]"); if (!b) return; const r = WZ.startTech(s, s.me, b.dataset.tk); toast(r.ok ? `🔬 Onderzoek gestart: ${WZ.TECH[b.dataset.tk].naam}` : "❌ " + r.err); techPanel(); };
+  $("tAuto").onclick = () => { me.autoR = !me.autoR; techPanel(); };
+  $("tB").onclick = () => { $("ovc").onclick = null; resumePlay(); };
 }
 
 // ---------- Wereldmaker: eigen kaart, eigen landen, eigen simulatie ----------
