@@ -82,8 +82,12 @@ cv.addEventListener("wheel", e => { dist = Math.max(1.1, Math.min(8, dist * (1 +
 function size() { const w = innerWidth, h = innerHeight; renderer.setSize(w, h, false); cam.aspect = w / h; cam.fov = w < h ? 52 : 40; cam.updateProjectionMatrix(); }
 addEventListener("resize", size); size();
 let last = performance.now(), t = 0, flick = 1;
+let manual = false;
 function frame(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now; t += dt;
+  if (manual) return;
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; step(dt); requestAnimationFrame(frame);
+}
+function step(dt) { t += dt;
   if (cur) { cur.update(t, dt); if (cur.state === "walk" || cur.state === "run" || cur.state === "sneak") { /* op de plaats lopen, de vloer schuift */ floorT.offset.y += dt * (cur.state === "run" ? 0.5 : cur.state === "walk" ? 0.22 : 0.12); } }
   yaw += dt * 0.0; const cx = target.x + Math.sin(yaw) * Math.cos(pitch) * dist, cz = target.z + Math.cos(yaw) * Math.cos(pitch) * dist, cy = target.y + Math.sin(pitch) * dist;
   cam.position.set(cx, cy, cz); cam.lookAt(target);
@@ -91,10 +95,10 @@ function frame(now) {
   flick = Math.random() < 0.015 ? 0.15 : flick + (1 - flick) * 0.2;
   flash.intensity = flashOn ? 60 * flick : 0; flash.position.set(cx + 0.25, cy - 0.15, cz); flash.target.position.copy(target);
   rim.intensity = 6 + Math.sin(t * 2) * 2 + (cur && cur.state === "attack" ? 10 : 0);
-  renderer.render(scene, cam); requestAnimationFrame(frame);
+  renderer.render(scene, cam);
 }
 requestAnimationFrame(frame);
-window.__v = { pick, get cur() { return cur; }, setYaw: v => yaw = v };
+window.__v = { pick, get cur() { return cur; }, setYaw: v => yaw = v, setDist: v => dist = v, setPitch: v => pitch = v, manual() { manual = true; }, setState(a) { cur.state = a; }, step(dt) { step(dt); return cv.toDataURL("image/jpeg", 0.9); }, get yaw() { return yaw; } };
 </script>
 </body>
 </html>

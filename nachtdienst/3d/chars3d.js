@@ -106,7 +106,7 @@ function animMuis(c, t, st, w) {
   const sp = 5.5 * walk + 9 * run + 3.5 * sneak, p = c.phase += c.dt * sp;
   const swing = 0.45 * walk + 0.85 * run + 0.35 * sneak;
   // ademhaling en loerend hoofd
-  R.hips.position.y = 1.12 - sneak * 0.22 - run * 0.06 + Math.abs(S(p)) * (0.04 * walk + 0.09 * run) + S(t * 1.6) * 0.008 * idle;
+  R.hips.position.y = 1.12 - sneak * 0.12 - run * 0.06 + Math.abs(S(p)) * (0.04 * walk + 0.09 * run) + S(t * 1.6) * 0.008 * idle;
   R.torso.rotation.x = 0.06 * walk + 0.35 * run + 0.45 * sneak + 0.5 * atk + S(t * 1.6) * 0.015;
   R.torso.rotation.z = S(p) * 0.05 * (walk + run);
   R.torso.rotation.y = S(p) * 0.08 * (walk + run);
