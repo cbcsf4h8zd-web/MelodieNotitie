@@ -33,6 +33,7 @@ p.t{max-width:420px;color:var(--mut);margin:0}
 .rbtn{position:fixed;right:22px;z-index:3;width:68px;height:68px;border-radius:50%;border:2px solid #ffffff30;background:#ffffff14;color:#fff;font-size:26px}
 #bRun{bottom:calc(30px + env(safe-area-inset-bottom))}#bLight{bottom:calc(110px + env(safe-area-inset-bottom))}#bClaw{bottom:calc(30px + env(safe-area-inset-bottom));right:100px;background:#e67e2240;border-color:#e67e22}
 #bBolt{bottom:calc(110px + env(safe-area-inset-bottom));right:100px;background:#3dd6c040;border-color:#3dd6c0;font-size:22px;font-weight:800}
+#comp{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(205px + env(safe-area-inset-bottom));z-index:3;display:flex;align-items:center;gap:6px;font-weight:800;font-size:14px;text-shadow:0 1px 4px #000;pointer-events:none}#comp i{display:inline-block;font-style:normal;font-size:24px;transform-origin:50% 50%}#comp.hidden{display:none}
 #radio{position:fixed;left:10px;right:10px;top:calc(96px + env(safe-area-inset-top));z-index:5;display:flex;gap:10px;align-items:center;background:#0d1418e8;border:1px solid #3dd6c060;border-radius:14px;padding:8px;max-width:520px;margin:0 auto;font-size:14px;line-height:1.35;pointer-events:none}#radio canvas{width:56px;height:56px;border-radius:10px;flex:none;border:1px solid #ffffff30}#radio b{display:block;color:#3dd6c0;font-size:12px}#radio.hidden{display:none}
 #bHide{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:3;padding:12px 20px;border-radius:14px;border:2px solid #cfd6dd;background:#4a5560d0;color:#fff;font-size:17px;font-weight:700}
 #bPause{position:fixed;right:12px;top:calc(46px + env(safe-area-inset-top));z-index:3;width:42px;height:42px;border-radius:10px;border:1px solid #ffffff30;background:#00000080;color:#fff;font-size:18px}
@@ -63,6 +64,7 @@ p.t{max-width:420px;color:var(--mut);margin:0}
 <button id="bClaw" class="rbtn hidden" type="button">🦾</button>
 <button id="bBolt" class="rbtn hidden" type="button">🤖</button>
 <div id="radio" class="hidden"></div>
+<div id="comp" class="hidden"></div>
 <button id="bHide" class="hidden" type="button">🚪 Verstop</button>
 <div class="scr hidden" id="tape" style="z-index:30;background:rgba(0,0,0,.92)"></div>
 
@@ -515,7 +517,7 @@ function jumpFrame(dt) {
 
 /* ================= schermen ================= */
 function show(id) { for (const s of ["menu", "end"]) $(s).classList.toggle("hidden", s !== id); }
-function hideCtl() { for (const id of ["hud", "joy", "bLight", "bRun", "dl", "ll", "dr", "lr", "cam", "camList", "wind", "bPause", "bClaw", "bHide", "bBolt", "radio"]) $(id).classList.add("hidden"); }
+function hideCtl() { for (const id of ["hud", "joy", "bLight", "bRun", "dl", "ll", "dr", "lr", "cam", "camList", "wind", "bPause", "bClaw", "bHide", "bBolt", "radio", "comp"]) $(id).classList.add("hidden"); }
 let msgT = 0; function msg(t, dur) { $("msg").innerHTML = t; $("msg").style.opacity = 1; msgT = dur || 2.5; }
 function menu() { mode = null; hideCtl(); drone(false); show("menu"); }
 function endScreen(html, btns) { mode = null; hideCtl(); drone(false); $("end").innerHTML = html + btns.map((b, i) => `<button class="btn ${i ? "" : "red"}" data-i="${i}" type="button">${b[0]}</button>`).join(""); show("end"); $("end").onclick = e => { const b = e.target.closest("[data-i]"); if (b) btns[+b.dataset.i][1](); }; }
@@ -593,7 +595,7 @@ const STORY = {
   3: ["Hoofdstuk 3 · De opwindhal", "Het laatste stuk. Achter deze hal ligt de echte uitgang. Ellie wacht buiten. Maar iemand heeft Tikkie opgewonden… en tin kan niet moe worden.", "bolt"]
 };
 const RADIO = {
-  start1: [["ellie", "Sam? Hoor je me? Ik ben Ellie, ik werkte hier vroeger. Je zit opgesloten."], ["ellie", "Trek de drie rode stroomhendels met je grijpklauw 🦾, dan krijg ik de poort open."], ["bolt", "Bliep-bloep! 🤖"], ["ellie", "Dat is Bolt, mijn robotje. Hij loopt met je mee. Kleurt zijn lampje rood, dan komt er iets aan."]],
+  start1: [["ellie", "Sam? Hoor je me? Ik ben Ellie, ik werkte hier vroeger. Je zit opgesloten."], ["ellie", "Trek de drie rode stroomhendels met je grijpklauw 🦾, dan krijg ik de poort open. De rode pijl onderin wijst je de weg."], ["ellie", "Muizel slaapt nog even. Je hebt een paar tellen voorsprong… ga!"], ["bolt", "Bliep-bloep! 🤖"], ["ellie", "Dat is Bolt, mijn robotje. Hij loopt met je mee. Kleurt zijn lampje rood, dan komt er iets aan."]],
   lever1: [["ellie", "Ja! Eén hendel. Ik zie de stroom terugkomen op mijn scherm. Nog twee."]],
   chase: [["ellie", "Hij heeft je gezien! Ren, en zoek een grijze kast 🚪 om in te verstoppen!"]],
   lure: [["ellie", "Tip: laat Bolt een monster weglokken met de 🤖-knop. Hij speelt dan zijn deuntje ergens anders."]],
@@ -622,7 +624,7 @@ function storyPanel(ch, cb) {
 }
 function startFactory(ch) {
   audio(); hideCtl(); for (const s of ["menu", "end"]) $(s).classList.add("hidden"); radioQ = []; radioT = 0; $("radio").classList.add("hidden");
-  const n = 6 + ch * 2, mz = genFactory(n), free = [], walls = [];
+  const n = ch === 1 ? 6 : 6 + ch * 2, mz = genFactory(n), free = [], walls = [];
   for (let y = 1; y < mz.H - 1; y++) for (let x = 1; x < mz.W - 1; x++) { const i = y * mz.W + x; if (!mz.m[i]) free.push([x, y]); else if (mz.m[i] !== 8 && [1, -1, mz.W, -mz.W].some(d => mz.m[i + d] === 0)) walls.push(i); }
   const far = (from, minD) => { const c = free.filter(([x, y]) => Math.hypot(x - from[0], y - from[1]) > minD); return c[(Math.random() * c.length) | 0] || free[(Math.random() * free.length) | 0]; };
   const farWall = (pts, minD) => { const c = walls.filter(i => !pts.some(p => Math.hypot(i % mz.W - p % mz.W, ((i / mz.W) | 0) - ((p / mz.W) | 0)) < minD) && Math.hypot(i % mz.W - 1, ((i / mz.W) | 0) - 1) > 4); return c[(Math.random() * c.length) | 0]; };
@@ -631,7 +633,7 @@ function startFactory(ch) {
   for (let i = 0; i < 3; i++) { const w = farWall(used, n * 0.7); if (w !== undefined) { mz.m[w] = 5; used.push(w); } }
   for (let i = 0; i < 5 + ch * 2; i++) { const w = farWall(used, 3); if (w !== undefined) { mz.m[w] = 7; used.push(w); } }
   const items = [];
-  for (let i = 0; i < 2 + ch; i++) { const p = far([1, 1], 3); items.push({ k: "bat", x: p[0] + 0.5, y: p[1] + 0.5 }); }
+  for (let i = 0; i < (ch === 1 ? 4 : 2 + ch); i++) { const p = far([1, 1], 3); items.push({ k: "bat", x: p[0] + 0.5, y: p[1] + 0.5 }); }
   { const p = far([1, 1], n * 0.8); items.push({ k: "vhs", x: p[0] + 0.5, y: p[1] + 0.5, lore: Math.min(LORE.length - 1, ch - 1) }); }
   for (let i = 0; i < 6 + ch * 2; i++) { const p = far([1, 1], 2); items.push({ k: Math.random() < 0.5 ? "box" : "toy", x: p[0] + 0.5 + rnd(-0.25, 0.25), y: p[1] + 0.5 + rnd(-0.25, 0.25), deco: true }); }
   // lampen aan het plafond: in elke hal, en wat losse in de gangen (een paar kapot)
@@ -640,12 +642,12 @@ function startFactory(ch) {
   for (let i = 0; i < n; i++) { const p = free[(Math.random() * free.length) | 0]; if (!lamps.some(l => Math.hypot(l.x - p[0], l.y - p[1]) < 3)) lamps.push({ x: p[0], y: p[1], ph: Math.random() * 9, broken: Math.random() < 0.5, I: 0.8 }); }
   lamps.push({ x: ex, y: ey, ph: 0, broken: false, I: 1.1, exit: true });
   const mons = [], addMon = (k, spd) => { const p = far([1, 1], n * 1.1); mons.push({ k, x: p[0] + 0.5, y: p[1] + 0.5, path: [], t: 0, step: 0, hunt: false, lost: 0, spd, lure: 0 }); };
-  addMon("muis", 1.0 + ch * 0.2);
+  addMon("muis", ch === 1 ? 0.8 : 0.85 + ch * 0.2);
   if (ch >= 2) addMon("lola", 2.6 + ch * 0.2);
   if (ch >= 3) addMon("tin", 1.3 + ch * 0.15);
   let knuf = null; if (ch >= 2) { const hs = mz.halls.slice().sort((a, b) => Math.hypot(a[0] - n, a[1] - n) - Math.hypot(b[0] - n, b[1] - n)); const [x0, y0, w, h] = hs[0]; let kx = x0 + 0.5, ky = y0 + 0.5; if (mz.m[((ky | 0) * mz.W) + (kx | 0)]) { const p = free[0]; kx = p[0] + .5; ky = p[1] + .5; } knuf = { x: kx, y: ky, met: false }; }
   F = { ch, ...mz, px: 1.5, py: 1.5, a: Math.atan2(1, 1), items, levers: 0, bat: 100, sta: 100, light: true, run: false, hidden: false, claw: null,
-    mons, ex, ey, beatT: 0, stepT: 0, chaseT: 0, open: false, t: 0, zb: new Float32Array(RW), tapes: 0, lamps, lm: new Float32Array(mz.W * mz.H), lmT: 0,
+    mons, ex, ey, beatT: 0, stepT: 0, chaseT: 0, open: false, t: 0, zb: new Float32Array(RW), tapes: 0, lives: ch === 1 ? 3 : 2, grace: ch === 1 ? 15 : 8, lamps, lm: new Float32Array(mz.W * mz.H), lmT: 0,
     bolt: { x: 1.5, y: 1.5, path: [], t: 0, go: null, sing: 0, cd: 0, warned: false }, knuf, said: {}, bob: 0, bobP: 0, dust: Array.from({ length: 40 }, () => ({ x: Math.random(), y: Math.random(), v: rnd(0.005, 0.02) })) };
   fabSize(); mode = "fab";
   for (const id of ["hud", "joy", "bLight", "bRun", "bPause", "bClaw", "bBolt"]) $(id).classList.remove("hidden");
@@ -682,7 +684,7 @@ $("bRun").addEventListener("pointerdown", runOn); $("bRun").addEventListener("po
 $("bPause").onclick = () => { paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; if (paused) msg("Gepauzeerd", 9999); else msgT = 0.01; };
 function useClaw() {
   const f = F; if (!f || f.claw || f.hidden || paused) return;
-  const hit = castCenter(7.5); let target = null, td = hit ? hit.d : 7.5;
+  let hit = castCenter(7.5); { const a0 = f.a; for (const da of [0.08, -0.08, 0.16, -0.16]) { if (hit && hit.v === 5) break; f.a = a0 + da; const h2 = castCenter(7.5); if (h2 && h2.v === 5) hit = h2; } f.a = a0; } let target = null, td = hit ? hit.d : 7.5;
   const ca = Math.cos(f.a), sa = Math.sin(f.a);
   for (const it of f.items) { if (it.got || it.deco) continue; const dx = it.x - f.px, dy = it.y - f.py, along = dx * ca + dy * sa, side = Math.abs(-dx * sa + dy * ca); if (along > 0.3 && along < td && side < 0.45) { td = along; target = it; } }
   f.claw = { t: 0, d: target ? td : hit ? hit.d : 7.5, hit: target ? null : hit, item: target };
@@ -692,7 +694,7 @@ $("bClaw").onclick = useClaw;
 function toggleHide() {
   const f = F; if (!f || paused) return;
   if (f.hidden) { f.hidden = false; sfx.door(); $("bHide").textContent = "🚪 Verstop"; return; }
-  const h = castCenter(1.3); if (h && h.v === 7) { f.hidden = true; f.light = false; sfx.door(); $("bHide").textContent = "🚪 Eruit"; msg("Je zit in de kast… stil zijn.", 2.5); }
+  const h = castCenter(1.6); if (h && h.v === 7) { f.hidden = true; f.light = false; sfx.door(); $("bHide").textContent = "🚪 Eruit"; msg("Je zit in de kast… stil zijn.", 2.5); }
 }
 $("bHide").onclick = toggleHide;
 // Bolt lokt monsters weg: hij rijdt een eind weg en speelt zijn deuntje
@@ -712,7 +714,7 @@ function lightMap() { const f = F, lm = f.lm; lm.fill(0);
       lm[y * f.W + x] += v * v * on * 0.85; } } }
 
 function factoryTick(dt) {
-  const f = F; f.t += dt; radioTick(dt);
+  const f = F; f.t += dt; radioTick(dt); f.grace = Math.max(0, f.grace - dt);
   f.a += lookDX * 0.006; lookDX = 0;
   let mx = 0, my = 0; if (joy) { mx = -joy.y; my = joy.x; }
   if (keys.w || keys.arrowup) mx += 1; if (keys.s || keys.arrowdown) mx -= 1; if (keys.a) my -= 1; if (keys.d) my += 1;
@@ -722,12 +724,12 @@ function factoryTick(dt) {
   const sp = (running ? 3.1 : 1.8) * dt, ca = Math.cos(f.a), sa = Math.sin(f.a);
   const vx = (ca * mx - sa * my) * sp, vy = (sa * mx + ca * my) * sp, r = 0.22;
   if (!solid(f.px + vx + Math.sign(vx) * r, f.py)) f.px += vx; if (!solid(f.px, f.py + vy + Math.sign(vy) * r)) f.py += vy;
-  f.sta = clamp(f.sta + (running ? -22 : 12) * dt, 0, 100);
+  f.sta = clamp(f.sta + (running ? -20 : 16) * dt, 0, 100);
   if (mx || my) { f.bobP += dt * (running ? 13 : 8.5); f.stepT -= dt * (running ? 1.7 : 1); if (f.stepT <= 0) { f.stepT = 0.45; sfx.step(); } } else f.bobP *= 0.9;
   f.bob = Math.sin(f.bobP) * (running ? 0.022 : 0.012);
-  if (f.light) { f.bat -= dt * (1.1 + f.ch * 0.2); if (f.bat <= 0) { f.bat = 0; f.light = false; msg("🔦 Je batterij is leeg…", 3); } }
+  if (f.light) { f.bat -= dt * (f.ch === 1 ? 0.7 : 0.9 + f.ch * 0.2); if (f.bat <= 0) { f.bat = 0; f.light = false; msg("🔦 Je batterij is leeg…", 3); } }
   if ((f.lmT -= dt) <= 0) { f.lmT = 0.05; lightMap(); }
-  { const h = f.hidden ? { v: 7 } : castCenter(1.3); $("bHide").classList.toggle("hidden", !(h && h.v === 7)); }
+  { const h = f.hidden ? { v: 7 } : castCenter(1.6); $("bHide").classList.toggle("hidden", !(h && h.v === 7)); }
   // grijpklauw
   if (f.claw) { const c = f.claw; c.t += dt;
     if (c.t > 0.25 && !c.done) { c.done = true;
@@ -757,24 +759,24 @@ function factoryTick(dt) {
     if (M.k === "lola") {
       const ang = Math.atan2(M.y - f.py, M.x - f.px) - f.a, rel = Math.atan2(Math.sin(ang), Math.cos(ang)), looked = los && Math.abs(rel) < 0.5 && (f.light || d < 2.5 || f.lm[(M.y | 0) * f.W + (M.x | 0)] > 0.3) && !f.hidden;
       M.frozen = looked;
-      if (!looked) { M.t -= dt; if (M.t <= 0) { M.t = 0.5; M.path = safe ? [] : bfs(M.x | 0, M.y | 0, f.px | 0, f.py | 0); } blockKnuf();
+      if (!looked && f.grace <= 0) { M.t -= dt; if (M.t <= 0) { M.t = 0.5; M.path = safe ? [] : bfs(M.x | 0, M.y | 0, f.px | 0, f.py | 0); } blockKnuf();
         if (!f.hidden || d > 1.2) walk(M, M.spd * (d < 6 ? 1 : 0.6), dt);
         if (d < 5 && Math.random() < dt * 0.8) tone(880 + Math.random() * 300, 0.12, "triangle", 0.05 * (1 - d / 5)); }
-      if (d < 0.55 && !f.hidden && !safe) { mode = "dead"; jumpscare("lola", () => died("Lola Lach", f)); return; }
+      if (d < 0.55 && !f.hidden && !safe) { caught("lola", "Lola Lach"); return; }
       continue;
     }
-    const hear = !f.hidden && !safe && (d < (running ? 7 : 3) || (f.light && d < 5) || (f.claw && d < 8));
+    const easy = f.ch === 1, hear = f.grace <= 0 && !f.hidden && !safe && (d < (running ? (easy ? 5 : 7) : (easy ? 2 : 3)) || (f.light && d < (easy ? 3.5 : 5)) || (f.claw && d < (easy ? 5 : 8)));
     M.t -= dt;
     if (M.lure > 0) { M.lure -= dt; if (M.lure <= 0) M.path = []; }
     if (M.t <= 0) { M.t = 0.6;
-      if (!f.hidden && !safe && (los || hear) && (M.lure <= 0 || d < 2)) { if (!M.hunt) { M.hunt = true; radio("chase"); } M.lure = 0; M.lost = 6; } else if (M.hunt && (M.lost -= f.hidden || safe ? 1.5 : 0.6) <= 0) { M.hunt = false; M.path = []; if (f.said.chase) radio("lure"); }
+      if (f.grace <= 0 && !f.hidden && !safe && (los && d < (easy ? 7 : 10) || hear) && (M.lure <= 0 || d < 2)) { if (!M.hunt) { M.hunt = true; radio("chase"); } M.lure = 0; M.lost = 6; } else if (M.hunt && (M.lost -= f.hidden || safe ? 2 : easy ? 1 : 0.6) <= 0) { M.hunt = false; M.path = []; if (f.said.chase) radio("lure"); }
       let tx, ty; if (M.lure > 0) { } else if (M.hunt) { tx = f.px | 0; ty = f.py | 0; } else if (!M.path.length) { for (let i = 0; i < 30; i++) { const x = 1 + ((Math.random() * (f.W - 2)) | 0), y = 1 + ((Math.random() * (f.H - 2)) | 0); if (!f.m[y * f.W + x]) { tx = x; ty = y; break; } } }
       if (tx !== undefined) M.path = bfs(M.x | 0, M.y | 0, tx, ty); }
     blockKnuf();
     if (M.path.length) { walk(M, M.spd * (M.hunt ? 1 : M.lure > 0 ? 0.9 : 0.55), dt);
       M.step -= dt; if (M.step <= 0) { M.step = M.hunt ? 0.38 : 0.6; if (d < 10) { if (M.k === "tin") { tone(1800, 0.03, "square", 0.12 * (1 - d / 10)); } else sfx.mstep(Math.max(0.1, 1 - d / 10)); } } }
     if (M.hunt && d < 10) chase = true;
-    if (d < 0.55 && !safe && (!f.hidden || (M.hunt && d < 0.9))) { mode = "dead"; jumpscare(M.k, () => died(CHARS[M.k].naam, f)); return; }
+    if (d < 0.55 && !safe && (!f.hidden || (M.hunt && d < 0.9))) { caught(M.k, CHARS[M.k].naam); return; }
   }
   // Bolt waarschuwt
   b.alarm = nearest < 7; if (b.alarm && !b.warned) { b.warned = true; tone(1500, 0.08, "square", 0.08); setTimeout(() => tone(1500, 0.08, "square", 0.08), 150); radio("bolt"); } if (nearest > 9) b.warned = false;
@@ -783,10 +785,26 @@ function factoryTick(dt) {
   f.chase = chase;
   $("bBolt").textContent = b.cd > 0 ? Math.ceil(b.cd) : "🤖"; $("bBolt").style.opacity = b.cd > 0 ? 0.5 : 1;
   const tip = f.hidden ? "🤫 Je zit verstopt" : safe ? "🧸 Veilig bij Knuf" : chase ? "<b style='color:#ff4d4d'>ER ZIT IETS ACHTER JE AAN — REN!</b>" : f.open ? "🟢 Volg de groene lamp naar de UITGANG" : "";
-  $("hudL").innerHTML = `🔴 ${f.levers}/3 hendels${f.tapes ? " · 📼 " + f.tapes : ""}<br><span style="font-size:12px;color:#aaa">Hoofdstuk ${f.ch}${tip ? " · " + tip : ""}</span>`;
+  // kompas naar de dichtstbijzijnde hendel (of de uitgang)
+  { f.compT = (f.compT || 0) - dt; if (f.compT <= 0) { f.compT = 0.4; let goals = [];
+      if (f.open) goals.push(f.ey * f.W + f.ex); else for (let i = 0; i < f.m.length; i++) if (f.m[i] === 5) for (const d of [1, -1, f.W, -f.W]) if (!f.m[i + d]) goals.push(i + d);
+      let bestP = null; for (const gi of goals) { const p = bfs(f.px | 0, f.py | 0, gi % f.W, (gi / f.W) | 0); if ((((f.py | 0) * f.W + (f.px | 0)) === gi) || p.length) if (!bestP || p.length < bestP.length) bestP = p; }
+      f.compP = bestP; }
+    const cp = $("comp"), P = f.compP; if (P && !f.hidden) { const look = P[Math.min(1, P.length - 1)], tx = P.length ? look % f.W + 0.5 : f.px + Math.cos(f.a), ty = P.length ? ((look / f.W) | 0) + 0.5 : f.py + Math.sin(f.a), a = Math.atan2(ty - f.py, tx - f.px) - f.a, deg = Math.atan2(Math.sin(a), Math.cos(a)) * 180 / Math.PI;
+      cp.classList.remove("hidden"); cp.innerHTML = `<i style="transform:rotate(${deg - 90}deg)">➤</i><span>${f.open ? "uitgang" : "hendel"} ${P.length ? P.length + " m" : "· pak hem met 🦾"}</span>`; cp.style.color = f.open ? "#3dff7a" : "#ff6b5b"; } else cp.classList.add("hidden"); }
+  $("hudL").innerHTML = `${"❤️".repeat(f.lives)} · 🔴 ${f.levers}/3 hendels${f.tapes ? " · 📼 " + f.tapes : ""}<br><span style="font-size:12px;color:#aaa">Hoofdstuk ${f.ch}${tip ? " · " + tip : ""}</span>`;
   $("hudR").innerHTML = `<span style="font-size:12px">🔦 batterij</span><div class="bar"><i style="width:${f.bat}%"></i></div><span style="font-size:12px">🏃 adem</span><div class="bar"><i style="width:${f.sta}%;background:#7fd1ff"></i></div>`;
 }
 function pickUp(it) { sfx.pick(); if (it.k === "bat") { F.bat = Math.min(100, F.bat + 45); msg("🔋 Nieuwe batterij", 2); } else if (it.k === "vhs") { F.tapes++; showTape(it.lore); } }
+function caught(k, naam) { const f = F; mode = "dead";
+  jumpscare(k, () => { if (f.lives > 1) { f.lives--; respawn(f); } else died(naam, f); }); }
+function respawn(f) {
+  f.px = 1.5; f.py = 1.5; f.a = Math.atan2(1, 1); f.hidden = false; f.claw = null; f.sta = 100; f.bat = Math.max(f.bat, 60); f.light = true; f.grace = 8; f.chase = false;
+  const far = []; for (let y = 1; y < f.H - 1; y++) for (let x = 1; x < f.W - 1; x++) if (!f.m[y * f.W + x] && Math.hypot(x - 1, y - 1) > f.W * 0.6) far.push([x, y]);
+  for (const M of f.mons) { const p = far[(Math.random() * far.length) | 0] || [f.W - 2, f.H - 2]; M.x = p[0] + 0.5; M.y = p[1] + 0.5; M.path = []; M.hunt = false; M.lure = 0; }
+  f.bolt.x = 1.5; f.bolt.y = 1.5; f.bolt.path = []; f.bolt.go = null;
+  mode = "fab"; drone(true); $("bHide").textContent = "🚪 Verstop";
+  msg(`${"❤️".repeat(f.lives)}<br>Je wordt wakker bij de ingang… je hendels staan nog aan.`, 4); }
 function died(naam, f) { endScreen(`<h1>GEPAKT</h1><p class="t">${naam} heeft je gevonden in hoofdstuk ${f.ch}. Hendels: ${f.levers} van 3.</p><p class="t" style="font-size:12.5px">Tip: verstop je in een kast 🚪, laat Bolt 🤖 ze weglokken${f.ch >= 2 ? ", ga naar Knuf 🧸 en blijf naar Lola kijken" : " en ren niet als het niet hoeft"}.</p>`, [["🔁 Opnieuw", () => startFactory(f.ch)], ["Menu", menu]]); }
 function winScreen(f) {
   const c = document.createElement("canvas"); c.width = 420; c.height = 240; const g = c.getContext("2d");
