@@ -173,7 +173,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   <div id="me">
     <div class="nm"><span class="flag" id="myFlag"></span><span id="myName"></span></div>
     <div class="bar"><i id="poolBar"></i></div>
-    <div class="row"><span>🪖 <b id="pool">0</b></span><span>🗺️ <b id="share">0%</b> / <span id="goal">60%</span></span><span id="stab">😐 60</span><span id="pp" title="Politieke macht">⚜️ 0</span><span id="clock">0:00</span></div>
+    <div class="row"><span>🪖 <b id="pool">0</b></span><span>🗺️ <b id="share">0%</b> / <span id="goal">100%</span></span><span id="stab">😐 60</span><span id="pp" title="Politieke macht">⚜️ 0</span><span id="clock">0:00</span></div>
     <div id="focusLine"></div>
   </div>
   <div id="tr">
@@ -1091,7 +1091,7 @@ const WZ = (() => {
     }
     spawnAt(w, s, id, p);
     choose(w, s, id);
-    s.nations[id].goal = WIN; s.nations[id].immuneUntil = s.t + DIFF[s.diff].protect;
+    s.nations[id].goal = 1; s.nations[id].immuneUntil = s.t + DIFF[s.diff].protect;
     return { ok: true, id };
   }
   // ---------- startjaren: historische grenzen door moderne landen samen te voegen ----------
@@ -1286,7 +1286,7 @@ const WZ = (() => {
     return s;
   }
   function choose(w, s, id) {
-    s.me = id; const n = s.nations[id]; n.bot = false; n.goal = Math.min(0.92, Math.max(WIN, n.tiles / w.landN + 0.25));
+    s.me = id; const n = s.nations[id]; n.bot = false; n.goal = 1;
     n.pool *= DIFF[s.diff].meBonus;
     for (const a of s.armies) if (a.o === id) a.n *= DIFF[s.diff].meBonus;
   }
@@ -1570,9 +1570,10 @@ const WZ = (() => {
     }
     if (me && !me.alive) { s.over = "lost"; }
     else if (me) {
-      if (realTiles(s, s.me) / w.landN >= me.goal) { s.over = "won"; s.winner = s.me; }
+      // winnen = de hele wereld: elke provincie is van jou of van een vazal van jou
+      let all = true; for (let p = 0; p < w.P; p++) { const o = s.owner[p]; if (o !== s.me && !(o && s.nations[o] && s.nations[o].overlord === s.me)) { all = false; break; } }
+      if (all) { s.over = "won"; s.winner = s.me; }
       else for (const n of s.nations) if (n && n.alive && n.id !== s.me && !n.overlord && realTiles(s, n.id) / w.landN >= n.goal) { s.over = "lost"; s.winner = n.id; break; }
-      if (!s.over && s.nations.every(n => !n || !n.alive || n.id === s.me || allied(s, s.me, n.id))) { s.over = "won"; s.winner = s.me; }
     }
     return s.ev;
   }
@@ -3108,7 +3109,7 @@ const HELP = `<div class="help">
   <div class="st"><i>✉️</i><div><b>Verzoeken van andere landen:</b> ze vragen je om bondgenoot te worden, een verdrag te sluiten, een provincie te kopen of te verkopen, of ze sturen een ultimatum. Weiger je, dan kan een land beledigd raken.</div></div>
   <div class="st"><i>💰</i><div><b>Politiek:</b> tik op een ander land om een provincie te kopen voor troepen, een verdrag te sluiten of een ultimatum te sturen. Je kunt ook eigen land verkopen.</div></div>
   <div class="st"><i>🏛️</i><div><b>Binnenland:</b> houd je stabiliteit hoog met besluiten en reageer op gebeurtenissen, anders komen er opstanden.</div></div>
-  <div class="st"><i>🏁</i><div><b>Doel:</b> verover genoeg van de kaart. Je doel staat bovenin.</div></div>
+  <div class="st"><i>🏁</i><div><b>Doel:</b> verover de hele wereld. Elke provincie moet van jou zijn (of van een vazalstaat van jou), ook die van je bondgenoten. Haalt een ander land eerst zijn doel, dan verlies je.</div></div>
   <div class="st"><i>🎯</i><div><b>Focusboom:</b> tik op <b>🎯 Focus</b> en kies doelen voor blijvende bonussen. Na Herbewapening kies je Democratie, Fascisme of Communisme.</div></div>
   <div class="st"><i>🪖</i><div><b>Legers</b> zijn de fiches op de kaart met een getal: het aantal soldaten. Je <b>reserve</b> groeit vanzelf. Hoe meer provincies, hoe sneller.</div></div>
   <div class="st"><i>1️⃣</i><div><b>Leger verplaatsen:</b> tik op je leger en daarna op een provincie. Of sleep het leger er met je vinger heen.</div></div>
@@ -3694,7 +3695,7 @@ async function save() {
 }
 async function clearSave() { try { localStorage.removeItem("wwz2"); } catch (e) { } if (db && uid) try { await db.doc("data/users/" + uid + "/wwz2").delete(); } catch (e) { } }
 async function resume(d) {
-  closeOv(); await loadMap(d.map); const sv = WZ.deserialize(w, d.json);
+  closeOv(); await loadMap(d.map); const sv = WZ.deserialize(w, d.json); if (sv && sv.nations[sv.me]) sv.nations[sv.me].goal = 1;
   if (!sv || sv.over) { toast("Dit spel kon niet geladen worden"); menu(null); return; }
   s = sv; picking = false; nextEv = s.t + 60; for (const n of s.nations) if (n && n.flagDef) { FL[n.flag] = n.flagDef; delete flagURLs[n.flag]; } await preloadFlagImgs(s.nations.filter(n => n && n.flagDef).map(n => n.flagDef)); paintAll(); labelT = -9;
   setMyName(s.nations[s.me].name); setHudFlag();
