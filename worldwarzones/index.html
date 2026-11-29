@@ -2348,7 +2348,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -3785,6 +3785,10 @@ function adviceList() {
   if (unr.length) add(7, "😠", `${unr.length} provincie${unr.length === 1 ? "" : "s"} bijna in opstand`, `${regionName(+unr[0][0]) || "Een provincie"} staat op ${Math.round(unr[0][1])}% onrust.`, "👮 Onderdrukken", () => { const r = WZ.suppress(w, s, s.me, +unr[0][0]); toast(r.ok ? "👮 Onrust onderdrukt" : "❌ " + r.err); });
   if (me.focus && !me.focus.cur) { const k = bestFocus(me); if (k) add(6, "🎯", "Je hebt geen focus", `Mijn tip: ${WZ.FOCUS[k].icon} ${WZ.FOCUS[k].naam} (${WZ.FOCUS[k].info}).`, "🎯 Start deze focus", () => { WZ.startFocus(s, s.me, k); toast("🎯 Focus gestart: " + WZ.FOCUS[k].naam); }); }
   if (me.tech && !me.rs) { const o = Object.keys(WZ.TECH).filter(k => WZ.techOk(me, k)).sort((a, b) => WZ.TECH[a].era - WZ.TECH[b].era); if (o.length) add(6, "🔬", "Je onderzoekt niets", `Mijn tip: ${WZ.TECH[o[0]].icon} ${WZ.TECH[o[0]].naam} (${WZ.TECH[o[0]].info}).`, "🔬 Start onderzoek", () => { WZ.startTech(s, s.me, o[0]); toast("🔬 Onderzoek gestart"); }); }
+  { const nb = [...WZ.neighbours(w, s, s.me).keys()].map(stratOf).filter(Boolean);
+    const u = nb.filter(x => !x.war && x.uc >= 0.3).sort((a, b) => b.uc - a.uc)[0]; if (u) add(6, "🫱🏻‍🫲🏽", `${u.B.name} wil misschien met je samengaan`, `Kans ~${Math.round(u.uc * 100)}%. Hun hele land zonder oorlog.`, "🫱🏻‍🫲🏽 Unificatie vragen", () => { const r = WZ.askUnion(w, s, s.me, u.o); if (r.ok) { onEvents(s.ev.splice(0)); toast(`🫱🏻‍🫲🏽 ${u.B.name} doet mee!`); } else toast("❌ " + r.err); });
+    const v = nb.filter(x => !x.war && x.vc >= 0.35).sort((a, b) => b.vc - a.vc)[0]; if (v) add(5, "👑", `Maak ${v.B.name} je vazal`, `Ze zijn bang voor je (kans ~${Math.round(v.vc * 100)}%).`, "👑 Vazal eisen", () => { const r = WZ.demandVassal(w, s, s.me, v.o); if (r.ok) onEvents(s.ev.splice(0)); toast(r.ok ? `👑 ${v.B.name} is nu je vazal` : "❌ " + r.err); });
+    const t = nb.filter(x => !x.war && x.B.target === s.me && x.r < 1).sort((a, b) => a.r - b.r)[0]; if (t) add(8, "⚠️", `${t.B.name} wil jou aanvallen!`, `Ze zijn ${(1 / t.r).toFixed(1).replace(".", ",")}× zo sterk. Sluit een verdrag of zoek bondgenoten.`, "🕊️ Verdrag aanbieden", () => { const r = WZ.offerNap(w, s, s.me, t.o); toast(r.ok ? `🕊️ Verdrag met ${t.B.name}` : "❌ " + r.err); }); }
   const wk = weakNeighbour(me);
   if (wk && me.pool > cap * 0.6 && s.t > s.peaceUntil) add(5, "⚔️", `${s.nations[wk.o].name} is zwak`, `Jij bent ${wk.r.toFixed(1).replace(".", ",")}× zo sterk. Een goed moment om aan te vallen.`, "📍 Laat zien", () => { closeOv(); resumePlay(); focusProv(wk.q, Math.max(scale, minScale() * 3)); provCard(wk.q); });
   else if (me.pool > cap * 0.95) add(4, "🪖", "Je reserve is vol", "Troepen die niets doen leveren niets op. Bouw een fabriek of stuur een leger op pad.", "🏭 Fabriek in je hoofdstad", () => { const r = WZ.build(w, s, s.me, me.capital, "fab"); toast(r.ok ? "🏭 Fabriek gebouwd" : "❌ " + r.err); });
@@ -3820,6 +3824,7 @@ function advPanel() {
   const L = adviceList();
   ov(`<h2>🧑‍💼 Je adviseur</h2><p>Ik kijk mee en zeg wat slim is. Tik op een knop en ik doe het meteen. Hieronder kun je ook dingen aan mij overlaten.</p>
     ${L.length ? L.map((a, i) => `<div class="fm ${a.pr >= 7 ? "" : "ok"}"><div class="t"><span style="font-size:26px">${a.icon}</span><div><b>${E(a.title)}</b><small>${E(a.text)}</small></div></div><button type="button" data-ad="${i}">${a.label}</button></div>`).join("") : `<div class="fm ok"><div class="t"><span style="font-size:26px">👍</span><div><b>Alles loopt goed</b><small>Ik heb nu geen tips. Ga zo door!</small></div></div></div>`}
+    <button class="big red" id="adS" type="button" style="margin-top:10px">🗺️ Strategie: wat willen de landen om je heen?</button>
     <div class="lab">Laat de adviseur dit voor je doen</div>
     ${AUTO.map(([k, ic, nm2, info]) => `<div class="fm ${me.auto[k] ? "ok" : ""}"><div class="t"><span style="font-size:24px">${ic}</span><div><b>${nm2}: ${me.auto[k] ? "AAN" : "uit"}</b><small>${info}</small></div></div><button type="button" data-au="${k}">${me.auto[k] ? "⏸ Zelf doen" : "🧑‍💼 Laat mij het doen"}</button></div>`).join("")}
     <button class="big" id="adB" type="button" style="margin-top:12px">Verder spelen</button>`);
@@ -3828,6 +3833,61 @@ function advPanel() {
     const t = e.target.closest("[data-au]"); if (t) { me.auto[t.dataset.au] = !me.auto[t.dataset.au]; if (t.dataset.au === "tech") me.autoR = me.auto.tech; advPanel(); }
   };
   $("adB").onclick = () => { $("ovc").onclick = null; resumePlay(); };
+  $("adS").onclick = () => { $("ovc").onclick = null; stratPanel(); };
+}
+
+// ---------- adviseur: strategie per land (wie aanvallen, wie verenigen, wat willen landen) ----------
+const IDN = { demo: "democratie", fasc: "fascisme", comm: "communisme", mon: "monarchie" };
+function stratOf(o) {
+  const me = s.nations[s.me], B = s.nations[o]; if (!B || !B.alive) return null;
+  const r = WZ.power(s, s.me) / Math.max(1, WZ.power(s, o)), war = WZ.atWar(s, s.me, o), al = WZ.allied(s, s.me, o), np = WZ.nap(s, s.me, o);
+  const uc = WZ.unionChance(w, s, s.me, o), vc = WZ.vassalChance(w, s, s.me, o), ac = WZ.acceptChance(s, s.me, o);
+  const wants = [];
+  if (B.target === s.me) wants.push("⚔️ wil <b>jou</b> aanvallen");
+  else if (B.target && s.nations[B.target]) wants.push(`⚔️ heeft het gemunt op ${E(s.nations[B.target].name)}`);
+  if (B.ideo) wants.push(`${WZ.IDEO[B.ideo].icon} wil ${IDN[B.ideo]}${me.ideo === B.ideo ? " (net als jij)" : me.ideo ? " (anders dan jij)" : ""}`);
+  if (B.fac) { const f = WZ.facOf(s, B.fac); if (f) wants.push(`🤝 lid van ${E(f.naam)}`); }
+  if (B.overlord) wants.push(`👑 vazal van ${E(nm(B.overlord))}`);
+  if (B.leader && WZ.LEADERS[B.leader.type]) wants.push(`${WZ.LEADERS[B.leader.type].icon} geleid door ${E(WZ.LEADERS[B.leader.type].naam.toLowerCase())} ${E(B.leader.naam)}`);
+  if (B.short) { const k = Object.keys(B.short); if (k.length) wants.push(`📉 heeft tekort aan ${k.map(x => WZ.RES[x].naam.toLowerCase()).join(" en ")}`); }
+  // advies
+  let adv, act = null, lbl = "";
+  const sc = war ? WZ.warScore(w, s, s.me, o) : 0;
+  if (war && sc < -0.25) { adv = "Je verliest deze oorlog. Sluit vrede voordat je meer land kwijtraakt."; act = "peace"; lbl = "🕊️ Vrede"; }
+  else if (war) { adv = sc > 0.25 ? "Je wint. Ga door, of eis land in een vredesverdrag." : "De oorlog staat gelijk. Stuur meer troepen of sluit vrede."; act = sc > 0.25 ? "show" : "peace"; lbl = sc > 0.25 ? "📍 Naar het front" : "🕊️ Vrede"; }
+  else if (uc >= 0.3) { adv = `Ze willen misschien met je samengaan (kans ~${Math.round(uc * 100)}%). Zonder één schot krijg je hun hele land.`; act = "unie"; lbl = "🫱🏻‍🫲🏽 Unificatie vragen"; }
+  else if (vc >= 0.35) { adv = `Ze zijn bang voor je. Maak ze je vazal (kans ~${Math.round(vc * 100)}%): je krijgt 30% van hun groei en ze vechten mee.`; act = "vazal"; lbl = "👑 Vazal eisen"; }
+  else if (!al && !np && r >= 1.5) { adv = `Jij bent ${r.toFixed(1).replace(".", ",")}× zo sterk. Een goed doelwit om aan te vallen${s.t < s.peaceUntil ? " zodra de voorbereiding voorbij is" : ""}.${B.fac ? " Let op: hun bondgenoten kunnen meevechten." : ""}`; act = "show"; lbl = "⚔️ Aanvallen"; }
+  else if (B.target === s.me && r < 1) { adv = "Ze zijn sterker en willen jou aanvallen. Sluit snel een verdrag of zoek bondgenoten."; act = "nap"; lbl = "🕊️ Verdrag aanbieden"; }
+  else if (!al && ac >= 0.45 && (me.ideo === B.ideo || r < 1.2)) { adv = `Ze mogen je wel (kans ~${Math.round(ac * 100)}%). Samen sta je sterker.`; act = "ally"; lbl = "🤝 Bondgenoot worden"; }
+  else if (!al && !np && r < 0.8) { adv = "Te sterk om nu aan te vallen. Een verdrag geeft je rust aan deze grens."; act = "nap"; lbl = "🕊️ Verdrag aanbieden"; }
+  else if (al) { adv = "Bondgenoot. Let op: om te winnen moet je uiteindelijk ook hen inlijven, bijvoorbeeld via een unificatie."; act = uc > 0.1 ? "unie" : null; lbl = "🫱🏻‍🫲🏽 Unificatie vragen"; }
+  else { adv = "Geen haast. Houd ze in de gaten."; }
+  return { o, B, r, war, al, np, uc, vc, ac, wants, adv, act, lbl, prio: (war ? 5 : 0) + (B.target === s.me ? 3 : 0) + (uc >= 0.3 ? 4 : 0) + (vc >= 0.35 ? 3 : 0) + (r >= 1.5 ? 2 : 0) };
+}
+function stratPanel() {
+  if (!s || s.over || picking) return; paused = true; hideCard();
+  const nb = [...WZ.neighbours(w, s, s.me).keys()];
+  const big = s.nations.filter(n => n && n.alive && n.id !== s.me && !nb.includes(n.id)).sort((a, b) => WZ.power(s, b.id) - WZ.power(s, a.id)).slice(0, 3).map(n => n.id);
+  const L = nb.map(stratOf).filter(Boolean).sort((a, b) => b.prio - a.prio), G = big.map(stratOf).filter(Boolean);
+  const card = x => `<div class="fm ${x.war ? "" : x.al ? "ok" : ""}"><div class="t">${fIcon(x.o)}<div><b>${E(x.B.name)} · ${x.war ? "⚔️ oorlog" : x.al ? "🤝 bondgenoot" : x.np ? "🕊️ verdrag" : "neutraal"}</b><small>${x.r >= 1 ? "jij bent " + x.r.toFixed(1).replace(".", ",") + "× zo sterk" : "zij zijn " + (1 / x.r).toFixed(1).replace(".", ",") + "× zo sterk"} · ${x.B.provs} provincies</small></div></div>
+    <small style="display:block;margin-top:6px;line-height:1.5">${x.wants.join(" · ")}</small>
+    <small style="display:block;margin-top:6px;color:var(--ink);font-weight:700">🧑‍💼 ${x.adv}</small>
+    ${x.act ? `<button type="button" data-sa="${x.act}:${x.o}">${x.lbl}</button>` : ""}</div>`;
+  ov(`<h2>🗺️ Strategie</h2><p>Wat willen de landen om je heen, en wat zou ik doen? Bovenaan staat wat het belangrijkst is.</p>
+    <div class="lab">Je buren</div>${L.length ? L.map(card).join("") : "<p>Je hebt geen buren over land.</p>"}
+    <div class="lab">Grote machten verder weg</div>${G.map(card).join("")}
+    <button class="big" id="stB" type="button" style="margin-top:12px">← Terug naar advies</button>`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-sa]"); if (!b) return; const [a, o0] = b.dataset.sa.split(":"), o = +o0; let r;
+    if (a === "peace") { $("ovc").onclick = null; closeOv(); startDeal(o, true); return; }
+    if (a === "show") { let q = -1, bd = 1e9; const cap = s.nations[s.me].capital; for (let p = 0; p < w.P; p++) if (s.owner[p] === o && w.adj[p].some(x => s.owner[x] === s.me)) { q = p; break; } if (q < 0) for (let p = 0; p < w.P; p++) if (s.owner[p] === o) { const d = Math.hypot(w.cx[p] - w.cx[cap], w.cy[p] - w.cy[cap]); if (d < bd) { bd = d; q = p; } }
+      $("ovc").onclick = null; closeOv(); resumePlay(); if (q >= 0) { focusProv(q, Math.max(scale, minScale() * 3)); provCard(q); } return; }
+    if (a === "unie") { r = WZ.askUnion(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); toast(`🫱🏻‍🫲🏽 ${nm(o)} doet mee!`); } else toast("❌ " + r.err); }
+    if (a === "vazal") { r = WZ.demandVassal(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); toast(`👑 ${nm(o)} is nu je vazal`); } else toast("❌ " + r.err); }
+    if (a === "nap") { r = WZ.offerNap(w, s, s.me, o); toast(r.ok ? `🕊️ Verdrag met ${nm(o)}` : "❌ " + r.err); }
+    if (a === "ally") { r = WZ.askAlliance(s, s.me, o); toast(r.ok ? `🤝 Bondgenoot: ${nm(o)}` : "❌ " + (r.err || "geweigerd")); }
+    stratPanel(); };
+  $("stB").onclick = () => { $("ovc").onclick = null; advPanel(); };
 }
 
 // ---------- Wereldmaker: eigen kaart, eigen landen, eigen simulatie ----------
@@ -4056,7 +4116,7 @@ async function resume(d) {
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
 // ---------- start ----------
-window.__wwz = () => ({ s, w, WZ, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, get sel() { return sel; } });
+window.__wwz = () => ({ s, w, WZ, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
 resize(); requestAnimationFrame(loop);
 (async () => {
   let saved = null;
