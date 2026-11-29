@@ -165,34 +165,46 @@ function footShadow(g, w, u) { g.fillStyle = rg(g, 0, 0, 0, w * u, [[0, "rgba(0,
 function paintMuis(g, u) {
   footShadow(g, 34, u);
   const G1 = ["#6f6b76", "#7d7984", "#5e5a64", "#8a8691", "#55515b"];
-  // benen en schoenen
+  // benen: dikke, gestikte pluchen benen die ín het lijf beginnen, met knie en enkel
   for (const s of [-1, 1]) {
-    const leg = () => { g.moveTo(s * 5 * u, -40 * u); g.quadraticCurveTo(s * 15 * u, -22 * u, s * 13 * u, -8 * u); g.lineTo(s * 4 * u, -8 * u); g.quadraticCurveTo(s * 3 * u, -24 * u, s * 2 * u, -40 * u); g.closePath(); };
-    shape(g, leg, lg(g, s * 2 * u, 0, s * 14 * u, 0, [[0, "#6c6873"], [1, "#3e3b44"]])); fur(g, leg, s * 8 * u, -24 * u, 8 * u, 16 * u, G1, 60, 2.4 * u);
-    const shoe = () => g.ellipse(s * 11 * u, -5 * u, 11 * u, 6 * u, 0, 0, 7);
-    shape(g, shoe, rg(g, s * 9 * u, -8 * u, 1, 13 * u, [[0, "#b8403a"], [0.6, "#7a1f1c"], [1, "#3a0e0c"]]), "rgba(0,0,0,.6)", 0.8 * u);
-    g.fillStyle = "rgba(255,255,255,.25)"; g.beginPath(); g.ellipse(s * 8 * u, -8.5 * u, 4 * u, 1.4 * u, -0.2, 0, 7); g.fill();
-    seam(g, [[s * 3, -6], [s * 19, -6]], u);
+    const leg = () => { g.moveTo(s * 3 * u, -36 * u); g.bezierCurveTo(s * 2 * u, -26 * u, s * 4 * u, -20 * u, s * 6 * u, -10 * u); g.lineTo(s * 15 * u, -10 * u);
+      g.bezierCurveTo(s * 17 * u, -18 * u, s * 19 * u, -24 * u, s * 18 * u, -30 * u); g.quadraticCurveTo(s * 18 * u, -36 * u, s * 15 * u, -40 * u); g.closePath(); };
+    shape(g, leg, lg(g, s * 3 * u, 0, s * 19 * u, 0, [[0, "#5d5a64"], [0.4, "#7e7a86"], [1, "#3a3740"]])); fur(g, leg, s * 10.5 * u, -24 * u, 9 * u, 15 * u, G1, 90, 2.3 * u);
+    // knie: lichte bobbel + vouwtje
+    g.fillStyle = rg(g, s * 11 * u, -22 * u, 0.5, 5 * u, [[0, "rgba(255,255,255,.12)"], [1, "rgba(255,255,255,0)"]]); g.beginPath(); g.arc(s * 11 * u, -22 * u, 5 * u, 0, 7); g.fill();
+    g.strokeStyle = "rgba(25,20,28,.45)"; g.lineWidth = 0.6 * u; g.beginPath(); g.moveTo(s * 7 * u, -19 * u); g.quadraticCurveTo(s * 11 * u, -17.5 * u, s * 15 * u, -19.5 * u); g.stroke();
+    seam(g, [[s * 4, -34], [s * 6, -12]], u);
+    // schoen: grote neus, hak, zool, veter
+    const shoe = () => { g.moveTo(s * 3 * u, -11 * u); g.bezierCurveTo(s * 2 * u, -3 * u, s * 5 * u, 0, s * 13 * u, 0); g.bezierCurveTo(s * 24 * u, 0, s * 26 * u, -5 * u, s * 23 * u, -10 * u); g.bezierCurveTo(s * 20 * u, -14 * u, s * 8 * u, -15 * u, s * 3 * u, -11 * u); g.closePath(); };
+    shape(g, shoe, rg(g, s * 11 * u, -9 * u, 1, 15 * u, [[0, "#c2473f"], [0.55, "#7a1f1c"], [1, "#2e0a09"]]), "rgba(0,0,0,.6)", 0.8 * u);
+    shape(g, () => { g.moveTo(s * 3 * u, -2 * u); g.quadraticCurveTo(s * 13 * u, 1.8 * u, s * 25 * u, -2.5 * u); g.lineTo(s * 25 * u, -0.5 * u); g.quadraticCurveTo(s * 13 * u, 3 * u, s * 3 * u, 0); g.closePath(); }, "#1b1210");
+    g.fillStyle = "rgba(255,255,255,.22)"; g.beginPath(); g.ellipse(s * 15 * u, -8.5 * u, 5 * u, 1.6 * u, s * -0.15, 0, 7); g.fill();
+    g.strokeStyle = "#e9e1cf"; g.lineWidth = 0.7 * u; for (let i = 0; i < 3; i++) { g.beginPath(); g.moveTo(s * (7 + i * 2) * u, (-12 + i * 0.5) * u); g.lineTo(s * (10 + i * 2) * u, (-10.5 + i * 0.5) * u); g.stroke(); }
+    stain(g, s * 18 * u, -5 * u, 3 * u, "#2a1a10");
   }
-  // lijf
-  const body = () => { g.moveTo(-17 * u, -62 * u); g.bezierCurveTo(-26 * u, -50 * u, -24 * u, -40 * u, -16 * u, -36 * u); g.lineTo(16 * u, -36 * u); g.bezierCurveTo(24 * u, -40 * u, 26 * u, -50 * u, 17 * u, -62 * u); g.closePath(); };
-  shape(g, body, rg(g, -6 * u, -55 * u, 2, 30 * u, [[0, "#8e8a95"], [0.6, "#6a6671"], [1, "#3c3942"]]));
-  fur(g, body, 0, -49 * u, 22 * u, 14 * u, G1, 260, 2.6 * u);
-  const belly = () => g.ellipse(0, -47 * u, 10 * u, 9 * u, 0, 0, 7);
-  shape(g, belly, rg(g, -2 * u, -50 * u, 1, 12 * u, [[0, "#cfc6bb"], [1, "#8f877e"]])); fur(g, belly, 0, -47 * u, 10 * u, 9 * u, ["#d8d0c4", "#b9b0a3", "#a39a8c"], 90, 1.8 * u);
-  stain(g, 7 * u, -43 * u, 5 * u, "#4a2f1a"); stain(g, -12 * u, -52 * u, 4 * u, "#3d2616"); stain(g, 3 * u, -58 * u, 3 * u, "#5a3a1a");
-  seam(g, [[0, -62], [0, -38]], u);
-  // scheur met vulling
-  g.fillStyle = "#1a1416"; g.beginPath(); g.ellipse(-10 * u, -42 * u, 3.5 * u, 2 * u, 0.4, 0, 7); g.fill();
-  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(235,228,215,${0.6 + sr() * 0.4})`; g.beginPath(); g.arc((-10 + (sr() - 0.5) * 5) * u, (-42 + (sr() - 0.5) * 3) * u, (0.8 + sr()) * u, 0, 7); g.fill(); }
-  // armen (lang, slap) met handschoenen
+  // lijf: peervorm met ronde heupen
+  const body = () => { g.moveTo(-14 * u, -64 * u); g.bezierCurveTo(-24 * u, -58 * u, -25 * u, -42 * u, -21 * u, -33 * u); g.bezierCurveTo(-17 * u, -25 * u, 17 * u, -25 * u, 21 * u, -33 * u); g.bezierCurveTo(25 * u, -42 * u, 24 * u, -58 * u, 14 * u, -64 * u); g.closePath(); };
+  shape(g, body, rg(g, -6 * u, -52 * u, 2, 30 * u, [[0, "#8e8a95"], [0.6, "#6a6671"], [1, "#35323a"]]));
+  fur(g, body, 0, -45 * u, 23 * u, 19 * u, G1, 300, 2.6 * u);
+  const belly = () => g.ellipse(0, -43 * u, 11 * u, 11 * u, 0, 0, 7);
+  shape(g, belly, rg(g, -2 * u, -47 * u, 1, 13 * u, [[0, "#cfc6bb"], [1, "#8f877e"]])); fur(g, belly, 0, -43 * u, 11 * u, 11 * u, ["#d8d0c4", "#b9b0a3", "#a39a8c"], 110, 1.8 * u);
+  stain(g, 7 * u, -39 * u, 5 * u, "#4a2f1a"); stain(g, -12 * u, -50 * u, 4 * u, "#3d2616"); stain(g, 3 * u, -58 * u, 3 * u, "#5a3a1a");
+  seam(g, [[0, -63], [0, -28]], u);
+  g.fillStyle = "#1a1416"; g.beginPath(); g.ellipse(-11 * u, -38 * u, 3.5 * u, 2 * u, 0.4, 0, 7); g.fill();
+  for (let i = 0; i < 6; i++) { g.fillStyle = `rgba(235,228,215,${0.6 + sr() * 0.4})`; g.beginPath(); g.arc((-11 + (sr() - 0.5) * 5) * u, (-38 + (sr() - 0.5) * 3) * u, (0.8 + sr()) * u, 0, 7); g.fill(); }
+  // armen: schouder, elleboog, onderarm, iets te lang (eng) maar stevig
   for (const s of [-1, 1]) {
-    const arm = () => { g.moveTo(s * 15 * u, -60 * u); g.bezierCurveTo(s * 30 * u, -56 * u, s * 30 * u, -36 * u, s * 28 * u, -22 * u); g.lineTo(s * 22 * u, -22 * u); g.bezierCurveTo(s * 23 * u, -36 * u, s * 22 * u, -48 * u, s * 13 * u, -52 * u); g.closePath(); };
-    shape(g, arm, lg(g, s * 14 * u, 0, s * 30 * u, 0, [[0, "#77737e"], [1, "#3f3c45"]])); fur(g, arm, s * 24 * u, -40 * u, 7 * u, 18 * u, G1, 80, 2.2 * u);
-    // handschoen met vingers
-    const hx = s * 25 * u, hy = -20 * u;
-    shape(g, () => g.ellipse(hx, hy, 6.5 * u, 5.5 * u, 0, 0, 7), rg(g, hx - 2 * u, hy - 2 * u, 1, 8 * u, [[0, "#e9e3d6"], [0.7, "#b7ae9e"], [1, "#6e6658"]]));
-    for (let f = 0; f < 4; f++) { const fx = hx + (f - 1.5) * 3.1 * u, fy = hy + 4 * u; shape(g, () => g.roundRect ? g.roundRect(fx - 1.4 * u, fy - 1 * u, 2.8 * u, (6 + (f === 1 || f === 2 ? 2 : 0)) * u, 1.4 * u) : g.rect(fx - 1.4 * u, fy, 2.8 * u, 7 * u), lg(g, fx, fy, fx, fy + 8 * u, [[0, "#d9d2c3"], [1, "#8a8170"]]), "rgba(40,30,20,.45)", 0.4 * u); }
+    const arm = () => { g.moveTo(s * 12 * u, -63 * u); g.bezierCurveTo(s * 24 * u, -64 * u, s * 28 * u, -56 * u, s * 28 * u, -46 * u); g.bezierCurveTo(s * 29 * u, -38 * u, s * 31 * u, -32 * u, s * 31 * u, -24 * u);
+      g.lineTo(s * 23 * u, -24 * u); g.bezierCurveTo(s * 23 * u, -32 * u, s * 21 * u, -38 * u, s * 21 * u, -45 * u); g.quadraticCurveTo(s * 20 * u, -52 * u, s * 13 * u, -55 * u); g.closePath(); };
+    shape(g, arm, lg(g, s * 20 * u, 0, s * 31 * u, 0, [[0, "#6a6671"], [0.45, "#85818c"], [1, "#3a3740"]])); fur(g, arm, s * 25 * u, -43 * u, 8 * u, 20 * u, G1, 110, 2.2 * u);
+    g.strokeStyle = "rgba(25,20,28,.4)"; g.lineWidth = 0.6 * u; g.beginPath(); g.moveTo(s * 21.5 * u, -44 * u); g.quadraticCurveTo(s * 25 * u, -42.5 * u, s * 28.5 * u, -44.5 * u); g.stroke();
+    // handschoen: handpalm, duim en vier vingers die een beetje krullen
+    const hx = s * 27 * u, hy = -20 * u;
+    shape(g, () => g.ellipse(hx, hy, 6.5 * u, 6 * u, 0, 0, 7), rg(g, hx - s * 2 * u, hy - 2 * u, 1, 8 * u, [[0, "#ece6d9"], [0.7, "#b7ae9e"], [1, "#6e6658"]]));
+    shape(g, () => g.ellipse(hx - s * 6 * u, hy - 1 * u, 2.4 * u, 4 * u, s * 0.6, 0, 7), lg(g, hx - s * 8 * u, 0, hx - s * 4 * u, 0, [[0, "#cfc8b8"], [1, "#8e8574"]]), "rgba(40,30,20,.45)", 0.4 * u);
+    for (let f = 0; f < 4; f++) { const fx = hx + (f - 1.5) * 3 * u + s * 0.8 * u, fy = hy + 3.5 * u, L = (5.5 + (f === 1 || f === 2 ? 1.8 : 0)) * u, a = (f - 1.5) * 0.12 * s;
+      g.save(); g.translate(fx, fy); g.rotate(a); shape(g, () => { g.moveTo(-1.45 * u, 0); g.lineTo(-1.35 * u, L - 1.4 * u); g.quadraticCurveTo(0, L + 0.6 * u, 1.35 * u, L - 1.4 * u); g.lineTo(1.45 * u, 0); g.closePath(); }, lg(g, 0, 0, 0, L, [[0, "#ddd6c7"], [1, "#8a8170"]]), "rgba(40,30,20,.5)", 0.4 * u);
+      g.strokeStyle = "rgba(60,45,30,.45)"; g.lineWidth = 0.35 * u; g.beginPath(); g.moveTo(-1 * u, L * 0.45); g.lineTo(1 * u, L * 0.45); g.stroke(); g.restore(); }
     stain(g, hx + 2 * u, hy + 3 * u, 3 * u, "#3a2a18");
   }
   // hoofd
@@ -741,7 +753,7 @@ function bfs(sx, sy, tx, ty) {
 }
 function sees(ax, ay, bx, by) { const d = Math.hypot(bx - ax, by - ay), n = Math.ceil(d * 4); for (let i = 1; i < n; i++) { const x = ax + (bx - ax) * i / n, y = ay + (by - ay) * i / n; if (F.m[(y | 0) * F.W + (x | 0)]) return false; } return true; }
 function castCenter(maxD) { const f = F, ca = Math.cos(f.a), sa = Math.sin(f.a); for (let d = 0.1; d < maxD; d += 0.05) { const x = f.px + ca * d, y = f.py + sa * d, v = f.m[(y | 0) * f.W + (x | 0)]; if (isWall(v)) return { d, i: (y | 0) * f.W + (x | 0), v }; } return null; }
-function walk(o, spd, dt) { if (!o.path.length) return; const c = o.path[0], cx = c % F.W + 0.5, cy = ((c / F.W) | 0) + 0.5, dd = Math.hypot(cx - o.x, cy - o.y), s = spd * dt; if (dd < s) { o.x = cx; o.y = cy; o.path.shift(); } else { o.x += (cx - o.x) / dd * s; o.y += (cy - o.y) / dd * s; } }
+function walk(o, spd, dt) { if (!o.path.length) return; const c = o.path[0], cx = c % F.W + 0.5, cy = ((c / F.W) | 0) + 0.5, dd = Math.hypot(cx - o.x, cy - o.y), s = spd * dt; o.wp = (o.wp || 0) + Math.min(s, dd); if (dd < s) { o.x = cx; o.y = cy; o.path.shift(); } else { o.x += (cx - o.x) / dd * s; o.y += (cy - o.y) / dd * s; } }
 // besturing
 const keys = {}; let joy = null, look = null, lookDX = 0;
 addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (mode !== "fab") return; if (e.key === "f") toggleLight(); if (e.key === "e") useClaw(); if (e.key === "q") toggleHide(); if (e.key === "r") boltLure(); });
@@ -981,12 +993,12 @@ function factoryDraw() { cv.style.transform = F && F.shake > 0 ? `translate(${rn
   const g = ctx;
   // 3) sprites: spullen, Bolt, Knuf en de monsters
   const list = f.items.filter(i => !i.got).map(i => ({ x: i.x, y: i.y, k: i.k, s: i.k === "toy" ? 1 : 1 }));
-  for (const M of f.mons) list.push({ x: M.x, y: M.y, k: M.k, mon: true, s: 1.05 });
+  for (const M of f.mons) list.push({ x: M.x, y: M.y, k: M.k, mon: true, s: 1.05, wp: M.k === "lola" && M.frozen ? (M.wp || 0) : (M.wp || 0) });
   if (f.ghost) list.push({ x: f.ghost.x, y: f.ghost.y, k: f.ghost.k, mon: true, s: 1.08, ghost: true }); list.push({ x: f.bolt.x, y: f.bolt.y, k: "bolt", s: 0.42, bolt: true }); if (f.knuf) list.push({ x: f.knuf.x, y: f.knuf.y, k: "knuf", s: 1.25 });
   for (const s of list) s.d = (s.x - f.px) ** 2 + (s.y - f.py) ** 2; list.sort((a, b) => b.d - a.d);
   for (const s of list) {
     const dx = s.x - f.px, dy = s.y - f.py, tx = (ca * dy - sa * dx) / fov, ty = ca * dx + sa * dy; if (ty < 0.15) continue;
-    const scx = (W / 2) * (1 + tx / ty), base = PD / ty, sh = base * (s.s || 1), sw = sh / 2, top = hz + base / 2 - sh;
+    const ph = (s.wp || 0) * 5.5, base = PD / ty, sh = base * (s.s || 1) * (s.mon ? 1 + Math.sin(f.t * 2.2) * 0.008 : 1), sw = sh / 2, scx = (W / 2) * (1 + tx / ty) + (s.mon ? Math.sin(ph) * sw * 0.05 : 0), top = hz + base / 2 - sh - (s.mon ? Math.abs(Math.sin(ph)) * sh * 0.035 : 0);
     const L = lm[(s.y | 0) * FW + (s.x | 0)] || 0, att = 1 / (1 + ty * ty * 0.09), fog = Math.exp(-ty * 0.08);
     const cone = CONE[(clamp(Math.round(top + sh * 0.6), 0, H - 1)) * W + clamp(Math.round(scx), 0, W - 1)] * flick * att;
     const br = clamp((AMB + (s.k === "vhs" ? 0.3 : 0) + cone + L) * fog, 0, 1);
