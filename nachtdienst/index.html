@@ -656,7 +656,7 @@ function storyPanel(ch, cb) {
   else if (ch === 2) { drawCharRaw(g, "knuf", 210, 252, 230, 1); drawCharRaw(g, "lola", 360, 250, 170, 0.25); }
   else { drawCharRaw(g, "tin", 320, 250, 220, 0.35); drawCharRaw(g, "bolt", 110, 250, 110, 1); }
   $("tape").innerHTML = `<h2 style="margin:0">${s[0]}${ch > 3 ? " +" + (ch - 3) : ""}</h2><img src="${c.toDataURL()}" style="width:min(88vw,420px);border-radius:10px;margin:10px 0"><p class="t" style="color:#ddd;font-family:Georgia,serif;font-size:16px">${s[1]}</p><button class="btn red" id="tapeX" type="button">Beginnen</button>`;
-  $("tape").classList.remove("hidden"); $("tapeX").onclick = () => { $("tape").classList.add("hidden"); paused = false; cb && cb(); };
+  $("tape").classList.remove("hidden"); $("tapeX").onclick = () => { try { const u = new SpeechSynthesisUtterance(" "); u.volume = 0; speechSynthesis.speak(u); } catch (e) { } $("tape").classList.add("hidden"); paused = false; cb && cb(); };
 }
 function startFactory(ch) {
   audio(); hideCtl(); for (const s of ["menu", "end"]) $(s).classList.add("hidden"); radioQ = []; radioT = 0; $("radio").classList.add("hidden");
@@ -674,11 +674,11 @@ function startFactory(ch) {
   for (let i = 0; i < 6 + ch * 2; i++) { const p = far([1, 1], 2); items.push({ k: Math.random() < 0.5 ? "box" : "toy", x: p[0] + 0.5 + rnd(-0.25, 0.25), y: p[1] + 0.5 + rnd(-0.25, 0.25), deco: true }); }
   // lampen aan het plafond: in elke hal, en wat losse in de gangen (een paar kapot)
   const lamps = [];
-  for (const [x0, y0, w, h] of mz.halls) lamps.push({ x: x0 + (w >> 1), y: y0 + (h >> 1), ph: Math.random() * 9, broken: Math.random() < 0.35, I: 1 });
-  for (let i = 0; i < n; i++) { const p = free[(Math.random() * free.length) | 0]; if (!lamps.some(l => Math.hypot(l.x - p[0], l.y - p[1]) < 3)) lamps.push({ x: p[0], y: p[1], ph: Math.random() * 9, broken: Math.random() < 0.5, I: 0.8 }); }
+  for (const [x0, y0, w, h] of mz.halls) lamps.push({ x: x0 + (w >> 1), y: y0 + (h >> 1), ph: Math.random() * 9, broken: Math.random() < 0.55, I: 0.75 });
+  for (let i = 0; i < (n >> 1); i++) { const p = free[(Math.random() * free.length) | 0]; if (!lamps.some(l => Math.hypot(l.x - p[0], l.y - p[1]) < 4)) lamps.push({ x: p[0], y: p[1], ph: Math.random() * 9, broken: Math.random() < 0.7, I: 0.55 }); }
   lamps.push({ x: ex, y: ey, ph: 0, broken: false, I: 1.1, exit: true });
   const mons = [], addMon = (k, spd) => { const p = far([1, 1], n * 1.1); mons.push({ k, x: p[0] + 0.5, y: p[1] + 0.5, path: [], t: 0, step: 0, hunt: false, lost: 0, spd, lure: 0 }); };
-  addMon("muis", ch === 1 ? 0.8 : 0.85 + ch * 0.2);
+  addMon("muis", ch === 1 ? 0.95 : 0.85 + ch * 0.2);
   if (ch >= 2) addMon("lola", 2.6 + ch * 0.2);
   if (ch >= 3) addMon("tin", 1.3 + ch * 0.15);
   let knuf = null; if (ch >= 2) { const hs = mz.halls.slice().sort((a, b) => Math.hypot(a[0] - n, a[1] - n) - Math.hypot(b[0] - n, b[1] - n)); const [x0, y0, w, h] = hs[0]; let kx = x0 + 0.5, ky = y0 + 0.5; if (mz.m[((ky | 0) * mz.W) + (kx | 0)]) { const p = free[0]; kx = p[0] + .5; ky = p[1] + .5; } knuf = { x: kx, y: ky, met: false }; }
@@ -743,14 +743,53 @@ function boltLure() {
 $("bBolt").onclick = boltLure;
 function showTape(k) { paused = true; const [t, txt] = LORE[k]; $("tape").innerHTML = `<h2 style="margin:0">📼 ${t}</h2><p class="t" style="color:#ddd;font-family:Georgia,serif;font-size:16px">${txt}</p><button class="btn red" id="tapeX" type="button">Verder</button>`; $("tape").classList.remove("hidden"); sfx.stat(); $("tapeX").onclick = () => { $("tape").classList.add("hidden"); paused = false; }; }
 function lampOn(l, t) { if (l.exit) return F.open ? 1 : 0.15; if (!l.broken) return 0.9 + Math.sin(t * 50 + l.ph) * 0.03; const s = Math.sin(t * 2.3 + l.ph) + Math.sin(t * 17 + l.ph * 3); return s > 0.6 ? 1 : s > 0.2 ? 0.25 : 0; }
-function lightMap() { const f = F, lm = f.lm; lm.fill(0);
+function lightMap() { const f = F, lm = f.lm; lm.fill(0); if (f.black > 0) return;
   for (const l of f.lamps) { const on = lampOn(l, f.t) * l.I; if (on <= 0.01) continue;
     for (let y = l.y - 3; y <= l.y + 3; y++) for (let x = l.x - 3; x <= l.x + 3; x++) { if (x < 0 || y < 0 || x >= f.W || y >= f.H) continue; const d = Math.hypot(x - l.x, y - l.y), v = Math.max(0, 1 - d / 3.4); if (v <= 0) continue;
       if (d > 1.2 && !sees(l.x + 0.5, l.y + 0.5, x + 0.5, y + 0.5)) { if (!f.m[y * f.W + x]) continue; }
       lm[y * f.W + x] += v * v * on * 0.85; } } }
 
+/* ================= ENG: de regisseur die schrikmomenten plant ================= */
+function sting(big) { if (!AC) return; // schrille, valse akkoorden + klap
+  for (const f of [233, 247, 349, 370, 740]) tone(f * (big ? 1 : 0.5), big ? 1.6 : 1.1, "sawtooth", big ? 0.09 : 0.06, f * 0.94);
+  noise(big ? 0.9 : 0.5, big ? 0.5 : 0.3, 1800, 0.7); tone(48, 1.2, "sine", 0.5, 30); if (F) F.shake = big ? 0.6 : 0.35; try { navigator.vibrate && navigator.vibrate(big ? 120 : 60); } catch (e) { } }
+function creak() { const f0 = rnd(90, 160); tone(f0, rnd(0.8, 1.8), "triangle", 0.07, f0 * rnd(0.6, 1.4)); noise(0.6, 0.04, rnd(300, 700), 8); }
+function drip() { tone(rnd(1400, 2200), 0.12, "sine", 0.05, rnd(700, 900)); }
+function bang() { noise(0.5, 0.35, 160, 0.8); tone(60, 0.5, "sine", 0.25, 35); setTimeout(() => noise(0.3, 0.15, 900, 3), 120); }
+function clatter() { for (let i = 0; i < 6; i++) setTimeout(() => { tone(rnd(600, 1600), 0.15, "square", 0.05, rnd(300, 900)); noise(0.1, 0.12, rnd(1500, 4000), 2); }, i * rnd(60, 140)); }
+function musicBoxSlow() { const m = [523, 659, 784, 659, 698, 587, 523, 494]; m.forEach((f, i) => setTimeout(() => { tone(f * 0.97, 0.9, "triangle", 0.05); tone(f * 1.01, 0.9, "sine", 0.02); }, i * 520)); }
+function breath(vol) { if (!AC) return; const s = AC.createBufferSource(); s.buffer = noiseBuf(1.4); const fl = AC.createBiquadFilter(); fl.type = "bandpass"; fl.frequency.value = 600; fl.Q.value = 1.2; const g = AC.createGain(); g.gain.setValueAtTime(0.0001, AC.currentTime); g.gain.linearRampToValueAtTime(vol, AC.currentTime + 0.6); g.gain.linearRampToValueAtTime(0.0001, AC.currentTime + 1.4); s.connect(fl); fl.connect(g); g.connect(master); s.start(); }
+const WHISPER = ["Kom je spelen?", "Ik zie jou…", "Niet weglopen…", "Waar ben je?", "Hier ben ik…", "Spelen… spelen…", "Achter je…"];
+function whisper(txt) { try { const u = new SpeechSynthesisUtterance(txt || WHISPER[(Math.random() * WHISPER.length) | 0]); u.lang = "nl-NL"; u.pitch = 0.05; u.rate = 0.62; u.volume = 0.9; const v = speechSynthesis.getVoices().find(v => /^nl/i.test(v.lang)); if (v) u.voice = v; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } breath(0.12); }
+// een geest-verschijning: het monster staat ineens ergens, en is dan weer weg
+function spawnGhost(f, k, x, y, t, watch) { f.ghost = { k, x, y, t, watch: !!watch }; }
+function behindSpot(f) { for (const da of [0, 0.5, -0.5, 0.9, -0.9]) for (const d of [1.5, 1.1, 2.2]) { const a = f.a + Math.PI + da, x = f.px + Math.cos(a) * d, y = f.py + Math.sin(a) * d; if (cellFree(f, x, y) && sees(f.px, f.py, x, y)) return [x, y]; } return null; }
+function cellFree(f, x, y) { return x > 0 && y > 0 && x < f.W && y < f.H && !f.m[(y | 0) * f.W + (x | 0)]; }
+function director(f, dt) {
+  // omgevingsgeluiden: kraken, druppen, verre klappen
+  f.ambT = (f.ambT ?? 3) - dt; if (f.ambT <= 0) { f.ambT = rnd(3, 8); const r = Math.random(); r < 0.35 ? creak() : r < 0.65 ? drip() : r < 0.82 ? bang() : breath(0.05); }
+  if (f.ghost) { const G = f.ghost; G.t -= dt; const ang = Math.atan2(G.y - f.py, G.x - f.px) - f.a, rel = Math.abs(Math.atan2(Math.sin(ang), Math.cos(ang)));
+    if (G.watch && rel < 0.6 && !G.seen) { G.seen = true; G.t = Math.min(G.t, 0.45); sting(true); }
+    if (!G.watch && rel < 0.45 && !G.seen && sees(f.px, f.py, G.x, G.y)) { G.seen = true; sting(false); G.t = Math.min(G.t, 1.1); }
+    if (G.t <= 0) { f.ghost = null; f.flickT = 0.5; } }
+  if (f.black > 0) { f.black -= dt; if (Math.random() < dt * 0.7) breath(0.1); if (f.black <= 0) { f.flickT = 0.6; if (Math.random() < 0.7) { const s = behindSpot(f); if (s) spawnGhost(f, f.mons[0].k, s[0], s[1], 2.5, true); } } }
+  if (f.steps > 0) { f.stepsT -= dt; if (f.stepsT <= 0) { f.stepsT = 0.45; f.steps--; sfx.mstep(0.25 + (6 - f.steps) * 0.12);
+      if (f.steps === 0) { const s = behindSpot(f); if (s) spawnGhost(f, f.mons[0].k, s[0], s[1], 2.4, true); else { sting(false); whisper("Achter je…"); } } } }
+  if (f.chase || f.hidden || f.grace > 0) return;
+  f.scareT = (f.scareT ?? rnd(10, 16)) - dt; if (f.scareT > 0) return;
+  f.scareT = rnd(16, 30) - f.ch * 2;
+  const opts = ["peek", "black", "steps", "whisper", "clatter", "music", "peek"].filter(o => o !== f.lastScare), ev = opts[(Math.random() * opts.length) | 0]; f.lastScare = ev;
+  if (ev === "peek") { // aan het eind van de gang staat iets naar je te kijken
+    const h = castCenter(11), dmax = h ? h.d - 0.6 : 9; if (dmax < 3.5) { f.scareT = 2; return; } const d = Math.min(dmax, rnd(5, 9)), a = f.a + rnd(-0.15, 0.15), x = f.px + Math.cos(a) * d, y = f.py + Math.sin(a) * d;
+    if (!cellFree(f, x, y)) { f.scareT = 2; return; } const ks = f.mons.map(m => m.k); spawnGhost(f, ks[(Math.random() * ks.length) | 0], x, y, 3, false); setTimeout(() => { if (F === f && f.ghost && !f.ghost.seen) tone(70, 1.5, "sine", 0.2, 50); }, 300); }
+  else if (ev === "black") { f.black = rnd(3.5, 5.5); bang(); msg("…", 1); }
+  else if (ev === "steps") { f.steps = 6; f.stepsT = 0.2; }
+  else if (ev === "whisper") whisper();
+  else if (ev === "clatter") { clatter(); setTimeout(() => F === f && whisper("Hihihi…"), 900); }
+  else if (ev === "music") { musicBoxSlow(); }
+}
 function factoryTick(dt) {
-  const f = F; f.t += dt; radioTick(dt); f.grace = Math.max(0, f.grace - dt);
+  const f = F; f.t += dt; radioTick(dt); f.grace = Math.max(0, f.grace - dt); director(f, dt); if (f.flickT > 0) f.flickT -= dt; if (f.shake > 0) f.shake -= dt;
   f.a += lookDX * 0.006; lookDX = 0;
   let mx = 0, my = 0; if (joy) { mx = -joy.y; my = joy.x; }
   if (keys.w || keys.arrowup) mx += 1; if (keys.s || keys.arrowdown) mx -= 1; if (keys.a) my -= 1; if (keys.d) my += 1;
@@ -805,11 +844,11 @@ function factoryTick(dt) {
     M.t -= dt;
     if (M.lure > 0) { M.lure -= dt; if (M.lure <= 0) M.path = []; }
     if (M.t <= 0) { M.t = 0.6;
-      if (f.grace <= 0 && !f.hidden && !safe && (los && d < (easy ? 7 : 10) || hear) && (M.lure <= 0 || d < 2)) { if (!M.hunt) { M.hunt = true; radio("chase"); } M.lure = 0; M.lost = 6; } else if (M.hunt && (M.lost -= f.hidden || safe ? 2 : easy ? 1 : 0.6) <= 0) { M.hunt = false; M.path = []; if (f.said.chase) radio("lure"); }
+      if (f.grace <= 0 && !f.hidden && !safe && (los && d < (easy ? 7 : 10) || hear) && (M.lure <= 0 || d < 2)) { if (!M.hunt) { M.hunt = true; sting(true); radio("chase"); } M.lure = 0; M.lost = 6; } else if (M.hunt && (M.lost -= f.hidden || safe ? 2 : easy ? 1 : 0.6) <= 0) { M.hunt = false; M.path = []; if (f.said.chase) radio("lure"); }
       let tx, ty; if (M.lure > 0) { } else if (M.hunt) { tx = f.px | 0; ty = f.py | 0; } else if (!M.path.length) { for (let i = 0; i < 30; i++) { const x = 1 + ((Math.random() * (f.W - 2)) | 0), y = 1 + ((Math.random() * (f.H - 2)) | 0); if (!f.m[y * f.W + x]) { tx = x; ty = y; break; } } }
       if (tx !== undefined) M.path = bfs(M.x | 0, M.y | 0, tx, ty); }
     blockKnuf();
-    if (M.path.length) { walk(M, M.spd * (M.hunt ? 1 : M.lure > 0 ? 0.9 : 0.55), dt);
+    if (M.path.length) { walk(M, M.spd * (M.hunt ? (M.k === "muis" ? 1.5 : 1.3) : M.lure > 0 ? 0.9 : 0.55), dt);
       M.step -= dt; if (M.step <= 0) { M.step = M.hunt ? 0.38 : 0.6; if (d < 10) { if (M.k === "tin") { tone(1800, 0.03, "square", 0.12 * (1 - d / 10)); } else sfx.mstep(Math.max(0.1, 1 - d / 10)); } } }
     if (M.hunt && d < 10) chase = true;
     if (d < 0.55 && !safe && (!f.hidden || (M.hunt && d < 0.9))) { caught(M.k, CHARS[M.k].naam); return; }
@@ -858,9 +897,9 @@ const SPR = {}; function sprite(k) { if (SPR[k]) return SPR[k]; const c = docume
   else if (k === "toy") { c.width = 128; c.height = 256; drawCharRaw(c.getContext("2d"), ["muis", "lola", "tin", "veer"][(Math.random() * 4) | 0], 64, 252, 60, 1); const g2 = c.getContext("2d"); g2.globalCompositeOperation = "source-atop"; g2.fillStyle = "rgba(0,0,0,.35)"; g2.fillRect(0, 0, 128, 256); }
   else { c.width = 240; c.height = 480; drawCharRaw(c.getContext("2d"), k, 120, 474, 405, 1); }
   return SPR[k] = c; }
-function factoryDraw() {
-  const f = F, W = RW, H = RH, ca = Math.cos(f.a), sa = Math.sin(f.a), fov = PL, PD = (W / 2) / PL, flick = f.light ? (f.bat < 20 && Math.random() < 0.08 ? 0.3 : 1) : 0;
-  const hz = H / 2 + f.bob * H, D = IMG.data, lm = f.lm, FW = f.W, AMB = 0.035;
+function factoryDraw() { cv.style.transform = F && F.shake > 0 ? `translate(${rnd(-6, 6) * F.shake}px,${rnd(-6, 6) * F.shake}px)` : "";
+  const f = F, W = RW, H = RH, ca = Math.cos(f.a), sa = Math.sin(f.a), fov = PL, PD = (W / 2) / PL, near0 = f.mons.reduce((m, M) => Math.min(m, Math.hypot(M.x - f.px, M.y - f.py)), 99), flick = f.light ? ((f.bat < 20 && Math.random() < 0.08) || (near0 < 6 && Math.random() < (6 - near0) * 0.05) || (f.flickT > 0 && Math.random() < 0.6) || (f.black > 0 && Math.random() < 0.35) ? 0.05 : 1) : 0;
+  const hz = H / 2 + f.bob * H, D = IMG.data, lm = f.lm, FW = f.W, AMB = 0.018;
   // 1) vloer en plafond, per pixel belicht
   const rx0 = ca + sa * fov, ry0 = sa - ca * fov, rx1 = ca - sa * fov, ry1 = sa + ca * fov;
   for (let y = 0; y < H; y++) {
@@ -901,7 +940,7 @@ function factoryDraw() {
   // 3) sprites: spullen, Bolt, Knuf en de monsters
   const list = f.items.filter(i => !i.got).map(i => ({ x: i.x, y: i.y, k: i.k, s: i.k === "toy" ? 1 : 1 }));
   for (const M of f.mons) list.push({ x: M.x, y: M.y, k: M.k, mon: true, s: 1.05 });
-  list.push({ x: f.bolt.x, y: f.bolt.y, k: "bolt", s: 0.42, bolt: true }); if (f.knuf) list.push({ x: f.knuf.x, y: f.knuf.y, k: "knuf", s: 1.25 });
+  if (f.ghost) list.push({ x: f.ghost.x, y: f.ghost.y, k: f.ghost.k, mon: true, s: 1.08, ghost: true }); list.push({ x: f.bolt.x, y: f.bolt.y, k: "bolt", s: 0.42, bolt: true }); if (f.knuf) list.push({ x: f.knuf.x, y: f.knuf.y, k: "knuf", s: 1.25 });
   for (const s of list) s.d = (s.x - f.px) ** 2 + (s.y - f.py) ** 2; list.sort((a, b) => b.d - a.d);
   for (const s of list) {
     const dx = s.x - f.px, dy = s.y - f.py, tx = (ca * dy - sa * dx) / fov, ty = ca * dx + sa * dy; if (ty < 0.15) continue;
