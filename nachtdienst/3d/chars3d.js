@@ -60,7 +60,7 @@ let STRANDS = null;
 function strands() { if (STRANDS) return STRANDS; const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), d = g.createImageData(256, 256);
   for (let i = 0; i < 256 * 256; i++) { const v = Math.pow(Math.random(), 0.7) * 255; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
   STRANDS = new THREE.CanvasTexture(c); STRANDS.wrapS = STRANDS.wrapT = THREE.RepeatWrapping; STRANDS.repeat.set(14, 14); STRANDS.magFilter = THREE.NearestFilter; return STRANDS; }
-export function furShells(root, layers = 9) {
+export function furShells(root, layers = 7) {
   const list = []; root.traverse(o => { if (o.isMesh && o.material.userData && o.material.userData.furLen && !o.userData.shell) list.push(o); });
   for (const m of list) { const L = m.material.userData.furLen;
     for (let i = 1; i <= layers; i++) { const h = i / layers;
@@ -233,48 +233,82 @@ function buildBurnerd() {
   // rook die van hem afkringelt
   const smokeT = canvasTex(64, 64, (g) => { const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(120,110,105,.55)"); gr.addColorStop(1, "rgba(60,55,50,0)"); g.fillStyle = gr; g.fillRect(0, 0, 64, 64); });
   R.smoke = []; for (let i = 0; i < 14; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: smokeT, transparent: true, depthWrite: false, opacity: 0.5 })); sp.userData.t = Math.random(); torso.add(sp); R.smoke.push(sp); }
-  return { root, R, height: 2.2, labels: { walk: "🦎 Kruipen", sneak: "🐾 Sluipkruipen", run: "🏃 Snel kruipen" } };
+  return { root, R, height: 1.7, labels: { idle: "😮‍💨 Liggen", look: "👀 Rondkijken", walk: "🦎 Kruipen", sneak: "🐍 Buikkruipen", run: "🏃 Snel kruipen", attack: "😱 Uitval" } };
 }
+// twee-botten-IK in het zijaanzicht (y omhoog, z naar voren). Een ledemaat hangt standaard langs -y;
+// draaiing om x met hoek φ geeft richting (y,z) = (-cos φ, -sin φ). bendBack: gewricht wijst naar achteren (ellebogen) of naar voren (knieën).
+function ik2(sy, sz, ty, tz, L1, L2, bendBack) {
+  let dy = ty - sy, dz = tz - sz, D = Math.hypot(dy, dz); const Dm = Math.min(L1 + L2 - 1e-3, Math.max(Math.abs(L1 - L2) + 1e-3, D)); if (D > 1e-6) { dy *= Dm / D; dz *= Dm / D; } D = Dm;
+  const a = Math.atan2(-dz, -dy), a1 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + D * D - L2 * L2) / (2 * L1 * D))));
+  const f1 = bendBack ? a + a1 : a - a1, ey = sy - Math.cos(f1) * L1, ez = sz - Math.sin(f1) * L1, f2 = Math.atan2(-(sz + dz - ez), -(sy + dy - ey));
+  return [f1, f2];
+}
+// voetstap-cyclus: op de grond schuift het steunpunt naar achteren, daarna tilt het en zwaait naar voren
+function stepCycle(u, a, lift) { u -= Math.floor(u); if (u < 0.62) return [0, a - 2 * a * u / 0.62]; const s = (u - 0.62) / 0.38; return [lift * Math.sin(Math.PI * s), -a + 2 * a * (s * s * (3 - 2 * s))]; }
 function animBurnerd(c, t, st, w) {
-  const R = c.R, walk = w.walk, run = w.run, sneak = w.sneak, atk = w.attack, idle = w.idle, look = w.look;
-  const crawl = walk + run + sneak, up = idle + look; // rechtop staan (gebogen) of op handen en knieën kruipen
-  c.phase += c.dt * (3 * walk + 6 * run + 1.8 * sneak); const p = c.phase;
-  // houding mengen: rechtop (gebukt, wankel) ↔ kruipend ↔ aanval (opgericht, armen wijd)
-  const lean = 0.35 * up + 1.25 * crawl + 0.15 * atk;
-  R.hips.position.y = 1.0 * up + 0.52 * crawl + 1.0 * atk + Math.abs(S(p)) * 0.04 * crawl + S(t * 1.4) * 0.01;
-  R.hips.rotation.z = S(p) * 0.08 * crawl;
-  R.torso.rotation.x = lean + S(p * 2) * 0.04 * crawl + S(t * 1.4) * 0.02 - 0.2 * atk;
-  R.torso.rotation.z = S(p) * 0.1 * crawl + 0.06 * up * S(t * 0.7);
-  R.neck.rotation.x = -lean * 0.85 + 0.1 * up - 0.2 * atk;
-  R.neck.rotation.z = look * Math.round(noise1(t * 0.8) * 3) / 3 * 0.6 + 0.2 * up * S(t * 0.5);
-  R.neck.rotation.y = look * noise1(t * 0.6) * 0.8 + S(p) * 0.15 * crawl;
-  R.jaw.rotation.x = 0.1 + atk * (0.6 + 0.1 * S(t * 28)) + 0.2 * run;
-  R.hat.rotation.z = -0.25 + S(p * 2) * 0.05 * crawl;
+  const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack;
+  // houding per animatie; tussen animaties mengen we de getallen, zo blijft alles vloeiend
+  const H = mix({ idle: 0.36, look: 0.5, walk: 0.52, sneak: 0.3, run: 0.56, attack: 0.55 });
+  const P = mix({ idle: 1.47, look: 1.3, walk: 1.33, sneak: 1.53, run: 1.27, attack: 1.2 });
+  const stride = mix({ idle: 0, look: 0, walk: 0.17, sneak: 0.24, run: 0.27, attack: 0 });
+  const lift = mix({ idle: 0, look: 0, walk: 0.1, sneak: 0.03, run: 0.16, attack: 0 });
+  const rate = mix({ idle: 0, look: 0, walk: 0.55, sneak: 0.32, run: 1.15, attack: 0 });
+  const reach = mix({ idle: 0.05, look: 0.12, walk: 0.18, sneak: 0.42, run: 0.2, attack: 0.25 });
+  const headUp = mix({ idle: 0.05, look: 0.55, walk: 0.25, sneak: 0.1, run: 0.1, attack: 0.7 });
+  const spread = mix({ idle: 0.35, look: 0.25, walk: 0.22, sneak: 0.45, run: 0.2, attack: 0.3 });
+  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc;
+  // uitval: hij spant zich, schiet naar voren en klauwt, en trekt terug (cyclus van 1.8 s)
+  const ap = (t % 1.8) / 1.8, lunge = W.attack * (ap < 0.35 ? -0.12 * (ap / 0.35) : ap < 0.55 ? -0.12 + 0.62 * ((ap - 0.35) / 0.2) : 0.5 * (1 - (ap - 0.55) / 0.45));
+  const breath = Math.sin(t * (W.idle > 0.5 ? 2.6 : 1.8));
+  // lijf
+  const bob = Math.abs(Math.sin(u * Math.PI * 2)) * 0.035 * (W.walk + W.run * 1.6) + breath * 0.012 * (W.idle + W.look);
+  c.root.position.z = lunge;
+  R.hips.position.y = H + bob + Math.max(0, lunge) * 0.15;
+  R.hips.rotation.z = Math.sin(u * Math.PI * 2) * 0.07 * (W.walk + W.run + W.sneak);
+  R.hips.rotation.y = Math.sin(u * Math.PI * 2) * 0.1 * (W.walk + W.run);
+  const Pt = P - Math.max(0, lunge) * 0.4 + breath * 0.015;
+  R.torso.rotation.x = Pt; R.torso.rotation.z = -Math.sin(u * Math.PI * 2) * 0.09 * (W.walk + W.run + W.sneak * 1.4);
+  R.torso.scale.set(1 + breath * 0.02 * W.idle, 1, 1 + breath * 0.03 * W.idle);
+  // hoofd kijkt vooruit; bij rondkijken schokkerig opzij
+  const snap = Math.round(noise1(t * 0.8) * 3) / 3;
+  R.neck.rotation.x = -Pt + 0.25 - headUp * 0.55 + Math.sin(u * Math.PI * 4) * 0.05 * (W.walk + W.run);
+  R.neck.rotation.y = W.look * snap * 0.9 + Math.sin(u * Math.PI * 2) * 0.18 * (W.walk + W.run) + W.idle * Math.sin(t * 0.4) * 0.2;
+  R.neck.rotation.z = W.look * snap * 0.3 + 0.25 * W.idle;
+  R.jaw.rotation.x = 0.1 + W.attack * (ap > 0.35 && ap < 0.75 ? 0.7 : 0.25) + 0.25 * W.run + 0.12 * W.idle * Math.max(0, breath);
+  R.hat.rotation.z = -0.25 + Math.sin(u * Math.PI * 4) * 0.05 * (W.walk + W.run);
+  // armen: echte handen-op-de-grond met IK. Kruislings met de benen (links-voor met rechts-achter)
+  const shy = 0.66, sY = R.hips.position.y + Math.cos(Pt) * shy, sZ = Math.sin(Pt) * shy;
   for (const s of [-1, 1]) {
-    const ph = p + (s > 0 ? 0 : Math.PI);
-    // armen: kruipend klauwen ze om de beurt naar voren; staand hangen ze lang naar beneden; bij aanval wijd open
-    R["sh" + s].rotation.x = crawl * (-lean - 0.25 + S(ph) * 0.5) + up * (0.1 * S(t * 1.2 + s)) - atk * 1.9;
-    R["sh" + s].rotation.z = s * (0.12 * up + 0.3 * crawl + 0.7 * atk);
-    R["el" + s].rotation.x = -crawl * (0.35 + Math.max(0, -C(ph)) * 0.5) - up * 0.25 - atk * 0.4;
-    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.4 + atk * 0.6 + crawl * 0.5 * Math.max(0, S(ph));
-    // benen: linkerbeen trekt hij achter zich aan (kapot), rechter duwt
-    const bad = s < 0;
-    R["hip" + s].rotation.x = crawl * (bad ? 0.9 + S(t * 0.8) * 0.03 : -0.35 + S(ph) * 0.35) + up * (bad ? 0.05 : -0.1) - atk * 0.2;
-    R["hip" + s].rotation.z = s * (bad ? 0.15 : 0.05) * crawl;
-    R["kn" + s].rotation.x = crawl * (bad ? 0.2 : 1.7 + C(ph) * 0.25) + up * (bad ? 0.1 : 0.35) + atk * 0.2;
-    R["pup" + s].material.emissiveIntensity = 2.5 + 2.5 * atk + noise1(t * 4 + s) * 0.8;
+    const phase = u + (s > 0 ? 0 : 0.5);
+    let [ly, lz] = stepCycle(phase, stride, lift);
+    if (W.attack > 0.01) { const grab = ap > 0.35 && ap < 0.75 ? Math.sin((ap - 0.35) / 0.4 * Math.PI) : 0; ly += W.attack * grab * (0.55 + 0.1 * s); lz += W.attack * grab * 0.35; }
+    if (W.idle > 0.01) ly += W.idle * (s > 0 && (t % 5) > 4.2 ? 0.08 * Math.sin(((t % 5) - 4.2) / 0.8 * Math.PI) : 0); // af en toe een klauw die tikt
+    const [f1, f2] = ik2(sY, sZ, 0.09 + ly, sZ + reach + lz, 0.58, 0.56, true);
+    R["sh" + s].rotation.x = f1 - Pt; R["el" + s].rotation.x = f2 - f1;
+    R["sh" + s].rotation.z = s * spread;
+    R["wr" + s].rotation.x = -Math.PI / 2 - f2 + 0.25 + ly * 2; // hand plat op de vloer
+    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.5 + 0.4 * (ly > 0.02 ? 1 : 0) + W.attack * 0.5 + W.idle * 0.15 * Math.max(0, Math.sin(t * 1.3 + f));
+    R["pup" + s].material.emissiveIntensity = 2.5 + 2.5 * W.attack + noise1(t * 4 + s) * 0.8;
   }
-  // staart: golft en krult over de rug, de hand grijpt
-  const n = R.tail.length;
-  R.tail.forEach((sg, i) => { const k = i / n;
-    sg.rotation.x = (i === 0 ? -2.3 + crawl * -0.2 : 0.17 + 0.05 * S(t * 1.5 - i * 0.4)) + atk * (i === 0 ? 0.6 : 0.06) ;
-    sg.rotation.z = S(t * 1.3 - i * 0.35) * 0.08 * (1 + crawl) + S(p - i * 0.3) * 0.05 * crawl; });
-  const grab = Math.max(0, S(t * 1.7)) * 0.6 * (up + crawl) + atk * (0.4 + 0.5 * Math.max(0, S(t * 9)));
+  // benen: rechterbeen duwt op de knie, linkerbeen is kapot en sleept slap achter hem aan
+  const hY = R.hips.position.y;
+  { const [ly, lz] = stepCycle(u + 0.5, stride * 0.8, lift * 0.7);
+    const kneeZ = 0.05 + lz - 0.1 * W.sneak, kneeY = 0.07 + ly;
+    // dij naar de knie, scheenbeen ligt plat naar achteren
+    const dz = kneeZ, dy = kneeY - hY, f1 = Math.atan2(-dz, -dy);
+    R["hip1"].rotation.x = f1; R["hip1"].rotation.z = 0.12 + 0.25 * W.sneak; R["kn1"].rotation.x = Math.PI / 2 - f1 + 0.1 + ly * 1.5; }
+  { const drag = Math.sin(u * Math.PI * 2) * 0.03, [f1, f2] = ik2(hY, 0, 0.11, -0.7 - 0.12 * W.sneak + drag, 0.55, 0.55, false);
+    R["hip-1"].rotation.x = f1; R["hip-1"].rotation.z = -0.18 - 0.1 * W.sneak + Math.sin(t * 0.9) * 0.02; R["kn-1"].rotation.x = f2 - f1; R["an-1"].rotation.x = 0.6; }
+  R["an1"].rotation.x = 0.4;
+  // staart: krult over de rug; de hand grijpt in de lucht, en slaat toe bij de uitval
+  const n = R.tail.length, strike = W.attack * (ap > 0.3 && ap < 0.7 ? Math.sin((ap - 0.3) / 0.4 * Math.PI) : 0);
+  R.tail.forEach((sg, i) => { sg.rotation.x = (i === 0 ? -2.15 - Pt * 0.15 + strike * 0.5 : 0.16 + 0.05 * Math.sin(t * 1.5 - i * 0.4) + strike * 0.05);
+    sg.rotation.z = Math.sin(t * 1.3 - i * 0.35) * 0.07 * (1 + W.walk + W.run) + Math.sin(u * Math.PI * 2 - i * 0.3) * 0.05 * (W.walk + W.run); });
+  const grab = Math.max(0, Math.sin(t * 1.7)) * 0.6 * (1 - W.attack) + W.attack * (0.3 + 0.7 * strike);
   for (let f = 0; f < 4; f++) R["h" + f].rotation.x = -0.2 - grab * (1.1 + f * 0.05);
-  // gloeiende brandranden en rook
-  c.root.traverse(o => { if (o.isMesh && o.material.emissiveMap && !o.userData.shell) o.material.emissiveIntensity = 1.2 + 0.6 * noise1(t * 2.5) + atk; });
-  for (const sp of R.smoke) { sp.userData.t += c.dt * 0.35; if (sp.userData.t > 1) { sp.userData.t = 0; sp.userData.x = rnd(-0.15, 0.15); sp.userData.z = rnd(-0.12, 0.05); } const u = sp.userData.t;
-    sp.position.set((sp.userData.x || 0) + S(u * 6 + sp.id) * 0.05, 0.55 + u * 0.9, sp.userData.z || 0); sp.scale.setScalar(0.12 + u * 0.4); sp.material.opacity = 0.45 * Math.sin(u * Math.PI); }
+  c.root.traverse(o => { if (o.isMesh && o.material.emissiveMap && !o.userData.shell) o.material.emissiveIntensity = 1.2 + 0.6 * noise1(t * 2.5) + W.attack; });
+  for (const sp of R.smoke) { sp.userData.t += c.dt * 0.35; if (sp.userData.t > 1) { sp.userData.t = 0; sp.userData.x = rnd(-0.15, 0.15); sp.userData.z = rnd(-0.12, 0.05); } const v = sp.userData.t;
+    sp.position.set((sp.userData.x || 0) + Math.sin(v * 6 + sp.id) * 0.05, 0.55 + v * 0.9, sp.userData.z || 0); sp.scale.setScalar(0.12 + v * 0.4); sp.material.opacity = 0.45 * Math.sin(v * Math.PI); }
 }
 
 /* ======================= DE GRIJPER: de hand van het app-icoon, als monster ======================= */
@@ -471,55 +505,83 @@ function animDraad(c, t, st, w) {
   R.tails.forEach((tp, i) => { tp.rotation.x = 0.25 + S(p + i) * 0.15 * mv + S(t * 1.5 + i) * 0.05 + run * 0.4; });
 }
 
-/* ======================= LOLA LACH ======================= */
+/* ======================= DOLLY (naar de schets): porseleinen pop in een lange bloemenjurk =======================
+   Alleen zwart, rood, wit en oranje. */
+const DCOL = { k: "#111014", r: "#b3121a", w: "#f1ede6", o: "#f0701a" };
 function buildLola() {
   const root = new THREE.Group(), R = {};
-  const P = porcelain(), DR = cloth("#7a1630", 0.75), HA = fur("#b8321f", "#6e170c", "#e0603e", 2);
-  const stripes = new THREE.MeshStandardMaterial({ map: canvasTex(64, 64, (g) => { for (let y = 0; y < 64; y += 16) { g.fillStyle = "#e8e0d2"; g.fillRect(0, y, 64, 8); g.fillStyle = "#8a1c22"; g.fillRect(0, y + 8, 64, 8); } }), roughness: 0.8 });
-  const hips = R.hips = pivot(root, 0, 0.62, 0), torso = R.torso = pivot(hips, 0, 0, 0);
-  // jurk (draaivorm) met stippen
-  const dots = canvasTex(512, 256, (g, w, h) => { g.fillStyle = "#6e1229"; g.fillRect(0, 0, w, h); for (let i = 0; i < 90; i++) { g.fillStyle = "#e9c6cf"; g.globalAlpha = 0.75; g.beginPath(); g.arc(Math.random() * w, Math.random() * h, 6, 0, 7); g.fill(); } g.globalAlpha = 1; for (let i = 0; i < 25; i++) { g.fillStyle = `rgba(30,10,10,${rnd(0.1, 0.3)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(5, 25), rnd(4, 14), 0, 0, 7); g.fill(); } });
-  const pts = []; for (let i = 0; i <= 12; i++) { const y = i / 12; pts.push(new THREE.Vector2(0.12 + (1 - y) ** 1.6 * 0.3 + S(y * 40) * 0.008, y * 0.55 - 0.18)); }
-  const dress = M(new THREE.LatheGeometry(pts, 48), new THREE.MeshStandardMaterial({ map: dots, roughness: 0.8, side: THREE.DoubleSide }), 0, 0, 0); torso.add(dress); R.dress = dress;
-  torso.add(M(CAP(0.12, 0.2), DR, 0, 0.43, 0, 1, 1, 0.8));
-  { const LACE = cloth("#efe6d6", 0.7); for (let i = 0; i < 40; i++) { const a = i / 40 * Math.PI * 2; dress.add(M(SPH(0.03, 10), LACE, C(a) * 0.415, -0.17, S(a) * 0.415, 1, 0.7, 1)); }
-    for (let i = 0; i < 6; i++) { const b = M(SPH(0.022, 10), plastic("#d8c7a0", 0.4), 0, 0.3 + i * 0.05, 0.11); torso.add(b); }
-    const tear = M(new THREE.PlaneGeometry(0.12, 0.16), plastic("#140a0c", 0.95), 0.2, -0.05, 0.33); tear.rotation.y = 0.5; tear.rotation.z = 0.3; torso.add(tear); }
-  // kraag (ruche)
-  const ruff = pivot(torso, 0, 0.62, 0); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; ruff.add(M(SPH(0.06, 12), cloth("#f1ece2", 0.7), C(a) * 0.12, 0, S(a) * 0.12, 1.1, 0.7, 1.1)); }
-  // hoofd: groot porseleinen hoofd met geschilderd gezicht en barsten
-  const neck = R.neck = pivot(torso, 0, 0.66, 0), head = R.head = pivot(neck, 0, 0.2, 0);
-  const face = faceTex((g, w, h) => { g.fillStyle = "#efe6da"; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.52;
-    for (const s of [-1, 1]) { g.fillStyle = "rgba(230,120,130,.35)"; g.beginPath(); g.ellipse(cx + s * 70, cy + 40, 40, 24, 0, 0, 7); g.fill();
-      g.fillStyle = "#fff"; g.beginPath(); g.ellipse(cx + s * 55, cy - 18, 30, 24, 0, 0, 7); g.fill(); g.fillStyle = "#3f7cc0"; g.beginPath(); g.arc(cx + s * 55, cy - 16, 17, 0, 7); g.fill(); g.fillStyle = "#0a0a12"; g.beginPath(); g.arc(cx + s * 55, cy - 16, 8, 0, 7); g.fill(); g.fillStyle = "#fff"; g.beginPath(); g.arc(cx + s * 50, cy - 22, 4, 0, 7); g.fill();
-      g.strokeStyle = "#2a1a1a"; g.lineWidth = 3; for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(cx + s * (35 + k * 8), cy - 38); g.lineTo(cx + s * (33 + k * 9), cy - 50); g.stroke(); }
-      g.lineWidth = 4; g.beginPath(); g.arc(cx + s * 55, cy - 60, 26, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
-    g.fillStyle = "#c33"; g.beginPath(); g.arc(cx, cy + 18, 11, 0, 7); g.fill();
-    g.strokeStyle = "#a01828"; g.lineWidth = 7; g.lineCap = "round"; g.beginPath(); g.moveTo(cx - 60, cy + 55); g.quadraticCurveTo(cx, cy + 95, cx + 60, cy + 55); g.stroke();
-    g.fillStyle = "#2b6cc0"; g.beginPath(); g.moveTo(cx - 55, cy + 8); g.quadraticCurveTo(cx - 60, cy + 30, cx - 55, cy + 40); g.quadraticCurveTo(cx - 50, cy + 30, cx - 55, cy + 8); g.fill();
-    g.strokeStyle = "#3a2a22"; g.lineWidth = 2; const crack = (x, y, a, l, d) => { if (d <= 0) return; const x2 = x + C(a) * l, y2 = y + S(a) * l; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); crack(x2, y2, a + rnd(-0.6, 0.6), l * 0.75, d - 1); if (Math.random() < 0.5) crack(x2, y2, a + rnd(0.6, 1.2), l * 0.5, d - 2); };
-    crack(cx + 20, cy - 120, 1.4, 40, 6); crack(cx + 90, cy + 20, 2.4, 30, 5); });
-  head.add(M(SPH(0.27, 48), new THREE.MeshPhysicalMaterial({ map: face, roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.12 }), 0, 0, 0, 1, 1.05, 0.98));
-  const nose = M(SPH(0.035), new THREE.MeshPhysicalMaterial({ color: "#c22", roughness: 0.2, clearcoat: 1 }), 0, 0.0, 0.27); head.add(nose);
-  // haar: rode krullen
-  for (let i = 0; i < 26; i++) { const a = rnd(-2.6, 2.6) + Math.PI, y = rnd(-0.1, 0.25); if (Math.abs(a - Math.PI) > 2.2 && y < 0) continue; head.add(M(SPH(rnd(0.07, 0.1), 16), HA, S(a) * 0.25, y, C(a) * 0.22)); }
-  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) head.add(M(SPH(0.075, 14), HA, s * (0.26 + i * 0.015), 0.1 - i * 0.09, -0.04));
-  { const BW = new THREE.MeshPhysicalMaterial({ color: "#1d5fa8", roughness: 0.4, clearcoat: 0.6 }), bow = pivot(head, 0.12, 0.27, 0.05); bow.rotation.z = -0.4; for (const s of [-1, 1]) bow.add(M(new THREE.ConeGeometry(0.07, 0.14, 12), BW, s * 0.07, 0, 0, 1, 1, 0.5)).children; bow.children.forEach((c, i) => c.rotation.z = (i ? -1 : 1) * Math.PI / 2); bow.add(M(SPH(0.03), BW)); }
-  // armen en benen (porselein, scharnierend)
+  // porselein met zwarte barsten
+  const crackTex = (base, n) => canvasTex(512, 512, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
+    const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { const z = rnd(-6, 6); d.data[i] += z; d.data[i + 1] += z; d.data[i + 2] += z; } g.putImageData(d, 0, 0);
+    g.strokeStyle = DCOL.k; const crack = (x, y, a, l, dp) => { if (dp <= 0) return; const x2 = x + C(a) * l, y2 = y + S(a) * l; g.lineWidth = dp * 0.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); crack(x2, y2, a + rnd(-0.7, 0.7), l * 0.78, dp - 1); if (Math.random() < 0.45) crack(x2, y2, a + rnd(0.7, 1.4) * (Math.random() < 0.5 ? 1 : -1), l * 0.55, dp - 2); };
+    for (let i = 0; i < n; i++) crack(Math.random() * w, Math.random() * h, rnd(0, 6.3), rnd(20, 45), 6); });
+  const P = new THREE.MeshPhysicalMaterial({ map: crackTex(DCOL.w, 5), roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.12 });
+  // jurk: wit met rode, oranje en zwarte bloemen (zoals in de schets), een paar barsten en vlekken
+  const flower = (g, x, y, r, col, line) => { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.fillStyle = col; g.beginPath(); g.arc(x + C(a) * r * 0.62, y + S(a) * r * 0.62, r * 0.5, 0, 7); g.fill(); g.strokeStyle = line; g.lineWidth = r * 0.08; g.stroke(); } g.fillStyle = line; g.beginPath(); g.arc(x, y, r * 0.25, 0, 7); g.fill(); };
+  const dressT = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 130; i++) { const col = [DCOL.r, DCOL.o, DCOL.w, DCOL.k][(Math.random() * 4) | 0]; flower(g, Math.random() * w, Math.random() * h, rnd(10, 26), col, col === DCOL.k ? DCOL.r : DCOL.k); }
+    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(17,16,20,${rnd(0.03, 0.1)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(10, 50), rnd(6, 25), 0, 0, 7); g.fill(); } });
+  const DR = new THREE.MeshStandardMaterial({ map: dressT, bumpMap: bumpFrom(grimeTex("#888", 3, 10)), bumpScale: 0.6, roughness: 0.8, side: THREE.DoubleSide });
+  const LACE = new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); g.fillStyle = DCOL.k; for (let x = 0; x < w; x += 16) for (let y = 6; y < h; y += 16) { g.beginPath(); g.arc(x + 8, y + 4, 3, 0, 7); g.fill(); } g.strokeStyle = DCOL.k; g.lineWidth = 2; for (let x = 0; x < w; x += 16) { g.beginPath(); g.arc(x + 8, h, 8, Math.PI, 0); g.stroke(); } }), roughness: 0.8, side: THREE.DoubleSide, transparent: false });
+  const HAIR = fur(DCOL.k, "#000", "#2a2628", 2, 0.03), BOW = new THREE.MeshPhysicalMaterial({ color: DCOL.r, roughness: 0.35, clearcoat: 0.7, side: THREE.DoubleSide }), BLK = new THREE.MeshPhysicalMaterial({ color: DCOL.k, roughness: 0.3, clearcoat: 0.8 });
+  const hips = R.hips = pivot(root, 0, 0.72, 0), torso = R.torso = pivot(hips, 0, 0, 0);
+  // lange klokjurk tot op de grond, met gerimpelde zoom
+  const pts = []; for (let i = 0; i <= 16; i++) { const y = i / 16; pts.push(new THREE.Vector2(0.13 + Math.pow(1 - y, 1.4) * 0.33 + S(y * 50) * 0.004, y * 0.98 - 0.7)); }
+  const dress = M(new THREE.LatheGeometry(pts, 64), DR, 0, 0, 0); torso.add(dress); R.dress = dress;
+  { const hem = new THREE.CylinderGeometry(0.47, 0.5, 0.07, 64, 1, true), hp = hem.attributes.position; for (let i = 0; i < hp.count; i++) { const a = Math.atan2(hp.getZ(i), hp.getX(i)); hp.setY(i, hp.getY(i) + (hp.getY(i) < 0 ? S(a * 24) * 0.012 : 0)); } dress.add(M(hem, LACE, 0, -0.69, 0)); }
+  // lijfje en een grote bloem op de borst (zoals in de schets)
+  torso.add(M(CAP(0.12, 0.2), DR, 0, 0.42, 0, 1, 1, 0.78));
+  const chestF = pivot(torso, 0, 0.42, 0.1); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; chestF.add(M(SPH(0.035, 14), BOW, C(a) * 0.035, S(a) * 0.035, 0, 1, 1, 0.4)); } chestF.add(M(SPH(0.02, 10), BLK, 0, 0, 0.01));
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; torso.add(M(SPH(0.03, 8), LACE, C(a) * 0.115, 0.6, S(a) * 0.1, 1.2, 0.6, 1.2)); }
+  // hoofd: groot porselein, holle zwarte ogen, rode mond met barst, oranje wangen
+  const neck = R.neck = pivot(torso, 0, 0.64, 0), head = R.head = pivot(neck, 0, 0.21, 0);
+  const face = faceTex((g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.52;
+    for (const s of [-1, 1]) { g.fillStyle = "rgba(240,112,26,.35)"; g.beginPath(); g.ellipse(cx + s * 72, cy + 42, 36, 20, 0, 0, 7); g.fill();
+      const eg = g.createRadialGradient(cx + s * 55, cy - 15, 4, cx + s * 55, cy - 15, 34); eg.addColorStop(0, "#000"); eg.addColorStop(0.75, DCOL.k); eg.addColorStop(1, "rgba(17,16,20,0)"); g.fillStyle = eg; g.beginPath(); g.ellipse(cx + s * 55, cy - 15, 32, 28, 0, 0, 7); g.fill();
+      g.fillStyle = DCOL.w; g.beginPath(); g.arc(cx + s * 55, cy - 15, 3.5, 0, 7); g.fill();
+      g.strokeStyle = DCOL.k; g.lineWidth = 3; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(cx + s * (30 + k * 8), cy - 40); g.lineTo(cx + s * (27 + k * 9), cy - 54); g.stroke(); }
+      g.lineWidth = 4; g.beginPath(); g.arc(cx + s * 55, cy - 62, 24, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
+    g.fillStyle = DCOL.r; g.beginPath(); g.moveTo(cx - 30, cy + 62); g.quadraticCurveTo(cx, cy + 50, cx + 30, cy + 62); g.quadraticCurveTo(cx, cy + 82, cx - 30, cy + 62); g.fill();
+    g.strokeStyle = DCOL.k; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 30, cy + 62); g.lineTo(cx + 30, cy + 62); g.stroke();
+    // stiksels van mondhoeken naar de wangen
+    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = cx + s * (36 + k * 12), y = cy + 62 - k * 6; g.beginPath(); g.moveTo(x - 5, y - 6); g.lineTo(x + 5, y + 6); g.stroke(); }
+    const crack = (x, y, a, l, dp) => { if (dp <= 0) return; const x2 = x + C(a) * l, y2 = y + S(a) * l; g.lineWidth = dp * 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); crack(x2, y2, a + rnd(-0.6, 0.6), l * 0.75, dp - 1); if (Math.random() < 0.5) crack(x2, y2, a + rnd(0.6, 1.2), l * 0.5, dp - 2); };
+    crack(cx + 20, cy - 140, 1.4, 45, 6); crack(cx - 90, cy + 20, 0.4, 32, 5); crack(cx + 60, cy + 10, 1.9, 28, 4); });
+  head.add(M(SPH(0.25, 48), new THREE.MeshPhysicalMaterial({ map: face, roughness: 0.22, clearcoat: 0.95, clearcoatRoughness: 0.1 }), 0, 0, 0, 1, 1.05, 0.97));
+  head.add(M(SPH(0.03), new THREE.MeshPhysicalMaterial({ color: DCOL.w, roughness: 0.2, clearcoat: 1 }), 0, -0.01, 0.245));
+  // een stukje van de wang is eruit gebroken: zwart gat
+  head.add(M(SPH(0.045, 16), plastic("#050405", 0.95), -0.15, -0.06, 0.18, 1, 0.8, 0.35));
+  // zwart krullend haar: twee grote knotten opzij + krullen rond het gezicht (schets)
+  for (const s of [-1, 1]) { const bun = pivot(head, s * 0.27, 0.05, -0.02); for (let i = 0; i < 14; i++) bun.add(M(SPH(rnd(0.06, 0.09), 14), HAIR, rnd(-0.08, 0.08), rnd(-0.1, 0.1), rnd(-0.07, 0.07))); R["bun" + s] = bun; }
+  for (let i = 0; i < 24; i++) { const a = rnd(-2.4, 2.4) + Math.PI, y = rnd(-0.02, 0.24); head.add(M(SPH(rnd(0.055, 0.08), 14), HAIR, S(a) * 0.23, y, C(a) * 0.2)); }
+  for (let i = 0; i < 6; i++) head.add(M(SPH(0.05, 12), HAIR, rnd(-0.16, 0.16), 0.22 + rnd(0, 0.04), 0.1 + rnd(0, 0.06)));
+  // grote rode strik met zwarte rand, scheef op het hoofd
+  const bow = R.bow = pivot(head, -0.13, 0.25, 0.08); bow.rotation.z = 0.35;
+  for (const s of [-1, 1]) { const lp = M(new THREE.ConeGeometry(0.11, 0.2, 4, 1, true), BOW, s * 0.1, 0, 0, 1, 1, 0.35); lp.rotation.z = -s * Math.PI / 2; bow.add(lp);
+    const rim = M(new THREE.TorusGeometry(0.075, 0.008, 6, 4), BLK, s * 0.16, 0, 0, 0.5, 1.4, 1); rim.rotation.z = Math.PI / 4; bow.add(rim);
+    const tail = M(new THREE.BoxGeometry(0.035, 0.16, 0.01), BOW, s * 0.04, -0.09, 0); tail.rotation.z = s * 0.35; bow.add(tail); }
+  bow.add(M(SPH(0.035), BLK, 0, 0, 0.01, 1, 1, 0.7));
+  // armen: lange klokmouwen met kanten manchet; gebarsten porseleinen handen steken eruit
   for (const s of [-1, 1]) {
-    const sh = R["sh" + s] = pivot(torso, s * 0.14, 0.55, 0); limb(sh, 0.04, 0.22, P);
-    const el = R["el" + s] = pivot(sh, 0, -0.28, 0); limb(el, 0.035, 0.2, P); el.add(M(SPH(0.05), P, 0, -0.27, 0));
-    const hp = R["hip" + s] = pivot(hips, s * 0.07, -0.12, 0); limb(hp, 0.045, 0.22, stripes);
-    const kn = R["kn" + s] = pivot(hp, 0, -0.28, 0); limb(kn, 0.04, 0.2, stripes); kn.add(M(SPH(0.07), plastic("#151010", 0.4), 0, -0.3, 0.03, 0.9, 0.6, 1.4));
+    const sh = R["sh" + s] = pivot(torso, s * 0.14, 0.55, 0); limb(sh, 0.045, 0.2, DR);
+    const el = R["el" + s] = pivot(sh, 0, -0.26, 0); el.add(M(SPH(0.05), DR));
+    const sl = new THREE.CylinderGeometry(0.05, 0.1, 0.24, 24, 1, true); el.add(M(sl, DR, 0, -0.12, 0));
+    el.add(M(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 24, 1, true), LACE, 0, -0.26, 0));
+    const hand = pivot(el, 0, -0.27, 0); hand.add(M(SPH(0.04), P, 0, -0.03, 0, 0.9, 1.2, 0.6));
+    for (let f = 0; f < 4; f++) hand.add(M(CAP(0.009, 0.04, 6), P, (f - 1.5) * 0.017, -0.085, 0.005));
   }
-  return { root, R, height: 1.45 };
+  // beentjes met zwarte lakschoentjes die onder de zoom uitkomen
+  for (const s of [-1, 1]) { const hp = R["hip" + s] = pivot(hips, s * 0.07, -0.15, 0); limb(hp, 0.04, 0.24, P);
+    const kn = R["kn" + s] = pivot(hp, 0, -0.3, 0); limb(kn, 0.035, 0.18, P); kn.add(M(SPH(0.06), BLK, 0, -0.26, 0.03, 0.9, 0.6, 1.5)); kn.add(rot(M(new THREE.TorusGeometry(0.035, 0.006, 6, 12), BLK, 0, -0.23, 0.02), "x", Math.PI / 2)); }
+  return { root, R, height: 1.55 };
 }
+
 function animLola(c, t, st, w) {
   const R = c.R, walk = w.walk + w.sneak, run = w.run, atk = w.attack, idle = w.idle, look = w.look;
   // Lola beweegt schokkerig: de fase springt in stapjes, alsof een poppenspeler aan touwtjes trekt
   const sp = 6 * walk + 11 * run; c.phase += c.dt * sp; const p = Math.floor(c.phase * 3) / 3;
   const jerk = Math.round(noise1(t * 1.7) * 4) / 4;
-  R.hips.position.y = 0.62 + Math.abs(S(p)) * 0.04 * (walk + run) + atk * 0.12;
+  R.hips.position.y = 0.72 + Math.abs(S(p)) * 0.03 * (walk + run) + atk * 0.06; if (R.bun1) { R.bun1.rotation.z = S(p * 2) * 0.1 * (walk + run) + jerk * 0.05; R["bun-1"].rotation.z = -R.bun1.rotation.z; R.dress.rotation.z = S(p) * 0.03 * (walk + run); R.dress.scale.set(1 + S(p * 2) * 0.02 * (walk + run), 1, 1 - S(p * 2) * 0.02 * (walk + run)); }
   R.torso.rotation.z = S(p) * 0.1 * (walk + run) + jerk * 0.05 * idle;
   R.torso.rotation.x = 0.3 * run + 0.35 * atk;
   R.neck.rotation.z = (idle + look) * (0.35 * jerk) + walk * 0.3 * S(p * 0.5) + atk * (1.2 + 0.1 * S(t * 25));
@@ -678,7 +740,7 @@ export const CHARS3D = {
   muis: { naam: "Meneer Muizel", build: buildMuis, anim: animMuis },
   burnerd: { naam: "Burnerd", build: buildBurnerd, anim: animBurnerd },
   draad: { naam: "Meester Draad", build: buildDraad, anim: animDraad },
-  lola: { naam: "Lola Lach", build: buildLola, anim: animLola },
+  lola: { naam: "Dolly", build: buildLola, anim: animLola },
   tin: { naam: "Tikkie", build: buildTin, anim: animTin },
   veer: { naam: "Springveer", build: buildVeer, anim: animVeer },
   knuf: { naam: "Knuf", build: buildKnuf, anim: animKnuf },
