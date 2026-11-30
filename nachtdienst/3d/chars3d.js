@@ -846,6 +846,174 @@ function animVeer(c, t, st, w) {
   for (const s of [-1, 1]) R["horn" + s].rotation.x = S(t * 6 + s) * 0.2 * (1 + 2 * run);
 }
 
+/* ======================= NAALDSPIN (eigen idee) =======================
+   Een spin gemaakt van naaigerei: het lijf is een houten garenklos met rood garen, de kop een speldenkussen
+   vol spelden met zes knoopogen, en acht poten van lange naainaalden. Hij laat een draad achter zich aan slepen. */
+function ik2d(D, dy, L1, L2) { const d = Math.min(L1 + L2 - 1e-3, Math.max(Math.abs(L1 - L2) + 1e-3, Math.hypot(D, dy))), base = Math.atan2(dy, D), a1 = Math.acos(Math.max(-1, Math.min(1, (L1 * L1 + d * d - L2 * L2) / (2 * L1 * d))));
+  const f = base + a1, kx = Math.cos(f) * L1, ky = Math.sin(f) * L1, s = d / Math.hypot(D, dy || 1e-6), fx = D * Math.min(1, s), fy = dy * Math.min(1, s); return [f, Math.atan2(fy - ky, fx - kx) - f]; }
+function buildSpin() {
+  const root = new THREE.Group(), R = {};
+  const WOOD = (() => { const s = pbrSet("woodspool", 256, 1, (() => { const n = fbm(256, 4, 4); return (x, y, i, o) => { const ring = Math.sin((y + n[i] * 30) * 0.35) * 0.5 + 0.5, k = 0.65 + 0.3 * ring + (Math.random() - 0.5) * 0.08; o[0] = 150 * k; o[1] = 98 * k; o[2] = 52 * k; o[3] = ring * 0.4; o[4] = 0.6 + 0.2 * ring; o[5] = 0; }; })(), 4);
+    return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, roughnessMap: s.rough, roughness: 1 }); })();
+  const THREADT = pbrSet("thread", 256, 1, (x, y, i, o) => { const st = Math.sin(y * 1.6 + Math.sin(x * 0.05) * 2) * 0.5 + 0.5, k = 0.55 + 0.45 * st + (Math.random() - 0.5) * 0.1; o[0] = 175 * k; o[1] = 22 * k; o[2] = 28 * k; o[3] = st; o[4] = 0.75; o[5] = 0; }, 8);
+  const THR = new THREE.MeshPhysicalMaterial({ map: THREADT.map, normalMap: THREADT.normal, roughness: 0.75, sheen: 1, sheenRoughness: 0.4, sheenColor: new THREE.Color("#ff5a50") });
+  const STEEL = new THREE.MeshStandardMaterial({ color: "#c9ccd2", metalness: 1, roughness: 0.18 }), BRASS = new THREE.MeshStandardMaterial({ color: "#b8902c", metalness: 1, roughness: 0.3 });
+  const CUSH = cloth("#7d1018"), BTN = new THREE.MeshPhysicalMaterial({ color: "#0b0a0c", roughness: 0.15, clearcoat: 1 });
+  const body = R.body = pivot(root, 0, 0.55, 0);
+  // garenklos (achterlijf)
+  const spool = R.spool = pivot(body, 0, 0.05, -0.32);
+  spool.add(rot(M(new THREE.CylinderGeometry(0.17, 0.17, 0.3, 40), THR), "z", Math.PI / 2));
+  for (const s of [-1, 1]) { spool.add(rot(M(new THREE.CylinderGeometry(0.22, 0.22, 0.045, 40), WOOD, s * 0.17, 0, 0), "z", Math.PI / 2)); spool.add(rot(M(new THREE.CylinderGeometry(0.05, 0.05, 0.05, 16), plastic("#120c08", 0.9), s * 0.19, 0, 0), "z", Math.PI / 2)); }
+  // losse draad die van de klos naar de grond slingert
+  { const pts = [new THREE.Vector3(0.05, -0.17, -0.05), new THREE.Vector3(0.1, -0.35, -0.3), new THREE.Vector3(-0.05, -0.5, -0.6), new THREE.Vector3(0.15, -0.58, -1.0)]; spool.add(M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.006, 5), THR)); }
+  // speldenkussen-kop met spelden
+  const head = R.head = pivot(body, 0, 0.02, 0.1);
+  head.add(M(SPH(0.19, 40), CUSH, 0, 0, 0, 1.1, 0.85, 1));
+  for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; head.add(M(new THREE.TorusGeometry(0.17, 0.004, 4, 40, 0.9), THREAD_DARK(), 0, 0, 0)).children; } // naden
+  head.children.slice(-6).forEach((m, i) => { m.rotation.y = i / 6 * Math.PI; m.scale.set(1.1, 0.85, 1); });
+  R.pins = [];
+  for (let i = 0; i < 22; i++) { const d = new THREE.Vector3(rnd(-1, 1), rnd(0.1, 1), rnd(-0.8, 0.5)).normalize(); const pin = pivot(head, d.x * 0.2, d.y * 0.16, d.z * 0.19); pin.lookAt(pin.position.clone().multiplyScalar(5)); pin.rotateX(Math.PI / 2 + rnd(-0.3, 0.3));
+    pin.add(M(new THREE.CylinderGeometry(0.0035, 0.0035, 0.11, 5), STEEL, 0, 0.03, 0)); pin.add(M(SPH(0.014, 10), new THREE.MeshPhysicalMaterial({ color: ["#e8e2d4", "#c01818", "#111", "#e07a1a"][i % 4], roughness: 0.15, clearcoat: 1 }), 0, 0.085, 0)); R.pins.push(pin); }
+  // zes knoopogen met rode gloed
+  R.eyes = [];
+  for (const [x, y, r] of [[-0.07, 0.06, 0.035], [0.07, 0.06, 0.035], [-0.13, 0.02, 0.025], [0.13, 0.02, 0.025], [-0.04, 0.12, 0.02], [0.04, 0.12, 0.02]]) { const e = pivot(head, x, y, 0.17 + (0.035 - r)); e.add(rot(M(new THREE.CylinderGeometry(r, r, 0.012, 20), BTN), "x", Math.PI / 2));
+    for (const [hx, hy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) e.add(M(SPH(r * 0.16, 6), glow("#ff2a10", 2), hx * r * 0.3, hy * r * 0.3, 0.008)); R.eyes.push(e); }
+  // kaken: twee scharen-bladen
+  R.fang = [];
+  for (const s of [-1, 1]) { const fp = pivot(head, s * 0.05, -0.1, 0.13); fp.add(rot(M(new THREE.ConeGeometry(0.018, 0.12, 6), STEEL, 0, -0.05, 0.02), "x", Math.PI + 0.4)); R.fang.push(fp); }
+  // acht naaldpoten
+  R.legs = [];
+  const yaws = [0.55, 1.05, 1.75, 2.35];
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) {
+    const hip = pivot(body, s * 0.15, 0.0, 0.12 - i * 0.1);
+    const r0 = yaws[i] - Math.PI / 2, yawBase = s > 0 ? r0 : Math.PI - r0;
+    hip.add(M(SPH(0.025, 12), BRASS));
+    const fem = pivot(hip, 0, 0, 0); const L1 = 0.42, L2 = 0.55;
+    fem.add(rot(M(new THREE.CylinderGeometry(0.009, 0.011, L1, 8), STEEL, L1 / 2, 0, 0), "z", Math.PI / 2));
+    // het oog van de naald (gaatje) bij de knie, met een stukje draad erdoor
+    fem.add(rot(M(new THREE.TorusGeometry(0.012, 0.004, 6, 12), STEEL, L1 - 0.02, 0, 0), "y", Math.PI / 2));
+    const kn = pivot(fem, L1, 0, 0); kn.add(M(SPH(0.018, 10), BRASS));
+    kn.add(rot(M(new THREE.CylinderGeometry(0.003, 0.009, L2, 8), STEEL, L2 / 2, 0, 0), "z", Math.PI / 2));
+    R.legs.push({ hip, fem, kn, s, i, yawBase, L1, L2, grp: (i + (s > 0 ? 0 : 1)) % 2 });
+  }
+  return { root, R, height: 1.1, labels: { idle: "🕷️ Afwachten", look: "👀 Voelen", walk: "🚶 Lopen", sneak: "🐾 Sluipen", run: "🏃 Rennen", attack: "😱 Steken" } };
+}
+const _TD = {}; function THREAD_DARK() { return _TD.m || (_TD.m = plastic("#2a0608", 0.8)); }
+function animSpin(c, t, st, w) {
+  const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack;
+  const H = mix({ idle: 0.5, look: 0.55, walk: 0.55, sneak: 0.32, run: 0.62, attack: 0.6 }), reach = mix({ idle: 0.62, look: 0.6, walk: 0.62, sneak: 0.72, run: 0.6, attack: 0.55 });
+  const rate = mix({ idle: 0, look: 0, walk: 1.6, sneak: 0.8, run: 3.4, attack: 0 }), stride = mix({ idle: 0, look: 0, walk: 0.22, sneak: 0.2, run: 0.3, attack: 0 }), lift = mix({ idle: 0, look: 0, walk: 0.12, sneak: 0.05, run: 0.16, attack: 0 });
+  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc, mv = W.walk + W.sneak + W.run;
+  const ap = (t % 1.2) / 1.2;
+  R.body.position.y = H + Math.abs(Math.sin(u * Math.PI * 2)) * 0.02 * mv + Math.sin(t * 2) * 0.01 * W.idle;
+  R.body.rotation.x = -W.attack * (0.45 + 0.05 * Math.sin(t * 20)) + W.look * 0.1 * Math.sin(t * 0.8);
+  R.body.rotation.y = W.look * Math.sin(t * 0.6) * 0.6 + Math.sin(u * Math.PI * 2) * 0.05 * mv;
+  R.body.rotation.z = Math.sin(u * Math.PI * 4) * 0.04 * mv;
+  R.spool.rotation.x = (c.spin = (c.spin || 0) + c.dt * (2 * mv + 0.2));
+  R.pins.forEach((p, i) => { p.rotation.z = Math.sin(t * 9 + i) * 0.04 * (mv + W.attack * 2); });
+  R.eyes.forEach((e, i) => { e.scale.setScalar(((t + i * 0.37) % 3.1) < 0.08 ? 0.2 : 1); e.children.slice(1).forEach(g => g.material.emissiveIntensity = 1.5 + 3 * W.attack); });
+  R.fang.forEach((f, i) => f.rotation.z = (i ? -1 : 1) * (0.1 + (W.attack + W.look * 0.3) * Math.max(0, Math.sin(t * 14)) * 0.5));
+  for (const L of R.legs) {
+    // tetrapod-gang: twee groepen poten om de beurt
+    const ph = u + L.grp * 0.5, [ly, lz] = stepCycle(ph, stride, lift);
+    let yaw = L.yawBase + (L.s > 0 ? -1 : 1) * lz * 0.9, D = reach + (L.i === 0 || L.i === 3 ? 0.06 : 0), dy = -R.body.position.y + ly;
+    // tikken in rust; voelen met de voorpoten; steken bij de aanval
+    if (W.idle > 0.01) { const tap = Math.max(0, Math.sin(t * 3 + L.i * 1.7 + L.s)) ** 8; dy += W.idle * tap * 0.1; }
+    if (L.i === 0 && (W.look + W.attack) > 0.01) { const raise = W.look * (0.3 + 0.15 * Math.sin(t * 2.5 + L.s)) + W.attack * (ap < 0.5 ? 0.7 * Math.sin(ap / 0.5 * Math.PI / 2) : 0.7 * (1 - (ap - 0.5) / 0.5)); dy += raise; D += W.attack * 0.1; }
+    if (L.i === 1 && W.attack > 0.01) dy += W.attack * 0.35 * Math.max(0, Math.sin(t * 7 + L.s));
+    const [f, k] = ik2d(D, dy, L.L1, L.L2);
+    L.hip.rotation.y = yaw; L.fem.rotation.z = f; L.kn.rotation.z = k;
+  }
+}
+/* ======================= MOEDER MOT (eigen idee) =======================
+   Een enorme, oude knuffelmot van vilt. Haar vleugels zijn gerafeld en vol motgaten, met twee nep-ogen die je aanstaren.
+   Ze zweeft rond en laat stof van haar vleugels vallen. */
+function mothWingTex(fore) { return canvasTex(512, 512, (g, w, h) => {
+  g.clearRect(0, 0, w, h); const P = new Path2D();
+  if (fore) { P.moveTo(20, 250); P.bezierCurveTo(120, 60, 360, 20, 495, 70); P.bezierCurveTo(470, 200, 430, 330, 300, 420); P.bezierCurveTo(200, 440, 90, 380, 20, 270); }
+  else { P.moveTo(20, 150); P.bezierCurveTo(160, 120, 330, 200, 400, 330); P.bezierCurveTo(380, 460, 220, 500, 120, 450); P.bezierCurveTo(60, 380, 30, 260, 20, 160); }
+  g.save(); g.clip(P);
+  const gr = g.createLinearGradient(0, 0, w, h); gr.addColorStop(0, "#8a7a66"); gr.addColorStop(0.5, "#6a5b4a"); gr.addColorStop(1, "#4a3e32"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "30,22,15" : "220,205,180"},${rnd(0.03, 0.12)})`; g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 3), rnd(1, 3)); }
+  // nep-oog (oogvlek) dat je aanstaart
+  const ex = fore ? 300 : 230, ey = fore ? 210 : 330, er = fore ? 62 : 48;
+  for (const [r, col] of [[er, "#1a120c"], [er * 0.8, "#e0702a"], [er * 0.55, "#0c0806"], [er * 0.18, "#f4ecd8"]]) { g.fillStyle = col; g.beginPath(); g.arc(ex - (r === er * 0.18 ? er * 0.18 : 0), ey - (r === er * 0.18 ? er * 0.18 : 0), r, 0, 7); g.fill(); }
+  // nerven (gestikt)
+  g.strokeStyle = "rgba(25,18,12,.75)"; g.lineWidth = 3; g.setLineDash([10, 6]); for (let k = 0; k < 6; k++) { g.beginPath(); g.moveTo(25, fore ? 250 : 160); g.quadraticCurveTo(200, 120 + k * 50, (fore ? 470 : 380) - k * 30, (fore ? 70 : 300) + k * 55); g.stroke(); } g.setLineDash([]);
+  // franjes langs de rand
+  g.restore(); g.strokeStyle = "#5a4c3c"; g.lineWidth = 2; for (let i = 0; i < 200; i++) { const a = Math.random(); g.save(); g.clip(P); g.restore(); }
+  g.save(); g.lineWidth = 14; g.strokeStyle = "rgba(40,30,22,.85)"; g.stroke(P); g.restore();
+  // motgaten en rafels: transparant maken
+  g.globalCompositeOperation = "destination-out";
+  for (let i = 0; i < 26; i++) { const x = rnd(60, 470), y = rnd(60, 450); if (Math.hypot(x - ex, y - ey) < er + 8) continue; g.beginPath(); for (let k = 0; k < 9; k++) { const a = k / 9 * Math.PI * 2, r = rnd(4, 16); g.lineTo(x + Math.cos(a) * r, y + Math.sin(a) * r); } g.fill(); }
+  for (let i = 0; i < 18; i++) { const a = rnd(0, 6.28), x = fore ? 300 + Math.cos(a) * 210 : 230 + Math.cos(a) * 180, y = fore ? 230 + Math.sin(a) * 200 : 320 + Math.sin(a) * 170; g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-30, 30), y + rnd(-30, 30)); g.lineTo(x + rnd(-30, 30), y + rnd(-30, 30)); g.fill(); }
+  g.globalCompositeOperation = "source-over"; }); }
+function buildMot() {
+  const root = new THREE.Group(), R = {};
+  const FUR = fur("#b4a083", "#5e4c38", "#e8dcc4", 2, 0.035), FURD = fur("#6e5c48", "#3a2c20", "#a89478", 2, 0.03);
+  const EYE = new THREE.MeshPhysicalMaterial({ color: "#060506", roughness: 0.1, clearcoat: 1, clearcoatRoughness: 0.05 });
+  const body = R.body = pivot(root, 0, 1.2, 0);
+  body.add(M(SPH(0.17, 32), FUR, 0, 0, 0, 1, 1.05, 1.15)); // borststuk
+  // achterlijf: ringen die naar achteren en beneden hangen
+  const abd = R.abd = pivot(body, 0, -0.05, -0.12); let prev = abd; R.abdSeg = [];
+  for (let i = 0; i < 5; i++) { const sg = pivot(prev, 0, -0.02, -0.11); sg.add(M(SPH(0.14 - i * 0.02, 24), i % 2 ? FURD : FUR, 0, 0, 0, 1, 0.95, 1.1)); R.abdSeg.push(sg); prev = sg; }
+  // kop met grote zwarte facetogen
+  const head = R.head = pivot(body, 0, 0.06, 0.18); head.add(M(SPH(0.11, 28), FUR));
+  for (const s of [-1, 1]) { head.add(M(SPH(0.075, 32), EYE, s * 0.075, 0.02, 0.06, 1, 1.15, 1)); head.add(M(SPH(0.02, 10), glow("#ff3a1a", 1.2), s * 0.09, 0.05, 0.12)); }
+  // pluimvormige voelsprieten
+  R.ant = [];
+  for (const s of [-1, 1]) { const ap = pivot(head, s * 0.05, 0.09, 0.06); ap.rotation.z = -s * 0.35; ap.rotation.x = -0.4; const pts = []; for (let i = 0; i <= 12; i++) pts.push(new THREE.Vector3(s * Math.sin(i / 12) * 0.08, i / 12 * 0.3, -Math.sin(i / 12 * 2) * 0.05));
+    const curve = new THREE.CatmullRomCurve3(pts); ap.add(M(new THREE.TubeGeometry(curve, 24, 0.005, 5), FURD));
+    for (let i = 2; i < 24; i++) { const p0 = curve.getPoint(i / 24); for (const sd of [-1, 1]) { const b = M(new THREE.CylinderGeometry(0.002, 0.001, 0.05 * (1 - i / 30), 3), FURD, p0.x + sd * 0.012, p0.y, p0.z); b.rotation.z = sd * 1.1; ap.add(b); } } R.ant.push(ap); }
+  // pootjes (zes), dun en harig
+  R.legs = [];
+  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const lp = pivot(body, s * 0.1, -0.12, 0.08 - i * 0.08); lp.rotation.z = s * 0.4; limb(lp, 0.012, 0.18, FURD); const k2 = pivot(lp, 0, -0.2, 0); k2.rotation.x = 0.6; limb(k2, 0.009, 0.16, FURD); R.legs.push({ lp, k2, s, i }); }
+  // vleugels
+  const fwT = mothWingTex(true), hwT = mothWingTex(false);
+  const wmat = (tex) => { const m = new THREE.MeshStandardMaterial({ map: tex, alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.95 }); return m; };
+  const FW = wmat(fwT), HW = wmat(hwT);
+  R.wings = [];
+  for (const s of [-1, 1]) {
+    const fwp = pivot(body, s * 0.1, 0.06, 0.02); const fg = new THREE.PlaneGeometry(1.1, 1.1, 12, 12); fg.translate(0.55, 0, 0); if (s < 0) fg.scale(-1, 1, 1);
+    // vilt hangt een beetje door: kromming
+    const pp = fg.attributes.position; for (let i = 0; i < pp.count; i++) { const x = Math.abs(pp.getX(i)); pp.setZ(i, -x * x * 0.12); } fg.computeVertexNormals();
+    const fwm = M(fg, FW); fwm.rotation.x = -Math.PI / 2; fwm.rotation.z = s * 0.25; fwp.add(fwm); fwm.position.z = 0.15;
+    const hwp = pivot(body, s * 0.08, 0.02, -0.08); const hg = new THREE.PlaneGeometry(0.8, 0.8, 10, 10); hg.translate(0.4, 0, 0); if (s < 0) hg.scale(-1, 1, 1);
+    const hm = M(hg, HW); hm.rotation.x = -Math.PI / 2; hm.rotation.z = -s * 0.35; hm.position.z = -0.12; hwp.add(hm);
+    R.wings.push({ fwp, hwp, s }); }
+  // stofjes
+  const dustT = canvasTex(32, 32, (g) => { const gr = g.createRadialGradient(16, 16, 0, 16, 16, 16); gr.addColorStop(0, "rgba(230,210,170,.9)"); gr.addColorStop(1, "rgba(230,210,170,0)"); g.fillStyle = gr; g.fillRect(0, 0, 32, 32); });
+  R.dust = []; for (let i = 0; i < 40; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: dustT, transparent: true, depthWrite: false, opacity: 0 })); sp.scale.setScalar(0.025); root.add(sp); sp.userData = { life: 1.01 + Math.random() * 0.5, v: new THREE.Vector3() }; R.dust.push(sp); }
+  return { root, R, height: 1.6, labels: { idle: "🦋 Zweven", look: "👀 Rondkijken", walk: "🪽 Vliegen", sneak: "🌫️ Laag glijden", run: "💨 Fladderen", attack: "😱 Duikvlucht" } };
+}
+function animMot(c, t, st, w) {
+  const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack;
+  const freq = mix({ idle: 1.3, look: 1.1, walk: 2.6, sneak: 0.5, run: 6, attack: 3.5 }), amp = mix({ idle: 0.55, look: 0.45, walk: 0.75, sneak: 0.25, run: 0.9, attack: 0.5 });
+  c.wp = (c.wp || 0) + c.dt * freq * Math.PI * 2; const wp = c.wp, flap = Math.sin(wp);
+  const ap = (t % 2) / 2, dive = W.attack * (ap < 0.3 ? -0.15 * (ap / 0.3) : ap < 0.5 ? -0.15 + 0.75 * ((ap - 0.3) / 0.2) : 0.6 * (1 - (ap - 0.5) / 0.5));
+  // zweven: lijf gaat op en neer met de vleugelslag (omhoog bij neerslag)
+  const y = mix({ idle: 1.2, look: 1.25, walk: 1.3, sneak: 0.55, run: 1.4, attack: 1.0 }) - flap * 0.04 * amp + Math.sin(t * 0.7) * 0.05 + (W.run * Math.sin(t * 9) * 0.04);
+  R.body.position.set(Math.sin(t * 0.5) * 0.06 * (W.idle + W.look) + W.run * Math.sin(t * 5.3) * 0.08, y - Math.max(0, dive) * 0.4, dive);
+  R.body.rotation.x = 0.15 * W.walk + 0.3 * W.run + 0.1 * W.sneak + W.attack * (0.5 + Math.max(0, dive) * 0.6) - flap * 0.05;
+  R.body.rotation.y = W.look * Math.sin(t * 0.5) * 0.9 + W.idle * Math.sin(t * 0.3) * 0.2;
+  R.body.rotation.z = Math.sin(t * 0.8) * 0.06 + W.run * Math.sin(t * 4) * 0.15;
+  for (const wg of R.wings) { const s = wg.s; // voorvleugel leidt, achtervleugel volgt iets later
+    const spread = W.attack * (ap > 0.2 && ap < 0.75 ? 1 : 0) + W.sneak * 0.4;
+    const fa = flap * amp * (1 - spread * 0.7) + spread * 0.15 + 0.15, ha = Math.sin(wp - 0.6) * amp * 0.85 * (1 - spread * 0.7) + spread * 0.1 + 0.1;
+    wg.fwp.rotation.z = s * fa; wg.hwp.rotation.z = s * ha;
+    // bij de aanval: vleugels wijd naar voren gevouwen om de oogvlekken te tonen
+    wg.fwp.rotation.y = -s * (spread * 0.6 + 0.05 * Math.sin(wp * 2)); wg.hwp.rotation.y = -s * spread * 0.3;
+    wg.fwp.rotation.x = Math.cos(wp) * 0.15 * amp; }
+  R.abdSeg.forEach((sg, i) => { sg.rotation.x = 0.12 + Math.sin(wp - i * 0.6) * 0.06 + Math.sin(t * 1.3 - i) * 0.05; });
+  R.ant.forEach((a, i) => { a.rotation.x = -0.4 + Math.sin(t * 2.3 + i) * 0.15 + W.look * Math.sin(t * 5 + i * 2) * 0.25; });
+  R.head.rotation.y = W.look * Math.round(noise1(t) * 3) / 3 * 0.5; R.head.rotation.x = -W.attack * 0.3;
+  R.legs.forEach(L => { L.lp.rotation.x = Math.sin(t * 3 + L.i + L.s) * 0.15 + W.attack * (ap > 0.3 && ap < 0.7 ? -1.2 : -0.3) - W.walk * 0.3 - W.run * 0.6; L.k2.rotation.x = 0.6 + W.attack * (ap > 0.3 && ap < 0.7 ? -0.5 : 0.4) + Math.sin(t * 4 + L.i) * 0.1; });
+  // stof van de vleugels
+  const emit = 0.3 + mix({ idle: 0.4, look: 0.3, walk: 1, sneak: 0.2, run: 3, attack: 2 });
+  for (const d of R.dust) { const u = d.userData; u.life += c.dt * 0.4 * emit; if (u.life > 1) { u.life = 0; const wg = R.wings[(Math.random() * 2) | 0], p = new THREE.Vector3(wg.s * rnd(0.2, 0.9), 0, rnd(-0.2, 0.5)); wg.fwp.localToWorld(p); c.root.worldToLocal(p); d.position.copy(p); u.v = new THREE.Vector3(rnd(-0.05, 0.05), rnd(-0.15, -0.05), rnd(-0.05, 0.05)); }
+    d.position.addScaledVector(u.v, c.dt); d.material.opacity = Math.sin(u.life * Math.PI) * 0.7; }
+}
+
 /* ======================= KNUF ======================= */
 function buildKnuf() {
   const root = new THREE.Group(), R = {}, F = fur("#6b4423", "#3e2511", "#9a6c46", 3), MU = fur("#d9bf96", "#a88560", "#efe0c3", 2);
@@ -893,6 +1061,8 @@ export const CHARS3D = {
   muis: { naam: "Meneer Muizel", build: buildMuis, anim: animMuis },
   burnerd: { naam: "Burnerd", build: buildBurnerd, anim: animBurnerd },
   draad: { naam: "Meester Draad", build: buildDraad, anim: animDraad },
+  spin: { naam: "Naaldspin", build: buildSpin, anim: animSpin },
+  mot: { naam: "Moeder Mot", build: buildMot, anim: animMot },
   lola: { naam: "Dolly", build: buildLola, anim: animLola },
   tin: { naam: "Tikkie", build: buildTin, anim: animTin },
   veer: { naam: "Springveer", build: buildVeer, anim: animVeer },

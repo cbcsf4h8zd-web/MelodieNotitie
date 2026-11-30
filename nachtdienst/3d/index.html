@@ -35,7 +35,7 @@ import { CHARS3D, makeChar } from "./chars3d.js";
 const cv = document.getElementById("c");
 const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true });
 renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.9; renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color("#050304"); scene.fog = new THREE.FogExp2("#050304", 0.09);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
 // omgevingslicht voor echte reflecties (glans op porselein, metaal, lak), zwak gehouden voor de sfeer
@@ -52,9 +52,9 @@ const brickT = tex(512, 512, (g, w, h) => { g.fillStyle = "#24160f"; g.fillRect(
 const wall = new THREE.Mesh(new THREE.PlaneGeometry(30, 8), new THREE.MeshStandardMaterial({ map: brickT, roughness: 0.9 })); wall.position.set(0, 4, -3.2); wall.receiveShadow = true; scene.add(wall);
 
 // licht: zaklamp vanaf de camera, koele maan door een raam, rode gloed achter
-scene.add(new THREE.AmbientLight("#3a3348", 0.35));
-const hemi = new THREE.HemisphereLight("#6a6080", "#1a0e08", 0.25); scene.add(hemi);
-const flash = new THREE.SpotLight("#ffe9c4", 28, 14, 0.42, 0.6, 1.8); flash.castShadow = true; flash.shadow.mapSize.set(2048, 2048); flash.shadow.bias = -0.0004; scene.add(flash); scene.add(flash.target);
+scene.add(new THREE.AmbientLight("#3a3348", 0.55));
+const hemi = new THREE.HemisphereLight("#6a6080", "#1a0e08", 0.4); scene.add(hemi);
+const flash = new THREE.SpotLight("#ffe9c4", 55, 14, 0.5, 0.55, 1.6); flash.castShadow = true; flash.shadow.mapSize.set(2048, 2048); flash.shadow.bias = -0.0004; scene.add(flash); scene.add(flash.target);
 const rim = new THREE.PointLight("#ff2a1a", 8, 6, 1.6); rim.position.set(-1.6, 1.8, -2.4); scene.add(rim);
 const moon = new THREE.DirectionalLight("#7f8cc0", 0.5); moon.position.set(3, 6, 2); scene.add(moon);
 let flashOn = true;
@@ -98,7 +98,7 @@ function step(dt) { t += dt;
   cam.position.set(cx, cy, cz); cam.lookAt(target);
   // zaklamp hapert soms
   flick = Math.random() < 0.015 ? 0.15 : flick + (1 - flick) * 0.2;
-  flash.intensity = flashOn ? 28 * flick * Math.pow(dist / 2.6, 1.8) : 0; // even fel, ook van dichtbij flash.position.set(cx + 0.25, cy - 0.15, cz); flash.target.position.copy(target);
+  flash.intensity = flashOn ? 55 * flick * Math.min(1, Math.pow(dist / 2.8, 1.6)) : 0; // van dichtbij niet overbelicht flash.position.set(cx + 0.25, cy - 0.15, cz); flash.target.position.copy(target);
   rim.intensity = 6 + Math.sin(t * 2) * 2 + (cur && cur.state === "attack" ? 10 : 0);
   renderer.render(scene, cam);
 }
