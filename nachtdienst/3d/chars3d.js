@@ -56,8 +56,8 @@ function burlapSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 
     const gap = t < 0.15 ? 0.35 : 1, k = (0.55 + 0.5 * t) * gap * (0.8 + 0.4 * n1[i]) + (Math.random() - 0.5) * 0.12; o[0] = R0 * k; o[1] = G0 * k; o[2] = B0 * k; o[3] = t * gap + Math.random() * 0.15; o[4] = 0.95; o[5] = 0; }, 8); }
 // ---- porselein: glad, iets vergeeld, fijne craquelé-barstjes met vuil erin ----
 function porcelainSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 3, 5), ce = cellEdges(N, 90);
-  return pbrSet("por" + base, N, 1, (x, y, i, o) => { const crack = ce[i] < 1.1 ? 1 - ce[i] / 1.1 : 0, yel = n1[i] * 0.12, dirt = crack * 0.55;
-    o[0] = R0 * (1 - dirt) - yel * 10; o[1] = G0 * (1 - dirt) - yel * 18; o[2] = B0 * (1 - dirt) - yel * 40; o[3] = 1 - crack * 0.6 + n1[i] * 0.05; o[4] = 0.12 + 0.18 * n1[i] + crack * 0.4; o[5] = 0; }, 4); }
+  return pbrSet("por" + base, N, 1, (x, y, i, o) => { const crack = ce[i] < 0.8 ? 1 - ce[i] / 0.8 : 0, yel = n1[i] * 0.12, dirt = crack * 0.18;
+    o[0] = R0 * (1 - dirt) - yel * 10; o[1] = G0 * (1 - dirt) - yel * 18; o[2] = B0 * (1 - dirt) - yel * 40; o[3] = 1 - crack * 0.25 + n1[i] * 0.05; o[4] = 0.12 + 0.18 * n1[i] + crack * 0.3; o[5] = 0; }, 3); }
 // ---- geverfd blik: verf met afgebladderde plekken (kaal metaal), roest, krassen ----
 function tinSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 4, 5), n2 = fbm(N, 6, 4), sc = new Float32Array(N * N);
   for (let k = 0; k < 40; k++) { let x = Math.random() * N, y = Math.random() * N; const a = Math.random() * 6.28, L = 20 + Math.random() * 80; for (let s = 0; s < L; s++) { sc[((y | 0) % N + N) % N * N + ((x | 0) % N + N) % N] = 1; x += Math.cos(a); y += Math.sin(a); } }
@@ -561,90 +561,190 @@ function animDraad(c, t, st, w) {
 /* ======================= DOLLY (naar de schets): porseleinen pop in een lange bloemenjurk =======================
    Alleen zwart, rood, wit en oranje. */
 const DCOL = { k: "#111014", r: "#b3121a", w: "#f1ede6", o: "#f0701a" };
+// bol in stukken knippen: alleen de driehoeken waarvan het midden aan 'keep(richting)' voldoet
+function sphereCut(r, ws, hs, keep) { const g = new THREE.SphereGeometry(r, ws, hs).toNonIndexed(), P = g.attributes.position, U = g.attributes.uv, N = g.attributes.normal, outP = [], outU = [], outN = [], v = new THREE.Vector3();
+  for (let i = 0; i < P.count; i += 3) { v.set(0, 0, 0); for (let k = 0; k < 3; k++) v.x += P.getX(i + k), v.y += P.getY(i + k), v.z += P.getZ(i + k); v.normalize();
+    if (!keep(v)) continue; for (let k = 0; k < 3; k++) { outP.push(P.getX(i + k), P.getY(i + k), P.getZ(i + k)); outU.push(U.getX(i + k), U.getY(i + k)); outN.push(N.getX(i + k), N.getY(i + k), N.getZ(i + k)); } }
+  const o = new THREE.BufferGeometry(); o.setAttribute("position", new THREE.Float32BufferAttribute(outP, 3)); o.setAttribute("uv", new THREE.Float32BufferAttribute(outU, 2)); o.setAttribute("normal", new THREE.Float32BufferAttribute(outN, 3)); return o; }
+// het gat in haar hoofd (rechtsboven), met een grillige rand
+const HOLE = new THREE.Vector3(0.62, 0.66, 0.42).normalize();
+const inHole = (v) => { const ang = v.angleTo(HOLE), ref = Math.abs(HOLE.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0), a = new THREE.Vector3().crossVectors(HOLE, ref).normalize(), b = new THREE.Vector3().crossVectors(HOLE, a), p = v.clone().sub(HOLE.clone().multiplyScalar(v.dot(HOLE))), th = Math.atan2(p.dot(b), p.dot(a));
+  return ang < 0.4 + 0.09 * Math.sin(th * 5) + 0.05 * Math.sin(th * 11 + 1) + 0.03 * Math.sin(th * 23); };
+// algemene 'knip'-shader: per pixel weggooien wat niet bij dit onderdeel hoort (gladde randen i.p.v. trapjes)
+const GLSL_HOLE = `float holeLim(vec3 hv){ vec3 hp = hv - uHole * dot(hv, uHole); float hth = atan(dot(hp, uB), dot(hp, uA)); return 0.4 + 0.09 * sin(hth * 5.) + 0.05 * sin(hth * 11. + 1.) + 0.03 * sin(hth * 23.) + 0.014 * sin(hth * 61.) + 0.008 * sin(hth * 97.); }
+bool inHoleG(vec3 hv, float shrink){ return acos(clamp(dot(hv, uHole), -1., 1.)) < holeLim(hv) - shrink; }
+bool inJawG(vec3 hv){ if (hv.z < 0.5) return false; float th = acos(clamp(hv.y, -1., 1.)), ph = atan(hv.x, hv.z); float top = 1.95 + 0.025 * sin(ph * 30.); return th > top && th < 2.55 && abs(ph) < 0.42 - (th - 1.95) * 0.2; }`;
+function maskMat(mat, key, offset, body) { const [A, B] = holeBasis();
+  mat.onBeforeCompile = sh => { Object.assign(sh.uniforms, { uHole: { value: HOLE }, uA: { value: A }, uB: { value: B }, uOff: { value: offset || new THREE.Vector3() } });
+    sh.vertexShader = "varying vec3 vOP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOP = position;");
+    sh.fragmentShader = "varying vec3 vOP; uniform vec3 uHole; uniform vec3 uA; uniform vec3 uB; uniform vec3 uOff;\n" + GLSL_HOLE + "\n" + sh.fragmentShader.replace("void main() {", "void main() {\n vec3 hv = normalize(vOP - uOff);\n " + body); };
+  mat.customProgramCacheKey = () => "mask" + key; return mat; }
+function holeBasis() { const ref = new THREE.Vector3(0, 1, 0), a = new THREE.Vector3().crossVectors(HOLE, ref).normalize(), b = new THREE.Vector3().crossVectors(HOLE, a); return [a, b]; }
+function holeMat(mat, shrink) { const [A, B] = holeBasis();
+  mat.onBeforeCompile = sh => { sh.uniforms.uHole = { value: HOLE }; sh.uniforms.uA = { value: A }; sh.uniforms.uB = { value: B }; sh.uniforms.uShrink = { value: shrink };
+    sh.vertexShader = "varying vec3 vOP;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\nvOP = position;");
+    sh.fragmentShader = "varying vec3 vOP; uniform vec3 uHole; uniform vec3 uA; uniform vec3 uB; uniform float uShrink;\n" + sh.fragmentShader.replace("void main() {", `void main() {
+      vec3 hv = normalize(vOP); float hang = acos(clamp(dot(hv, uHole), -1., 1.)); vec3 hp = hv - uHole * dot(hv, uHole); float hth = atan(dot(hp, uB), dot(hp, uA));
+      float hlim = 0.4 + 0.09 * sin(hth * 5.) + 0.05 * sin(hth * 11. + 1.) + 0.03 * sin(hth * 23.) + 0.014 * sin(hth * 61.) + 0.008 * sin(hth * 97.) - uShrink;
+      if (hang < hlim) discard;`); };
+  mat.customProgramCacheKey = () => "hole" + shrink; return mat; }
+// de kaak: onderste deel van het gezicht, scharniert open zoals bij een marionet
+const inJaw = (v) => { if (v.z < 0.55) return false; const th = Math.acos(v.y), ph = Math.atan2(v.x, v.z); return th > 1.95 && th < 2.55 && Math.abs(ph) < 0.42 - (th - 1.95) * 0.2; };
 function buildLola() {
   const root = new THREE.Group(), R = {};
-  // porselein met zwarte barsten
-  const crackTex = (base, n) => canvasTex(512, 512, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { const z = rnd(-6, 6); d.data[i] += z; d.data[i + 1] += z; d.data[i + 2] += z; } g.putImageData(d, 0, 0);
-    g.strokeStyle = DCOL.k; const crack = (x, y, a, l, dp) => { if (dp <= 0) return; const x2 = x + C(a) * l, y2 = y + S(a) * l; g.lineWidth = dp * 0.5; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); crack(x2, y2, a + rnd(-0.7, 0.7), l * 0.78, dp - 1); if (Math.random() < 0.45) crack(x2, y2, a + rnd(0.7, 1.4) * (Math.random() < 0.5 ? 1 : -1), l * 0.55, dp - 2); };
-    for (let i = 0; i < n; i++) crack(Math.random() * w, Math.random() * h, rnd(0, 6.3), rnd(20, 45), 6); });
-  const P = new THREE.MeshPhysicalMaterial({ map: crackTex(DCOL.w, 5), roughness: 0.25, clearcoat: 0.9, clearcoatRoughness: 0.12 });
-  // jurk: wit met rode, oranje en zwarte bloemen (zoals in de schets), een paar barsten en vlekken
+  const PS = porcelainSet("#e6dfd3");
+  const P = new THREE.MeshPhysicalMaterial({ map: PS.map, normalMap: PS.normal, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: PS.rough, roughness: 1, clearcoat: 0.9, clearcoatRoughness: 0.08 });
+  const BISQUE = new THREE.MeshStandardMaterial({ map: grimeTex("#cfc7ba", 2), roughness: 1, side: THREE.BackSide }); // ongeglazuurde binnenkant
+  // jurk met bloemen (schets), geweven stof
   const flower = (g, x, y, r, col, line) => { for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; g.fillStyle = col; g.beginPath(); g.arc(x + C(a) * r * 0.62, y + S(a) * r * 0.62, r * 0.5, 0, 7); g.fill(); g.strokeStyle = line; g.lineWidth = r * 0.08; g.stroke(); } g.fillStyle = line; g.beginPath(); g.arc(x, y, r * 0.25, 0, 7); g.fill(); };
-  const dressT = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 130; i++) { const col = [DCOL.r, DCOL.o, DCOL.w, DCOL.k][(Math.random() * 4) | 0]; flower(g, Math.random() * w, Math.random() * h, rnd(10, 26), col, col === DCOL.k ? DCOL.r : DCOL.k); }
-    for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(17,16,20,${rnd(0.03, 0.1)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(10, 50), rnd(6, 25), 0, 0, 7); g.fill(); } });
-  const DR = new THREE.MeshPhysicalMaterial({ map: dressT, normalMap: fabricSet("#ffffff", 6).normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide });
-  const LACE = new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); g.fillStyle = DCOL.k; for (let x = 0; x < w; x += 16) for (let y = 6; y < h; y += 16) { g.beginPath(); g.arc(x + 8, y + 4, 3, 0, 7); g.fill(); } g.strokeStyle = DCOL.k; g.lineWidth = 2; for (let x = 0; x < w; x += 16) { g.beginPath(); g.arc(x + 8, h, 8, Math.PI, 0); g.stroke(); } }), roughness: 0.8, side: THREE.DoubleSide, transparent: false });
-  const HAIR = fur(DCOL.k, "#000", "#2a2628", 2, 0.03), BOW = new THREE.MeshPhysicalMaterial({ color: DCOL.r, roughness: 0.35, clearcoat: 0.7, side: THREE.DoubleSide }), BLK = new THREE.MeshPhysicalMaterial({ color: DCOL.k, roughness: 0.3, clearcoat: 0.8 });
+  const dressT = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = "#e2dbcf"; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 150; i++) { const col = [DCOL.r, DCOL.o, DCOL.w, DCOL.k][(Math.random() * 4) | 0]; flower(g, Math.random() * w, Math.random() * h, rnd(10, 26), col, col === DCOL.k ? DCOL.r : DCOL.k); }
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(60,40,30,${rnd(0.03, 0.1)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(10, 50), rnd(6, 25), 0, 0, 7); g.fill(); }
+    const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,0)"); gr.addColorStop(0.75, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(40,25,15,.35)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); });
+  const DR = new THREE.MeshPhysicalMaterial({ map: dressT, normalMap: fabricSet("#ffffff", 6).normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85, sheen: 0.4, sheenRoughness: 0.7, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide });
+  const LACE = new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); g.fillStyle = DCOL.k; for (let x = 0; x < w; x += 16) for (let y = 6; y < h; y += 16) { g.beginPath(); g.arc(x + 8, y + 4, 3, 0, 7); g.fill(); } g.strokeStyle = DCOL.k; g.lineWidth = 2; for (let x = 0; x < w; x += 16) { g.beginPath(); g.arc(x + 8, h, 8, Math.PI, 0); g.stroke(); } }), roughness: 0.8, side: THREE.DoubleSide });
+  // rood krullend haar
+  const HS = furSet("#7a0a10", "#2a0204", "#a8201a"), CURL = new THREE.MeshPhysicalMaterial({ map: HS.map, normalMap: HS.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.55, sheen: 0.8, sheenRoughness: 0.4, sheenColor: new THREE.Color("#8a1010") });
+  const HAIR = fur("#6e0a0e", "#2a0204", "#9a1a16", 2, 0.008); HAIR.userData.furLen = 0; const HAIRB = fur("#6e0a0e", "#2a0204", "#9a1a16", 2, 0.008); HAIRB.userData.furLen = 0.016;
+  const BOW = new THREE.MeshPhysicalMaterial({ map: fabricSet(DCOL.k, 6, 0.1).map, color: "#ffffff", roughness: 0.4, sheen: 0.8, sheenColor: new THREE.Color("#444"), side: THREE.DoubleSide }), BLK = new THREE.MeshPhysicalMaterial({ color: DCOL.k, roughness: 0.25, clearcoat: 1 });
   const hips = R.hips = pivot(root, 0, 0.72, 0), torso = R.torso = pivot(hips, 0, 0, 0);
-  // lange klokjurk tot op de grond, met gerimpelde zoom
-  const pts = []; for (let i = 0; i <= 16; i++) { const y = i / 16; pts.push(new THREE.Vector2(0.13 + Math.pow(1 - y, 1.4) * 0.33 + S(y * 50) * 0.004, y * 0.98 - 0.7)); }
-  const dress = M(new THREE.LatheGeometry(pts, 64), DR, 0, 0, 0); torso.add(dress); R.dress = dress;
-  { const hem = new THREE.CylinderGeometry(0.47, 0.5, 0.07, 64, 1, true), hp = hem.attributes.position; for (let i = 0; i < hp.count; i++) { const a = Math.atan2(hp.getZ(i), hp.getX(i)); hp.setY(i, hp.getY(i) + (hp.getY(i) < 0 ? S(a * 24) * 0.012 : 0)); } dress.add(M(hem, LACE, 0, -0.69, 0)); }
-  // lijfje en een grote bloem op de borst (zoals in de schets)
+  // jurk (draaivorm) met kanten zoom; hangt aan een eigen scharnier zodat hij kan zwieren
+  const dpv = R.dress = pivot(hips, 0, 0.0, 0);
+  const pts = []; for (let i = 0; i <= 18; i++) { const y = i / 18; pts.push(new THREE.Vector2(0.13 + Math.pow(1 - y, 1.4) * 0.34 + S(y * 50) * 0.004, y * 0.98 - 0.7)); }
+  const dgeo = new THREE.LatheGeometry(pts, 72), dp = dgeo.attributes.position; for (let i = 0; i < dp.count; i++) { const y = dp.getY(i); if (y < -0.3) { const a = Math.atan2(dp.getZ(i), dp.getX(i)), f = (-0.3 - y) * 0.06; dp.setX(i, dp.getX(i) + C(a) * S(a * 9) * f); dp.setZ(i, dp.getZ(i) + S(a) * S(a * 9) * f); } } dgeo.computeVertexNormals(); // plooien
+  const dress = M(dgeo, DR); dpv.add(dress); R.dressMesh = dress;
+  { const hem = new THREE.CylinderGeometry(0.48, 0.51, 0.07, 72, 1, true), hp = hem.attributes.position; for (let i = 0; i < hp.count; i++) { const a = Math.atan2(hp.getZ(i), hp.getX(i)); if (hp.getY(i) < 0) hp.setY(i, hp.getY(i) + S(a * 24) * 0.012); } dpv.add(M(hem, LACE, 0, -0.69, 0)); }
   torso.add(M(CAP(0.12, 0.2), DR, 0, 0.42, 0, 1, 1, 0.78));
-  const chestF = pivot(torso, 0, 0.42, 0.1); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; chestF.add(M(SPH(0.035, 14), BOW, C(a) * 0.035, S(a) * 0.035, 0, 1, 1, 0.4)); } chestF.add(M(SPH(0.02, 10), BLK, 0, 0, 0.01));
+  const chestF = pivot(torso, 0, 0.42, 0.1); for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; chestF.add(M(SPH(0.035, 14), new THREE.MeshPhysicalMaterial({ color: DCOL.r, roughness: 0.5, sheen: 1, sheenColor: new THREE.Color("#ff5040") }), C(a) * 0.035, S(a) * 0.035, 0, 1, 1, 0.4)); } chestF.add(M(SPH(0.02, 10), BLK, 0, 0, 0.01));
   for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; torso.add(M(SPH(0.03, 8), LACE, C(a) * 0.115, 0.6, S(a) * 0.1, 1.2, 0.6, 1.2)); }
-  // hoofd: groot porselein, holle zwarte ogen, rode mond met barst, oranje wangen
-  const neck = R.neck = pivot(torso, 0, 0.64, 0), head = R.head = pivot(neck, 0, 0.21, 0);
-  const face = faceTex((g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.52;
-    for (const s of [-1, 1]) { g.fillStyle = "rgba(240,112,26,.35)"; g.beginPath(); g.ellipse(cx + s * 72, cy + 42, 36, 20, 0, 0, 7); g.fill();
-      const eg = g.createRadialGradient(cx + s * 55, cy - 15, 4, cx + s * 55, cy - 15, 34); eg.addColorStop(0, "#000"); eg.addColorStop(0.75, DCOL.k); eg.addColorStop(1, "rgba(17,16,20,0)"); g.fillStyle = eg; g.beginPath(); g.ellipse(cx + s * 55, cy - 15, 32, 28, 0, 0, 7); g.fill();
-      g.fillStyle = DCOL.w; g.beginPath(); g.arc(cx + s * 55, cy - 15, 3.5, 0, 7); g.fill();
-      g.strokeStyle = DCOL.k; g.lineWidth = 3; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(cx + s * (30 + k * 8), cy - 40); g.lineTo(cx + s * (27 + k * 9), cy - 54); g.stroke(); }
-      g.lineWidth = 4; g.beginPath(); g.arc(cx + s * 55, cy - 62, 24, Math.PI * 1.15, Math.PI * 1.85); g.stroke(); }
-    g.fillStyle = DCOL.r; g.beginPath(); g.moveTo(cx - 30, cy + 62); g.quadraticCurveTo(cx, cy + 50, cx + 30, cy + 62); g.quadraticCurveTo(cx, cy + 82, cx - 30, cy + 62); g.fill();
-    g.strokeStyle = DCOL.k; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 30, cy + 62); g.lineTo(cx + 30, cy + 62); g.stroke();
-    // stiksels van mondhoeken naar de wangen
-    for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = cx + s * (36 + k * 12), y = cy + 62 - k * 6; g.beginPath(); g.moveTo(x - 5, y - 6); g.lineTo(x + 5, y + 6); g.stroke(); }
+  // ---- hoofd ----
+  const neck = R.neck = pivot(torso, 0, 0.64, 0); neck.add(M(CAP(0.035, 0.06), P, 0, 0.05, 0)); { const col = new THREE.CylinderGeometry(0.06, 0.12, 0.07, 32, 1, true), cp2 = col.attributes.position; for (let i = 0; i < cp2.count; i++) if (cp2.getY(i) < 0) { const a = Math.atan2(cp2.getZ(i), cp2.getX(i)); cp2.setY(i, cp2.getY(i) + S(a * 16) * 0.008); } torso.add(M(col, LACE, 0, 0.64, 0)); }
+  const head = R.head = pivot(neck, 0, 0.21, 0); const hs = pivot(head, 0, 0, 0); hs.scale.set(1, 1.05, 0.97);
+  const face = faceTex((g, w, h) => { const PSi = PS.map.image; g.drawImage(PSi, 0, 0, w, h); g.fillStyle = "rgba(241,237,230,.55)"; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.52;
+    for (const s of [-1, 1]) { g.fillStyle = "rgba(240,112,26,.32)"; g.beginPath(); g.ellipse(cx + s * 72, cy + 42, 36, 20, 0, 0, 7); g.fill();
+      g.strokeStyle = DCOL.k; g.lineWidth = 3; for (let k = 0; k < 7; k++) { g.beginPath(); g.moveTo(cx + s * (30 + k * 8), cy - 40); g.lineTo(cx + s * (27 + k * 9), cy - 56); g.stroke(); }
+      g.lineWidth = 4; g.beginPath(); g.arc(cx + s * 55, cy - 64, 24, Math.PI * 1.15, Math.PI * 1.85); g.stroke();
+      // donkere oogkassen
+      const eg = g.createRadialGradient(cx + s * 55, cy - 15, 10, cx + s * 55, cy - 15, 40); eg.addColorStop(0, "rgba(17,16,20,.9)"); eg.addColorStop(1, "rgba(17,16,20,0)"); g.fillStyle = eg; g.beginPath(); g.arc(cx + s * 55, cy - 15, 40, 0, 7); g.fill(); }
+    // rode lippen (boven- en onderlip vallen netjes op hoofd en kaak)
+    g.fillStyle = DCOL.r; g.beginPath(); g.moveTo(cx - 32, cy + 60); g.quadraticCurveTo(cx - 12, cy + 48, cx, cy + 55); g.quadraticCurveTo(cx + 12, cy + 48, cx + 32, cy + 60); g.quadraticCurveTo(cx, cy + 86, cx - 32, cy + 60); g.fill();
+    g.strokeStyle = DCOL.k; g.lineWidth = 2; for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const x = cx + s * (38 + k * 12), y = cy + 62 - k * 6; g.beginPath(); g.moveTo(x - 5, y - 6); g.lineTo(x + 5, y + 6); g.stroke(); }
+    // barsten, ook vanuit het gat in het hoofd
     const crack = (x, y, a, l, dp) => { if (dp <= 0) return; const x2 = x + C(a) * l, y2 = y + S(a) * l; g.lineWidth = dp * 0.6; g.beginPath(); g.moveTo(x, y); g.lineTo(x2, y2); g.stroke(); crack(x2, y2, a + rnd(-0.6, 0.6), l * 0.75, dp - 1); if (Math.random() < 0.5) crack(x2, y2, a + rnd(0.6, 1.2), l * 0.5, dp - 2); };
-    crack(cx + 20, cy - 140, 1.4, 45, 6); crack(cx - 90, cy + 20, 0.4, 32, 5); crack(cx + 60, cy + 10, 1.9, 28, 4); });
-  head.add(M(SPH(0.25, 48), new THREE.MeshPhysicalMaterial({ map: face, roughness: 0.22, clearcoat: 0.95, clearcoatRoughness: 0.1 }), 0, 0, 0, 1, 1.05, 0.97));
-  head.add(M(SPH(0.03), new THREE.MeshPhysicalMaterial({ color: DCOL.w, roughness: 0.2, clearcoat: 1 }), 0, -0.01, 0.245));
-  // een stukje van de wang is eruit gebroken: zwart gat
-  head.add(M(SPH(0.045, 16), plastic("#050405", 0.95), -0.15, -0.06, 0.18, 1, 0.8, 0.35));
-  // zwart krullend haar: twee grote knotten opzij + krullen rond het gezicht (schets)
-  for (const s of [-1, 1]) { const bun = pivot(head, s * 0.27, 0.05, -0.02); for (let i = 0; i < 14; i++) bun.add(M(SPH(rnd(0.06, 0.09), 14), HAIR, rnd(-0.08, 0.08), rnd(-0.1, 0.1), rnd(-0.07, 0.07))); R["bun" + s] = bun; }
-  for (let i = 0; i < 24; i++) { const a = rnd(-2.4, 2.4) + Math.PI, y = rnd(-0.02, 0.24); head.add(M(SPH(rnd(0.055, 0.08), 14), HAIR, S(a) * 0.23, y, C(a) * 0.2)); }
-  for (let i = 0; i < 6; i++) head.add(M(SPH(0.05, 12), HAIR, rnd(-0.16, 0.16), 0.22 + rnd(0, 0.04), 0.1 + rnd(0, 0.06)));
-  // grote rode strik met zwarte rand, scheef op het hoofd
-  const bow = R.bow = pivot(head, -0.13, 0.25, 0.08); bow.rotation.z = 0.35;
-  for (const s of [-1, 1]) { const lp = M(new THREE.ConeGeometry(0.11, 0.2, 4, 1, true), BOW, s * 0.1, 0, 0, 1, 1, 0.35); lp.rotation.z = -s * Math.PI / 2; bow.add(lp);
-    const rim = M(new THREE.TorusGeometry(0.075, 0.008, 6, 4), BLK, s * 0.16, 0, 0, 0.5, 1.4, 1); rim.rotation.z = Math.PI / 4; bow.add(rim);
-    const tail = M(new THREE.BoxGeometry(0.035, 0.16, 0.01), BOW, s * 0.04, -0.09, 0); tail.rotation.z = s * 0.35; bow.add(tail); }
-  bow.add(M(SPH(0.035), BLK, 0, 0, 0.01, 1, 1, 0.7));
-  // armen: lange klokmouwen met kanten manchet; gebarsten porseleinen handen steken eruit
+    for (let k = 0; k < 7; k++) crack(430 + rnd(-30, 30), 150 + rnd(-20, 30), rnd(0, 6.3), 40, 6);
+    crack(cx - 90, cy + 20, 0.4, 32, 5); crack(cx + 40, cy - 120, 1.5, 40, 6); });
+  const FM = new THREE.MeshPhysicalMaterial({ map: face, normalMap: PS.normal, normalScale: new THREE.Vector2(0.35, 0.35), roughnessMap: PS.rough, roughness: 1, clearcoat: 0.95, clearcoatRoughness: 0.08 });
+  maskMat(FM, "face", null, "if (inHoleG(hv, 0.) || inJawG(hv)) discard;"); hs.add(M(SPH(0.25, 128), FM));
+  maskMat(BISQUE, "inner", null, "if (inHoleG(hv, 0.035) || inJawG(hv)) discard;"); hs.add(M(SPH(0.238, 128), BISQUE));
+  { const BI2 = new THREE.MeshStandardMaterial({ map: grimeTex("#bfb6a8", 2), roughness: 1 }); maskMat(BI2, "inner2", null, "if (inHoleG(hv, 0.035) || inJawG(hv)) discard;"); hs.add(M(SPH(0.2385, 128), BI2)); } // dikte van het porselein + binnenkant zichtbaar door het gat
+  hs.add(M(SPH(0.2, 24), plastic("#050405", 1), 0, -0.02, 0)); // donker binnenin
+  // losse scherfjes op de rand van het gat
+  for (let i = 0; i < 6; i++) { const d = HOLE.clone().applyAxisAngle(new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), 0.42).multiplyScalar(0.252); const sh = M(new THREE.TetrahedronGeometry(rnd(0.012, 0.022)), P, d.x, d.y, d.z); sh.rotation.set(rnd(0, 6), rnd(0, 6), rnd(0, 6)); hs.add(sh); }
+  // kaak
+  const jaw = R.jaw = pivot(hs, 0, -0.085, 0.02); { const off = new THREE.Vector3(0, 0.085, -0.02); const FJ = FM.clone(); maskMat(FJ, "jaw", off, "if (!inJawG(hv)) discard;"); const jg = new THREE.SphereGeometry(0.25, 128, 96); jg.translate(0, 0.085, -0.02); jaw.add(M(jg, FJ));
+    const BJ = BISQUE.clone(); maskMat(BJ, "jawin", off, "if (!inJawG(hv)) discard;"); const ji = new THREE.SphereGeometry(0.238, 128, 96); ji.translate(0, 0.085, -0.02); jaw.add(M(ji, BJ)); }
+  for (let i = 0; i < 8; i++) hs.add(M(new THREE.ConeGeometry(0.008, 0.02, 5), new THREE.MeshPhysicalMaterial({ color: DCOL.w, roughness: 0.3, clearcoat: 1 }), -0.035 + i * 0.01, -0.098, 0.215 - Math.abs(i - 3.5) * 0.004)).children; // tandjes
+  hs.children.slice(-8).forEach(o => o.rotation.x = Math.PI);
+  // glazen ogen in de kassen
+  for (const s of [-1, 1]) { const ex = s * 0.08, ey = 0.022, ez = 0.228; const e = M(SPH(0.042, 32), new THREE.MeshPhysicalMaterial({ color: "#060608", roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02 }), ex, ey, ez - 0.012, 1, 1, 0.75); hs.add(e);
+    const ir = M(new THREE.CircleGeometry(0.016, 24), new THREE.MeshStandardMaterial({ color: "#3a0306", emissive: "#a0060c", emissiveIntensity: 0.4, transparent: true, opacity: 0.85 }), ex, ey, ez + 0.0185); R["iris" + s] = ir; hs.add(ir);
+    hs.add(rot(M(new THREE.TorusGeometry(0.045, 0.006, 8, 24, Math.PI), P, ex, ey + 0.004, ez - 0.004), "z", 0)); }
+  // rood krulhaar: een kapje (niet over het gezicht en niet over het gat), knotten en hangende pijpenkrullen
+  maskMat(HAIR, "cap", null, "{ float ph = atan(hv.x, hv.z); if (acos(clamp(dot(hv, uHole), -1., 1.)) < holeLim(hv) + 0.1 || (hv.z > 0.2 && hv.y < 0.6 + 0.05 * sin(ph * 17.) + 0.03 * sin(ph * 41.))) discard; }"); const cap = M(SPH(0.262, 96), HAIR); hs.add(cap);
+    for (let i = 0; i < 70; i++) { const d = new THREE.Vector3(rnd(-1, 1), rnd(-0.2, 1), rnd(-1, 0.35)).normalize(); if (d.angleTo(HOLE) < 0.58 || (d.z > 0.25 && d.y < 0.62)) continue; const pos = d.clone().multiplyScalar(0.268), ring = M(new THREE.TorusGeometry(rnd(0.018, 0.028), rnd(0.008, 0.011), 8, 18), CURL, pos.x, pos.y, pos.z); ring.lookAt(pos.clone().multiplyScalar(3)); ring.rotateX(rnd(-1.2, 1.2)); ring.rotateY(rnd(-1, 1)); hs.add(ring); }
+  for (const s of [-1, 1]) { const bun = R["bun" + s] = pivot(hs, s * 0.27, 0.06, -0.03); bun.add(M(SPH(0.075, 20), HAIRB)); for (let i = 0; i < 30; i++) { const d = new THREE.Vector3(rnd(-1, 1), rnd(-1, 1), rnd(-1, 1)).normalize(), pos = d.clone().multiplyScalar(0.08), ring = M(new THREE.TorusGeometry(rnd(0.016, 0.024), 0.009, 8, 16), CURL, pos.x, pos.y, pos.z); ring.lookAt(pos.clone().multiplyScalar(3)); ring.rotateX(rnd(-1, 1)); bun.add(ring); } }
+  // pijpenkrullen: spiraalbuizen die als veren meebewegen
+  R.curls = [];
+  const curlGeo = (len, rad) => { const pts2 = []; for (let i = 0; i <= 60; i++) { const k = i / 60, a = k * Math.PI * 2 * 4.5, rr = rad * (1 - k * 0.3); pts2.push(new THREE.Vector3(C(a) * rr, -k * len, S(a) * rr)); } return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts2), 120, 0.011, 7); };
+  const spots = [[-0.27, -0.02, -0.05], [-0.24, -0.05, -0.12], [-0.2, -0.05, -0.18], [0.27, -0.02, -0.05], [0.24, -0.05, -0.12], [0.2, -0.05, -0.18], [-0.1, -0.08, -0.22], [0.1, -0.08, -0.22], [0, -0.1, -0.24]];
+  for (const [x, y, z] of spots) { const cp = pivot(hs, x, y, z), L = rnd(0.22, 0.34); cp.add(M(curlGeo(L, rnd(0.022, 0.03)), CURL)); cp.userData.v = 0; cp.userData.a = 0; cp.userData.vz = 0; cp.userData.az = 0; R.curls.push(cp); }
+  // grote zwarte strik
+  const bow = R.bow = pivot(hs, -0.12, 0.25, 0.06); bow.rotation.z = 0.4; bow.rotation.x = -0.3;
+  const RIB = new THREE.MeshPhysicalMaterial({ map: fabricSet(DCOL.r, 8, 0.15).map, normalMap: fabricSet(DCOL.r, 8, 0.15).normal, roughness: 0.45, sheen: 0.8, sheenRoughness: 0.4, sheenColor: new THREE.Color("#ff3a30"), side: THREE.DoubleSide });
+  for (const s of [-1, 1]) { const loop = M(new THREE.TorusGeometry(0.055, 0.016, 10, 28), RIB, s * 0.07, 0.005, 0); loop.scale.set(1.35, 0.95, 0.45); loop.rotation.z = s * 0.15; bow.add(loop);
+    const edge = M(new THREE.TorusGeometry(0.055, 0.004, 6, 28), BLK, s * 0.07, 0.005, 0.008); edge.scale.set(1.38, 0.98, 0.45); edge.rotation.z = s * 0.15; bow.add(edge);
+    const tail = M(new THREE.BoxGeometry(0.03, 0.15, 0.006), RIB, s * 0.035, -0.08, -0.005); tail.rotation.z = s * 0.4; bow.add(tail); }
+  bow.add(M(SPH(0.026, 16), RIB, 0, 0.005, 0.005, 1, 1.1, 0.7));
+  // ---- armen: klokmouwen met kant, porseleinen handjes met kogelpols en echte vingers ----
   for (const s of [-1, 1]) {
-    const sh = R["sh" + s] = pivot(torso, s * 0.14, 0.55, 0); limb(sh, 0.045, 0.2, DR);
+    const sh = R["sh" + s] = pivot(torso, s * 0.14, 0.55, 0); sh.add(M(SPH(0.05), DR)); limb(sh, 0.045, 0.2, DR);
     const el = R["el" + s] = pivot(sh, 0, -0.26, 0); el.add(M(SPH(0.05), DR));
-    const sl = new THREE.CylinderGeometry(0.05, 0.1, 0.24, 24, 1, true); el.add(M(sl, DR, 0, -0.12, 0));
-    el.add(M(new THREE.CylinderGeometry(0.1, 0.11, 0.05, 24, 1, true), LACE, 0, -0.26, 0));
-    const hand = pivot(el, 0, -0.27, 0); hand.add(M(SPH(0.04), P, 0, -0.03, 0, 0.9, 1.2, 0.6));
-    for (let f = 0; f < 4; f++) hand.add(M(CAP(0.009, 0.04, 6), P, (f - 1.5) * 0.017, -0.085, 0.005));
+    const sl = R["sl" + s] = pivot(el, 0, 0, 0); sl.add(M(new THREE.CylinderGeometry(0.05, 0.1, 0.24, 28, 1, true), DR, 0, -0.12, 0)); sl.add(M(new THREE.CylinderGeometry(0.1, 0.115, 0.05, 28, 1, true), LACE, 0, -0.26, 0));
+    const wr = R["wr" + s] = pivot(el, 0, -0.24, 0); wr.add(M(CAP(0.022, 0.05), P, 0, -0.02, 0)); wr.add(M(SPH(0.026), P, 0, -0.06, 0));
+    const hand = pivot(wr, 0, -0.065, 0); hand.add(M(SPH(0.036, 20), P, 0, -0.03, 0, 1, 1.15, 0.55));
+    R["fing" + s] = [];
+    for (let f = 0; f < 4; f++) { const L = [0.028, 0.022].map(v => v * (f === 1 || f === 2 ? 1.15 : f === 3 ? 0.85 : 1)); let pv = pivot(hand, (f - 1.5) * 0.017, -0.068, 0.004); const segs = [];
+      for (let k = 0; k < 2; k++) { const sg = pivot(pv, 0, 0, 0); segs.push(sg); sg.add(M(CAP(0.0075 - k * 0.001, L[k], 6), P, 0, -L[k] / 2 - 0.004, 0)); pv = pivot(sg, 0, -L[k] - 0.008, 0); }
+      R["fing" + s].push(segs); }
+    const th = R["th" + s] = pivot(hand, -s * 0.028, -0.03, 0.012); th.rotation.z = s * 0.7; th.add(M(CAP(0.008, 0.025, 6), P, 0, -0.018, 0));
   }
-  // beentjes met zwarte lakschoentjes die onder de zoom uitkomen
+  // beentjes en lakschoentjes
   for (const s of [-1, 1]) { const hp = R["hip" + s] = pivot(hips, s * 0.07, -0.15, 0); limb(hp, 0.04, 0.24, P);
-    const kn = R["kn" + s] = pivot(hp, 0, -0.3, 0); limb(kn, 0.035, 0.18, P); kn.add(M(SPH(0.06), BLK, 0, -0.26, 0.03, 0.9, 0.6, 1.5)); kn.add(rot(M(new THREE.TorusGeometry(0.035, 0.006, 6, 12), BLK, 0, -0.23, 0.02), "x", Math.PI / 2)); }
-  return { root, R, height: 1.55 };
+    const kn = R["kn" + s] = pivot(hp, 0, -0.3, 0); limb(kn, 0.035, 0.18, P); const an = R["an" + s] = pivot(kn, 0, -0.25, 0);
+    an.add(M(SPH(0.06), BLK, 0, -0.01, 0.03, 0.9, 0.6, 1.5)); an.add(rot(M(new THREE.TorusGeometry(0.035, 0.006, 6, 12), BLK, 0, 0.02, 0.02), "x", Math.PI / 2)); an.add(M(SPH(0.01), new THREE.MeshPhysicalMaterial({ color: DCOL.w, roughness: 0.2, clearcoat: 1 }), s * 0.035, 0.015, 0.035)); }
+  return { root, R, height: 1.55, labels: { idle: "🧍 Stilstaan", look: "👀 Hoofd draaien", walk: "🚶 Lopen", sneak: "🩰 Op tenen sluipen", run: "🏃 Rennen", attack: "😱 Aanval" } };
 }
-
+// ---------------- animaties van Dolly ----------------
+// een veer die een doelwaarde achterna loopt (voor jurk, krullen en strik): geeft natuurlijk na-zwiepen
+function spring(o, key, target, k, d, dt) { const v = (o[key + "v"] || 0) + ((target - (o[key] || 0)) * k - (o[key + "v"] || 0) * d) * dt; o[key + "v"] = v; o[key] = (o[key] || 0) + v * dt; return o[key]; }
+const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 function animLola(c, t, st, w) {
-  const R = c.R, walk = w.walk + w.sneak, run = w.run, atk = w.attack, idle = w.idle, look = w.look;
-  // Lola beweegt schokkerig: de fase springt in stapjes, alsof een poppenspeler aan touwtjes trekt
-  const sp = 6 * walk + 11 * run; c.phase += c.dt * sp; const p = Math.floor(c.phase * 3) / 3;
-  const jerk = Math.round(noise1(t * 1.7) * 4) / 4;
-  R.hips.position.y = 0.72 + Math.abs(S(p)) * 0.03 * (walk + run) + atk * 0.06; if (R.bun1) { R.bun1.rotation.z = S(p * 2) * 0.1 * (walk + run) + jerk * 0.05; R["bun-1"].rotation.z = -R.bun1.rotation.z; R.dress.rotation.z = S(p) * 0.03 * (walk + run); R.dress.scale.set(1 + S(p * 2) * 0.02 * (walk + run), 1, 1 - S(p * 2) * 0.02 * (walk + run)); }
-  R.torso.rotation.z = S(p) * 0.1 * (walk + run) + jerk * 0.05 * idle;
-  R.torso.rotation.x = 0.3 * run + 0.35 * atk;
-  R.neck.rotation.z = (idle + look) * (0.35 * jerk) + walk * 0.3 * S(p * 0.5) + atk * (1.2 + 0.1 * S(t * 25));
-  R.neck.rotation.y = look * jerk * 1.2 + atk * 0.2;
-  R.neck.rotation.x = -0.15 * idle + 0.1 * look;
-  R.dress.rotation.y = S(p) * 0.1;
-  for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI);
-    R["hip" + s].rotation.x = -S(ph) * (0.4 * walk + 0.8 * run); R["kn" + s].rotation.x = Math.max(0, C(ph)) * (0.5 * walk + 1 * run);
-    R["sh" + s].rotation.x = S(ph) * 0.4 * walk - atk * 2.4 - run * 1.2; R["sh" + s].rotation.z = s * (0.2 + 0.15 * jerk * idle);
-    R["el" + s].rotation.x = -0.3 - 0.4 * atk; }
+  const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack, sp = c.sp || (c.sp = {});
+  const rate = mix({ idle: 0, look: 0, walk: 1.5, sneak: 0.8, run: 2.6, attack: 0 }); c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc * Math.PI * 2, mv = W.walk + W.sneak + W.run;
+  // pop-schokjes: om de zoveel tijd verspringt een doelhouding in één klap (en blijft dan even staan)
+  if (!c.snapT || t > c.snapT) { c.snapT = t + rnd(1.2, 3.2); c.snapTilt = rnd(-0.5, 0.5); c.snapYaw = rnd(-0.6, 0.6); c.snapJaw = Math.random() < 0.3 ? rnd(0.05, 0.25) : 0; c.snapArm = Math.random() < 0.4 ? rnd(-0.5, 0.2) : 0; }
+  const snapTilt = spring(sp, "tilt", c.snapTilt, 380, 22, c.dt), snapYaw = spring(sp, "yaw", c.snapYaw, 380, 22, c.dt);
+  // hoofd 180 graden omdraaien (rondkijken): langzaam ver omdraaien, dan in één ruk terug
+  const lk = (t % 6) / 6, turn = lk < 0.55 ? ease(lk / 0.55) * 2.6 : lk < 0.7 ? 2.6 : 2.6 * (1 - ease((lk - 0.7) / 0.06)), turnDir = Math.floor(t / 6) % 2 ? 1 : -1;
+  // aanval (cyclus 1.7 s): verstijven → hoofd knakt → uitval met open kaak → terug
+  const ap = (t % 1.7) / 1.7, atkLunge = ap < 0.25 ? -0.05 * ease(ap / 0.25) : ap < 0.45 ? -0.05 + 0.4 * ease((ap - 0.25) / 0.2) : 0.35 * (1 - ease((ap - 0.45) / 0.55)), atkOpen = ap > 0.22 && ap < 0.8 ? 1 : 0;
+  const breath = S(t * 2.1);
+  // ---- lijf en voeten ----
+  const step = S(u), bounce = Math.abs(S(u));
+  c.root.position.z = W.attack * atkLunge;
+  R.hips.position.y = 0.72 + bounce * (0.025 * W.walk + 0.05 * W.run) + 0.045 * W.sneak + breath * 0.004 * W.idle + W.attack * (ap > 0.25 && ap < 0.45 ? 0.04 : 0);
+  R.hips.rotation.z = step * (0.06 * W.walk + 0.1 * W.run + 0.04 * W.sneak) + 0.03 * W.idle * S(t * 0.5);
+  R.hips.rotation.y = step * (0.1 * W.walk + 0.15 * W.run);
+  R.torso.rotation.x = 0.04 * W.walk + 0.22 * W.run + 0.18 * W.sneak + W.attack * (0.1 + Math.max(0, atkLunge) * 0.8) + breath * 0.01;
+  R.torso.rotation.z = -step * (0.05 * W.walk + 0.08 * W.run) + 0.04 * W.idle * S(t * 0.5 + 1);
+  R.torso.rotation.y = -step * 0.08 * (W.walk + W.run);
+  for (const s of [-1, 1]) { const ph = u + (s > 0 ? 0 : Math.PI), sw = S(ph), lift = Math.max(0, C(ph));
+    R["hip" + s].rotation.x = -sw * (0.32 * W.walk + 0.65 * W.run + 0.2 * W.sneak) - W.attack * (s > 0 ? 0.3 : -0.15) * ease(ap / 0.4);
+    R["kn" + s].rotation.x = lift * (0.45 * W.walk + 0.9 * W.run + 0.3 * W.sneak);
+    R["an" + s].rotation.x = -0.6 * W.sneak - lift * 0.2 * mv; // op de tenen bij sluipen
+  }
+  // ---- jurk: zwiert na met veren ----
+  const hv = (R.hips.rotation.z - (c.lastHz || 0)) / Math.max(1e-3, c.dt); c.lastHz = R.hips.rotation.z;
+  R.dress.rotation.z = spring(sp, "dz", -R.hips.rotation.z * 0.6 - hv * 0.02, 60, 6, c.dt);
+  R.dress.rotation.x = spring(sp, "dx", -R.torso.rotation.x * 0.25 - 0.05 * W.run - Math.max(0, atkLunge) * 0.15 * W.attack, 50, 6, c.dt);
+  const flare = 1 + 0.06 * W.run * Math.abs(S(u)) + 0.03 * W.walk * Math.abs(S(u)); R.dressMesh.scale.set(flare, 1, flare);
+  // ---- hoofd ----
+  const neck = R.neck;
+  neck.rotation.z = W.idle * (0.18 + snapTilt * 0.5) + W.walk * (0.15 + snapTilt * 0.2 + S(u * 0.5) * 0.12) + W.sneak * 0.55 + W.run * (snapTilt * 0.4 + S(t * 31) * 0.05) + W.look * (0.15 + snapTilt * 0.25) + W.attack * (ap < 0.25 ? 0 : 0.9 + S(t * 40) * 0.06);
+  neck.rotation.y = W.idle * snapYaw * 0.5 + W.look * turn * turnDir + W.walk * snapYaw * 0.25 + W.sneak * 0.3 * S(t * 0.6) + W.attack * 0.15;
+  neck.rotation.x = -0.08 * W.idle + 0.15 * W.sneak - 0.25 * W.run + W.attack * (ap < 0.25 ? 0.25 : -0.35) + breath * 0.01;
+  R.jaw.rotation.x = Math.max(0, W.idle * (c.snapJaw + Math.max(0, S(t * 9)) * c.snapJaw * 0.3) + W.look * (lk > 0.5 && lk < 0.7 ? 0.35 + 0.1 * S(t * 25) : 0.04) + W.run * (0.2 + 0.08 * S(t * 18)) + W.sneak * 0.06 + W.attack * atkOpen * (0.55 + 0.08 * S(t * 32)) + W.walk * 0.03 * Math.max(0, S(t * 5)));
+  for (const s of [-1, 1]) { const ir = R["iris" + s]; ir.material.emissiveIntensity = 0.3 + 2.2 * W.attack * atkOpen + 0.8 * W.look * (lk > 0.5 ? 1 : 0); }
+  // ---- armen en handen ----
+  for (const s of [-1, 1]) { const ph = u + (s > 0 ? Math.PI : 0), sw = S(ph);
+    R["sh" + s].rotation.x = sw * (0.28 * W.walk) + W.idle * (0.05 + (s > 0 ? c.snapArm : 0) * 0.4) - W.run * (1.45 + S(t * 23 + s) * 0.05) - W.sneak * (0.9 + 0.08 * S(t * 1.3 + s)) - W.attack * (ap < 0.25 ? 0.2 : 1.7 + 0.1 * S(t * 30 + s)) - W.look * 0.05;
+    R["sh" + s].rotation.z = s * (0.12 + 0.12 * W.run + 0.1 * W.attack + 0.03 * S(t * 1.1)) + W.idle * s * 0.02;
+    R["el" + s].rotation.x = -(0.12 * W.idle + 0.15 * W.walk + 0.05 * W.run + 0.7 * W.sneak + (ap < 0.25 ? 0.6 : 0.1) * W.attack + 0.1 * W.look);
+    R["wr" + s].rotation.x = 0.4 * W.sneak + 0.2 * W.idle - 0.2 * W.attack; R["wr" + s].rotation.z = -s * 0.15 * W.sneak;
+    // mouw zwiept na
+    R["sl" + s].rotation.x = spring(sp, "sl" + s, -R["sh" + s].rotation.x * 0.12 - sw * 0.1 * W.walk, 80, 7, c.dt);
+    R["fing" + s].forEach((segs, f) => { const tw = Math.max(0, S(t * 2.3 + f * 1.1 + s * 2)) ** 4; // vingertjes kriebelen
+      const curl = 0.25 + 0.5 * tw * (W.idle + W.look) + 0.9 * W.sneak * (0.5 + 0.5 * S(t * 3 + f * 0.8)) + W.attack * (ap < 0.25 ? 1.2 : 0.1) + W.run * 0.15;
+      segs[0].rotation.x = curl; segs[1].rotation.x = curl * 1.2; segs[0].rotation.z = (f - 1.5) * (0.06 + 0.15 * W.attack); });
+    R["th" + s].rotation.x = 0.3 + 0.5 * W.sneak; }
+  // ---- haar: krullen hangen naar beneden en veren na ----
+  const headTilt = neck.rotation.z + R.torso.rotation.z + R.hips.rotation.z, headPitch = neck.rotation.x + R.torso.rotation.x;
+  const jolt = (headTilt - (c.lastTilt || 0)) / Math.max(1e-3, c.dt); c.lastTilt = headTilt;
+  R.curls.forEach((cp, i) => { const ud = cp.userData;
+    cp.rotation.z = spring(ud, "z", -headTilt - jolt * 0.04 + S(u * 2 + i) * 0.08 * mv, 90 + i * 6, 5, c.dt);
+    cp.rotation.x = spring(ud, "x", -headPitch * 0.9 + bounce * 0.1 * mv + 0.1, 90 + i * 5, 5, c.dt); });
+  for (const s of [-1, 1]) R["bun" + s].rotation.z = spring(sp, "bun" + s, -jolt * 0.01, 200, 10, c.dt);
+  R.bow.rotation.x = spring(sp, "bow", -jolt * 0.006 + bounce * 0.05 * mv, 160, 9, c.dt);
 }
 
 /* ======================= TIKKIE (opwindsoldaat) ======================= */
