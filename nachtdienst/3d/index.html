@@ -26,8 +26,10 @@ button.on{background:#c0281e;border-color:#ff6a5a}
 <div class="row" id="chars"></div>
 <button id="light" type="button">🔦 Zaklamp</button>
 <div class="row" id="anims"></div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
 <script type="module">
 import * as THREE from "./three.module.min.js";
+import { RoomEnvironment } from "./RoomEnvironment.js";
 import { CHARS3D, makeChar } from "./chars3d.js";
 
 const cv = document.getElementById("c");
@@ -36,6 +38,8 @@ renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.shadowMap.enable
 renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.outputColorSpace = THREE.SRGBColorSpace;
 const scene = new THREE.Scene(); scene.background = new THREE.Color("#050304"); scene.fog = new THREE.FogExp2("#050304", 0.09);
 const cam = new THREE.PerspectiveCamera(40, 1, 0.05, 60);
+// omgevingslicht voor echte reflecties (glans op porselein, metaal, lak), zwak gehouden voor de sfeer
+{ const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; scene.environmentIntensity = 0.18; }
 
 // ruimte: betonvloer en bakstenen muur
 function tex(w, h, draw, rep) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t; }

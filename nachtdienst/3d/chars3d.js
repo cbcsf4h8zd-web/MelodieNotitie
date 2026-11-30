@@ -9,33 +9,95 @@ function canvasTex(w, h, draw, repeat) {
   if (repeat) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(repeat, repeat); }
   return t;
 }
-function bumpFrom(tex) { const t = new THREE.CanvasTexture(tex.image); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); return t; }
+/* ---------- REALISTISCHE MATERIALEN ----------
+   Alles wordt hier per pixel opgebouwd: kleur (albedo), hoogte -> normalmap (reliëf dat op licht reageert),
+   ruwheid en metaal. Alle patronen zijn naadloos (herhalen zonder zichtbare naad). */
 const TEXC = {};
-function furTex(base, dark, light, rep = 3) {
-  const key = base + dark + light + rep; if (TEXC[key]) return TEXC[key];
-  return TEXC[key] = canvasTex(256, 256, (g, w, h) => {
-    g.fillStyle = base; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 9000; i++) { const x = Math.random() * w, y = Math.random() * h, l = rnd(3, 8), a = Math.PI / 2 + rnd(-0.6, 0.6);
-      g.strokeStyle = Math.random() < 0.45 ? dark : Math.random() < 0.5 ? light : base; g.globalAlpha = rnd(0.25, 0.7); g.lineWidth = rnd(0.6, 1.4);
-      g.beginPath(); g.moveTo(x, y); g.lineTo(x + Math.cos(a) * l, y + Math.sin(a) * l); g.stroke(); }
-    g.globalAlpha = 1; for (let i = 0; i < 14; i++) { g.fillStyle = `rgba(50,35,20,${rnd(0.08, 0.2)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(8, 30), rnd(6, 20), rnd(0, 3), 0, 7); g.fill(); }
-  }, rep);
+const hex = (h) => { const n = parseInt(h.replace("#", ""), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+// naadloze ruis (value noise met meerdere octaven)
+function fbm(N, base = 4, oct = 5, seed = Math.random() * 1e4) {
+  const out = new Float32Array(N * N); let amp = 1, tot = 0;
+  for (let o = 0; o < oct; o++) { const g = base << o, grid = new Float32Array(g * g); for (let i = 0; i < g * g; i++) grid[i] = Math.random();
+    const sc = g / N; for (let y = 0; y < N; y++) { const fy = y * sc, y0 = fy | 0, ty = fy - y0, sy = ty * ty * (3 - 2 * ty), r0 = (y0 % g) * g, r1 = ((y0 + 1) % g) * g;
+      for (let x = 0; x < N; x++) { const fx = x * sc, x0 = fx | 0, tx = fx - x0, sx = tx * tx * (3 - 2 * tx), c0 = x0 % g, c1 = (x0 + 1) % g;
+        const a = grid[r0 + c0] + (grid[r0 + c1] - grid[r0 + c0]) * sx, b = grid[r1 + c0] + (grid[r1 + c1] - grid[r1 + c0]) * sx; out[y * N + x] += (a + (b - a) * sy) * amp; } }
+    tot += amp; amp *= 0.5; }
+  for (let i = 0; i < N * N; i++) out[i] /= tot; return out;
 }
+// celstructuur (voor craquelé-barstjes in porselein): afstand tot de rand van de dichtstbijzijnde cel
+function cellEdges(N, cells) { const pts = []; for (let i = 0; i < cells; i++) pts.push([Math.random() * N, Math.random() * N]); const out = new Float32Array(N * N);
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { let d1 = 1e9, d2 = 1e9; for (const [px, py] of pts) { let dx = Math.abs(x - px), dy = Math.abs(y - py); if (dx > N / 2) dx = N - dx; if (dy > N / 2) dy = N - dy; const d = dx * dx + dy * dy; if (d < d1) { d2 = d1; d1 = d; } else if (d < d2) d2 = d; } out[y * N + x] = Math.sqrt(d2) - Math.sqrt(d1); }
+  return out; }
+function toCanvas(N, fill) { const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"), id = g.createImageData(N, N); fill(id.data); g.putImageData(id, 0, 0); return c; }
+function texOf(canvas, rep, srgb) { const t = new THREE.CanvasTexture(canvas); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep, rep); t.anisotropy = 8; return t; }
+function normalFromHeight(N, H, strength) { return toCanvas(N, d => { for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const l = H[y * N + (x + N - 1) % N], r = H[y * N + (x + 1) % N], u = H[((y + N - 1) % N) * N + x], dn = H[((y + 1) % N) * N + x];
+  let nx = (l - r) * strength, ny = (u - dn) * strength, nz = 1; const len = Math.hypot(nx, ny, nz), i = (y * N + x) * 4; d[i] = (nx / len * 0.5 + 0.5) * 255; d[i + 1] = (ny / len * 0.5 + 0.5) * 255; d[i + 2] = (nz / len * 0.5 + 0.5) * 255; d[i + 3] = 255; } }); }
+// een volledige PBR-set uit een per-pixel functie: geeft [r,g,b, hoogte, ruwheid, metaal]
+function pbrSet(key, N, rep, pixel, nStrength = 6) {
+  if (TEXC[key]) return TEXC[key];
+  const col = new Uint8ClampedArray(N * N * 4), H = new Float32Array(N * N), orm = new Uint8ClampedArray(N * N * 4), o = [0, 0, 0, 0, 0.8, 0];
+  for (let y = 0; y < N; y++) for (let x = 0; x < N; x++) { const i = y * N + x; pixel(x, y, i, o); col[i * 4] = o[0]; col[i * 4 + 1] = o[1]; col[i * 4 + 2] = o[2]; col[i * 4 + 3] = 255; H[i] = o[3]; orm[i * 4] = 255; orm[i * 4 + 1] = o[4] * 255; orm[i * 4 + 2] = o[5] * 255; orm[i * 4 + 3] = 255; }
+  const map = texOf(toCanvas(N, d => d.set(col)), rep, true), normal = texOf(normalFromHeight(N, H, nStrength), rep, false), rough = texOf(toCanvas(N, d => d.set(orm)), rep, false);
+  return TEXC[key] = { map, normal, rough };
+}
+// ---- stof: geweven draden, pluis, vlekken, slijtplekken ----
+function fabricSet(base, rep = 4, dirt = 0.35) {
+  const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 4, 5), n2 = fbm(N, 16, 3), st = fbm(N, 3, 4), P = 8;
+  return pbrSet("fab" + base + rep, N, rep, (x, y, i, o) => {
+    const cx = x % P, cy = y % P, warp = ((x / P | 0) + (y / P | 0)) % 2; // plat weefpatroon
+    const t = warp ? Math.sin(cx / P * Math.PI) : Math.sin(cy / P * Math.PI), h = 0.55 * t + 0.25 * n2[i] + 0.2 * Math.random();
+    const stain = Math.max(0, st[i] - 0.55) * 2.2 * dirt, wear = Math.max(0, n1[i] - 0.7) * 1.5;
+    const k = (0.72 + 0.28 * t) * (0.85 + 0.3 * n1[i]) * (1 - stain * 0.6) * (1 + wear * 0.25) + (Math.random() - 0.5) * 0.06;
+    o[0] = R0 * k - stain * 20; o[1] = G0 * k - stain * 25; o[2] = B0 * k - stain * 30; o[3] = h; o[4] = 0.85 + 0.1 * n2[i] - wear * 0.1; o[5] = 0; }, 3);
+}
+// ---- jute (grof weefsel) ----
+function burlapSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 4, 5), P = 16;
+  return pbrSet("burl" + base, N, 2, (x, y, i, o) => { const cx = x % P, cy = y % P, warp = ((x / P | 0) + (y / P | 0)) % 2, t = warp ? Math.sin(cx / P * Math.PI) * (0.8 + 0.2 * Math.sin(y * 0.9)) : Math.sin(cy / P * Math.PI) * (0.8 + 0.2 * Math.sin(x * 0.9));
+    const gap = t < 0.15 ? 0.35 : 1, k = (0.55 + 0.5 * t) * gap * (0.8 + 0.4 * n1[i]) + (Math.random() - 0.5) * 0.12; o[0] = R0 * k; o[1] = G0 * k; o[2] = B0 * k; o[3] = t * gap + Math.random() * 0.15; o[4] = 0.95; o[5] = 0; }, 8); }
+// ---- porselein: glad, iets vergeeld, fijne craquelé-barstjes met vuil erin ----
+function porcelainSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 3, 5), ce = cellEdges(N, 90);
+  return pbrSet("por" + base, N, 1, (x, y, i, o) => { const crack = ce[i] < 1.1 ? 1 - ce[i] / 1.1 : 0, yel = n1[i] * 0.12, dirt = crack * 0.55;
+    o[0] = R0 * (1 - dirt) - yel * 10; o[1] = G0 * (1 - dirt) - yel * 18; o[2] = B0 * (1 - dirt) - yel * 40; o[3] = 1 - crack * 0.6 + n1[i] * 0.05; o[4] = 0.12 + 0.18 * n1[i] + crack * 0.4; o[5] = 0; }, 4); }
+// ---- geverfd blik: verf met afgebladderde plekken (kaal metaal), roest, krassen ----
+function tinSet(base) { const N = 512, [R0, G0, B0] = hex(base), n1 = fbm(N, 4, 5), n2 = fbm(N, 6, 4), sc = new Float32Array(N * N);
+  for (let k = 0; k < 40; k++) { let x = Math.random() * N, y = Math.random() * N; const a = Math.random() * 6.28, L = 20 + Math.random() * 80; for (let s = 0; s < L; s++) { sc[((y | 0) % N + N) % N * N + ((x | 0) % N + N) % N] = 1; x += Math.cos(a); y += Math.sin(a); } }
+  return pbrSet("tin" + base, N, 2, (x, y, i, o) => { const chip = n2[i] > 0.73, rust = !chip && n2[i] > 0.67 ? (n2[i] - 0.67) / 0.06 : 0, scr = sc[i];
+    if (chip) { const m = 140 + n1[i] * 60; o[0] = m; o[1] = m * 0.97; o[2] = m * 0.93; o[3] = 0.2; o[4] = 0.35; o[5] = 1; }
+    else { const k = 0.85 + 0.25 * n1[i]; o[0] = R0 * k * (1 - rust) + 120 * rust; o[1] = G0 * k * (1 - rust) + 60 * rust; o[2] = B0 * k * (1 - rust) + 25 * rust; o[3] = 1; o[4] = 0.42 + 0.15 * n1[i] + rust * 0.45; o[5] = 0.15; }
+    if (scr) { o[0] = 170; o[1] = 168; o[2] = 160; o[3] = 0.5; o[4] = 0.3; o[5] = 1; } }, 5); }
+// ---- vacht: dichte, gebundelde haren; wortels donkerder ----
+function furSet(base, dark, light) { const N = 512, [R0, G0, B0] = hex(base), [R1, G1, B1] = hex(dark), [R2, G2, B2] = hex(light), cl = fbm(N, 12, 3), n1 = fbm(N, 3, 4);
+  const c = document.createElement("canvas"); c.width = c.height = N; const g = c.getContext("2d"); g.fillStyle = base; g.fillRect(0, 0, N, N);
+  for (let i = 0; i < 26000; i++) { const x = Math.random() * N, y = Math.random() * N, l = rnd(4, 10), a = Math.PI / 2 + (cl[((y | 0) % N) * N + ((x | 0) % N)] - 0.5) * 1.4, r = Math.random();
+    g.strokeStyle = r < 0.35 ? dark : r < 0.6 ? light : base; g.globalAlpha = rnd(0.2, 0.6); g.lineWidth = rnd(0.5, 1.3);
+    for (const ox of [0, N, -N]) for (const oy of [0, N, -N]) { g.beginPath(); g.moveTo(x + ox, y + oy); g.quadraticCurveTo(x + ox + Math.cos(a + 0.3) * l * 0.5, y + oy + Math.sin(a + 0.3) * l * 0.5, x + ox + Math.cos(a) * l, y + oy + Math.sin(a) * l); g.stroke(); } }
+  const id = g.getImageData(0, 0, N, N), d = id.data, H = new Float32Array(N * N);
+  for (let i = 0; i < N * N; i++) { const k = 0.8 + 0.35 * n1[i]; d[i * 4] *= k; d[i * 4 + 1] *= k; d[i * 4 + 2] *= k; H[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765 * 0.7 + cl[i] * 0.3; }
+  g.putImageData(id, 0, 0); return { map: texOf(c, 3, true), normal: texOf(normalFromHeight(N, H, 5), 3, false) }; }
+// algemene "vuil"-textuur (voor kleine onderdelen)
 function grimeTex(base, rep = 2, spots = 30) {
   const key = "g" + base + rep; if (TEXC[key]) return TEXC[key];
-  return TEXC[key] = canvasTex(256, 256, (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h);
-    const d = g.getImageData(0, 0, w, h); for (let i = 0; i < d.data.length; i += 4) { const z = rnd(-14, 14); d.data[i] += z; d.data[i + 1] += z; d.data[i + 2] += z; } g.putImageData(d, 0, 0);
-    for (let i = 0; i < spots; i++) { g.fillStyle = `rgba(40,25,15,${rnd(0.05, 0.22)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(4, 26), rnd(3, 16), rnd(0, 3), 0, 7); g.fill(); }
-    for (let i = 0; i < 10; i++) { g.strokeStyle = `rgba(20,15,10,${rnd(0.1, 0.3)})`; g.lineWidth = rnd(0.5, 1.2); g.beginPath(); let x = Math.random() * w, y = Math.random() * h; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd(-12, 12); y += rnd(-12, 12); g.lineTo(x, y); } g.stroke(); }
-  }, rep);
-}
+  const N = 256, [R0, G0, B0] = hex(base), n1 = fbm(N, 4, 5), n2 = fbm(N, 8, 3);
+  const c = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { const st = Math.max(0, n2[i] - 0.6) * 1.5, k = (0.82 + 0.3 * n1[i]) * (1 - st * 0.5) + (Math.random() - 0.5) * 0.06; d[i * 4] = R0 * k; d[i * 4 + 1] = G0 * k; d[i * 4 + 2] = B0 * k; d[i * 4 + 3] = 255; } });
+  const g = c.getContext("2d"); for (let i = 0; i < 12; i++) { g.strokeStyle = `rgba(20,15,10,${rnd(0.08, 0.25)})`; g.lineWidth = rnd(0.4, 1); g.beginPath(); let x = Math.random() * N, y = Math.random() * N; g.moveTo(x, y); for (let k = 0; k < 5; k++) { x += rnd(-12, 12); y += rnd(-12, 12); g.lineTo(x, y); } g.stroke(); }
+  return TEXC[key] = texOf(c, rep, true); }
+function furTex(base, dark, light, rep = 3) { return furSet(base, dark, light).map; }
+function bumpFrom(tex) { const t = new THREE.CanvasTexture(tex.image); t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.repeat.copy(tex.repeat); return t; }
 // materialen
-function fur(base, dark, light, rep, len = 0.02) { const t = furTex(base, dark, light, rep); const m = new THREE.MeshStandardMaterial({ map: t, bumpMap: bumpFrom(t), bumpScale: 2.5, roughness: 0.95, metalness: 0 }); m.userData.furLen = len; return m; }
-const porcelain = (col = "#efe6da") => new THREE.MeshPhysicalMaterial({ map: grimeTex(col, 1, 12), color: 0xffffff, roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.15 });
-const tin = (col, rough = 0.32) => new THREE.MeshStandardMaterial({ map: grimeTex(col, 2, 40), metalness: 0.75, roughness: rough });
-const cloth = (col, rough = 0.9) => { const t = grimeTex(col, 3, 25); return new THREE.MeshStandardMaterial({ map: t, bumpMap: bumpFrom(t), bumpScale: 1, roughness: rough }); };
-const plastic = (col, rough = 0.35) => new THREE.MeshStandardMaterial({ color: col, roughness: rough });
+function fur(base, dark, light, rep, len = 0.02) { const k = "fur" + base + dark + light; const s = TEXC[k] || (TEXC[k] = furSet(base, dark, light));
+  const m = new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(0.8, 0.8), roughness: 1, metalness: 0 }); m.userData.furLen = len * 1.4; return m; }
+const porcelain = (col = "#efe6da") => { const s = porcelainSet(col); return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: s.rough, roughness: 1, clearcoat: 0.85, clearcoatRoughness: 0.08, sheen: 0.3, sheenColor: new THREE.Color("#ffffff") }); };
+const tin = (col, rough = 0.32) => { const s = tinSet(col); return new THREE.MeshStandardMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(0.6, 0.6), roughnessMap: s.rough, metalnessMap: s.rough, roughness: 1, metalness: 1 }); };
+const cloth = (col, rough = 0.9) => { const s = fabricSet(col); const c = new THREE.Color(col); return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(0.7, 0.7), roughnessMap: s.rough, roughness: 1, sheen: 0.5, sheenRoughness: 0.75, sheenColor: c.clone().lerp(new THREE.Color("#ffffff"), 0.12) }); };
+const burlap = (col) => { const s = burlapSet(col); return new THREE.MeshPhysicalMaterial({ map: s.map, normalMap: s.normal, normalScale: new THREE.Vector2(1.2, 1.2), roughness: 1, sheen: 0.6, sheenRoughness: 0.9, sheenColor: new THREE.Color("#d8c8a0") }); };
+const plastic = (col, rough = 0.35) => new THREE.MeshPhysicalMaterial({ color: col, roughness: rough, clearcoat: rough < 0.5 ? 0.3 : 0 });
 const glow = (col, i = 3) => new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: i, roughness: 0.2 });
+// alles wat nog een vlakke textuur heeft krijgt automatisch reliëf (normalmap uit de helderheid)
+const NCACHE = new Map();
+export function enrich(root) { root.traverse(o => { if (!o.isMesh || o.userData.shell) return; const m = o.material; if (!m || !m.map || m.normalMap || !m.map.image || !m.map.image.getContext) return;
+  let nm = NCACHE.get(m.map); if (!nm) { const img = m.map.image, W = img.width, Hh = img.height; if (W !== Hh) return; const d = img.getContext("2d").getImageData(0, 0, W, W).data, H = new Float32Array(W * W); for (let i = 0; i < W * W; i++) H[i] = (d[i * 4] + d[i * 4 + 1] + d[i * 4 + 2]) / 765;
+    nm = texOf(normalFromHeight(W, H, 3), 1, false); nm.repeat.copy(m.map.repeat); nm.wrapS = m.map.wrapS; nm.wrapT = m.map.wrapT; NCACHE.set(m.map, nm); }
+  m.normalMap = nm; m.normalScale = new THREE.Vector2(0.45, 0.45); if (m.bumpMap) m.bumpMap = null; m.needsUpdate = true; }); }
 
 // ---------- bouwstenen ----------
 function M(geo, mat, x = 0, y = 0, z = 0, sx = 1, sy = 1, sz = 1) { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.scale.set(sx, sy, sz); m.castShadow = true; m.receiveShadow = true; return m; }
@@ -57,16 +119,19 @@ function noise1(t) { return S(t * 1.3) * 0.5 + S(t * 2.7 + 1.3) * 0.3 + S(t * 5.
 /* ======================= VACHT: echte haartjes met 'schillen' ======================= */
 // elke vachtlaag is een iets opgeblazen kopie van het onderdeel; alleen de haartjes blijven over
 let STRANDS = null;
-function strands() { if (STRANDS) return STRANDS; const c = document.createElement("canvas"); c.width = c.height = 256; const g = c.getContext("2d"), d = g.createImageData(256, 256);
-  for (let i = 0; i < 256 * 256; i++) { const v = Math.pow(Math.random(), 0.7) * 255; d.data[i * 4] = d.data[i * 4 + 1] = d.data[i * 4 + 2] = v; d.data[i * 4 + 3] = 255; } g.putImageData(d, 0, 0);
-  STRANDS = new THREE.CanvasTexture(c); STRANDS.wrapS = STRANDS.wrapT = THREE.RepeatWrapping; STRANDS.repeat.set(14, 14); STRANDS.magFilter = THREE.NearestFilter; return STRANDS; }
-export function furShells(root, layers = 7) {
+function strands() { if (STRANDS) return STRANDS; const N = 512, cl = fbm(N, 24, 2), c = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { // haarlengte per pixel; in plukjes gegroepeerd
+    const v = Math.min(1, Math.pow(Math.random(), 0.55) * (0.55 + 0.7 * cl[i])) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } });
+  STRANDS = new THREE.CanvasTexture(c); STRANDS.wrapS = STRANDS.wrapT = THREE.RepeatWrapping; STRANDS.repeat.set(10, 10); STRANDS.magFilter = THREE.NearestFilter; STRANDS.minFilter = THREE.NearestFilter; STRANDS.generateMipmaps = false; return STRANDS; }
+export function furShells(root, layers = 10) {
   const list = []; root.traverse(o => { if (o.isMesh && o.material.userData && o.material.userData.furLen && !o.userData.shell) list.push(o); });
   for (const m of list) { const L = m.material.userData.furLen;
     for (let i = 1; i <= layers; i++) { const h = i / layers;
-      const mat = new THREE.MeshStandardMaterial({ map: m.material.map, color: new THREE.Color().setScalar(0.5 + 0.55 * h), roughness: 1, alphaMap: strands(), alphaTest: 0.15 + h * 0.8, emissive: m.material.emissive, emissiveMap: m.material.emissiveMap, emissiveIntensity: m.material.emissiveIntensity * 0.6 });
-      mat.onBeforeCompile = sh => { sh.uniforms.uOff = { value: L * h }; sh.vertexShader = "uniform float uOff;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += normalize(objectNormal) * uOff;"); };
-      mat.customProgramCacheKey = () => "fur";
+      const mat = new THREE.MeshStandardMaterial({ map: m.material.map, normalMap: m.material.normalMap, color: new THREE.Color().setScalar(0.42 + 0.68 * Math.pow(h, 0.8)), roughness: 1, alphaMap: strands(), alphaTest: 0.08 + h * 0.86, emissive: m.material.emissive, emissiveMap: m.material.emissiveMap, emissiveIntensity: m.material.emissiveIntensity * (1 - h) * 0.8 });
+      // haren buigen een beetje door de zwaartekracht (naar beneden in de wereld)
+      mat.onBeforeCompile = sh => { sh.uniforms.uOff = { value: L * h }; sh.uniforms.uDroop = { value: L * h * h * 0.6 };
+        sh.vertexShader = "uniform float uOff; uniform float uDroop;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += normalize(objectNormal) * uOff;")
+          .replace("#include <project_vertex>", "vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix * mvPosition;\n#endif\nvec4 wp = modelMatrix * mvPosition; wp.y -= uDroop; mvPosition = viewMatrix * wp;\ngl_Position = projectionMatrix * mvPosition;"); };
+      mat.customProgramCacheKey = () => "fur2";
       const s = new THREE.Mesh(m.geometry, mat); s.userData.shell = true; s.castShadow = false; s.receiveShadow = true; m.add(s); } }
 }
 
@@ -246,64 +311,60 @@ function ik2(sy, sz, ty, tz, L1, L2, bendBack) {
 // voetstap-cyclus: op de grond schuift het steunpunt naar achteren, daarna tilt het en zwaait naar voren
 function stepCycle(u, a, lift) { u -= Math.floor(u); if (u < 0.62) return [0, a - 2 * a * u / 0.62]; const s = (u - 0.62) / 0.38; return [lift * Math.sin(Math.PI * s), -a + 2 * a * (s * s * (3 - 2 * s))]; }
 function animBurnerd(c, t, st, w) {
+  // Burnerd kan niet staan: zijn benen zijn kapot. Hij ligt op zijn buik/heupen, steunt op zijn armen
+  // en trekt zich met zijn handen vooruit; zijn benen en voeten slepen slap over de vloer achter hem aan.
   const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack;
-  // houding per animatie; tussen animaties mengen we de getallen, zo blijft alles vloeiend
-  const H = mix({ idle: 0.36, look: 0.5, walk: 0.52, sneak: 0.3, run: 0.56, attack: 0.55 });
-  const P = mix({ idle: 1.47, look: 1.3, walk: 1.33, sneak: 1.53, run: 1.27, attack: 1.2 });
-  const stride = mix({ idle: 0, look: 0, walk: 0.17, sneak: 0.24, run: 0.27, attack: 0 });
-  const lift = mix({ idle: 0, look: 0, walk: 0.1, sneak: 0.03, run: 0.16, attack: 0 });
-  const rate = mix({ idle: 0, look: 0, walk: 0.55, sneak: 0.32, run: 1.15, attack: 0 });
-  const reach = mix({ idle: 0.05, look: 0.12, walk: 0.18, sneak: 0.42, run: 0.2, attack: 0.25 });
-  const headUp = mix({ idle: 0.05, look: 0.55, walk: 0.25, sneak: 0.1, run: 0.1, attack: 0.7 });
-  const spread = mix({ idle: 0.35, look: 0.25, walk: 0.22, sneak: 0.45, run: 0.2, attack: 0.3 });
-  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc;
-  // uitval: hij spant zich, schiet naar voren en klauwt, en trekt terug (cyclus van 1.8 s)
-  const ap = (t % 1.8) / 1.8, lunge = W.attack * (ap < 0.35 ? -0.12 * (ap / 0.35) : ap < 0.55 ? -0.12 + 0.62 * ((ap - 0.35) / 0.2) : 0.5 * (1 - (ap - 0.55) / 0.45));
-  const breath = Math.sin(t * (W.idle > 0.5 ? 2.6 : 1.8));
-  // lijf
-  const bob = Math.abs(Math.sin(u * Math.PI * 2)) * 0.035 * (W.walk + W.run * 1.6) + breath * 0.012 * (W.idle + W.look);
-  c.root.position.z = lunge;
-  R.hips.position.y = H + bob + Math.max(0, lunge) * 0.15;
-  R.hips.rotation.z = Math.sin(u * Math.PI * 2) * 0.07 * (W.walk + W.run + W.sneak);
-  R.hips.rotation.y = Math.sin(u * Math.PI * 2) * 0.1 * (W.walk + W.run);
-  const Pt = P - Math.max(0, lunge) * 0.4 + breath * 0.015;
-  R.torso.rotation.x = Pt; R.torso.rotation.z = -Math.sin(u * Math.PI * 2) * 0.09 * (W.walk + W.run + W.sneak * 1.4);
-  R.torso.scale.set(1 + breath * 0.02 * W.idle, 1, 1 + breath * 0.03 * W.idle);
-  // hoofd kijkt vooruit; bij rondkijken schokkerig opzij
+  const H = mix({ idle: 0.15, look: 0.2, walk: 0.19, sneak: 0.13, run: 0.21, attack: 0.24 });     // heuphoogte (bijna op de grond)
+  const P = mix({ idle: 1.42, look: 0.98, walk: 1.18, sneak: 1.38, run: 1.12, attack: 0.9 });      // hoe ver het bovenlijf voorover ligt
+  const stride = mix({ idle: 0, look: 0, walk: 0.24, sneak: 0.3, run: 0.32, attack: 0 });
+  const lift = mix({ idle: 0, look: 0, walk: 0.12, sneak: 0.05, run: 0.18, attack: 0 });
+  const rate = mix({ idle: 0, look: 0, walk: 0.5, sneak: 0.3, run: 1.05, attack: 0 });
+  const reach = mix({ idle: 0.38, look: 0.06, walk: 0.2, sneak: 0.38, run: 0.22, attack: 0.3 });
+  const headUp = mix({ idle: 0.1, look: 0.6, walk: 0.3, sneak: 0.1, run: 0.15, attack: 0.75 });
+  const spread = mix({ idle: 0.4, look: 0.22, walk: 0.28, sneak: 0.45, run: 0.25, attack: 0.3 });
+  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc, mv = W.walk + W.run + W.sneak;
+  const ap = (t % 1.8) / 1.8, lunge = W.attack * (ap < 0.35 ? -0.1 * (ap / 0.35) : ap < 0.55 ? -0.1 + 0.5 * ((ap - 0.35) / 0.2) : 0.4 * (1 - (ap - 0.55) / 0.45));
+  const breath = Math.sin(t * (W.idle > 0.5 ? 2.8 : 1.8));
+  // bij elke armhaal schiet het lijf een stukje naar voren en zakt het iets terug
+  const pull = Math.max(0, Math.sin(u * Math.PI * 4)) * mv;
+  c.root.position.z = lunge + (pull - 0.5 * mv) * 0.06 * stride / 0.25;
+  R.hips.position.y = H + pull * 0.015 + breath * 0.006 * W.idle;
+  R.hips.rotation.x = 0; R.hips.rotation.z = Math.sin(u * Math.PI * 2) * 0.08 * mv; R.hips.rotation.y = Math.sin(u * Math.PI * 2) * 0.12 * mv;
+  const Pt = P - Math.max(0, lunge) * 0.6 + breath * 0.02 * (W.idle + W.look) - pull * 0.05;
+  R.torso.rotation.x = Pt; R.torso.rotation.z = -Math.sin(u * Math.PI * 2) * 0.12 * mv; R.torso.rotation.y = -Math.sin(u * Math.PI * 2) * 0.08 * mv;
+  R.torso.scale.set(1 + breath * 0.025 * W.idle, 1, 1 + breath * 0.035 * W.idle);
   const snap = Math.round(noise1(t * 0.8) * 3) / 3;
-  R.neck.rotation.x = -Pt + 0.25 - headUp * 0.55 + Math.sin(u * Math.PI * 4) * 0.05 * (W.walk + W.run);
-  R.neck.rotation.y = W.look * snap * 0.9 + Math.sin(u * Math.PI * 2) * 0.18 * (W.walk + W.run) + W.idle * Math.sin(t * 0.4) * 0.2;
-  R.neck.rotation.z = W.look * snap * 0.3 + 0.25 * W.idle;
-  R.jaw.rotation.x = 0.1 + W.attack * (ap > 0.35 && ap < 0.75 ? 0.7 : 0.25) + 0.25 * W.run + 0.12 * W.idle * Math.max(0, breath);
-  R.hat.rotation.z = -0.25 + Math.sin(u * Math.PI * 4) * 0.05 * (W.walk + W.run);
-  // armen: echte handen-op-de-grond met IK. Kruislings met de benen (links-voor met rechts-achter)
+  R.neck.rotation.x = -Pt + 0.3 - headUp * 0.6 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
+  R.neck.rotation.y = W.look * snap * 0.9 + Math.sin(u * Math.PI * 2) * 0.2 * mv + W.idle * Math.sin(t * 0.4) * 0.25;
+  R.neck.rotation.z = W.look * snap * 0.3 + 0.35 * W.idle;
+  R.jaw.rotation.x = 0.1 + W.attack * (ap > 0.35 && ap < 0.75 ? 0.75 : 0.25) + 0.3 * W.run + 0.2 * pull + 0.15 * W.idle * Math.max(0, breath);
+  R.hat.rotation.z = -0.25 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
+  // armen: hand plant ver vooruit, klauwt in de vloer en trekt het lijf naar zich toe (kruislings om de beurt)
   const shy = 0.66, sY = R.hips.position.y + Math.cos(Pt) * shy, sZ = Math.sin(Pt) * shy;
   for (const s of [-1, 1]) {
-    const phase = u + (s > 0 ? 0 : 0.5);
-    let [ly, lz] = stepCycle(phase, stride, lift);
-    if (W.attack > 0.01) { const grab = ap > 0.35 && ap < 0.75 ? Math.sin((ap - 0.35) / 0.4 * Math.PI) : 0; ly += W.attack * grab * (0.55 + 0.1 * s); lz += W.attack * grab * 0.35; }
-    if (W.idle > 0.01) ly += W.idle * (s > 0 && (t % 5) > 4.2 ? 0.08 * Math.sin(((t % 5) - 4.2) / 0.8 * Math.PI) : 0); // af en toe een klauw die tikt
-    const [f1, f2] = ik2(sY, sZ, 0.09 + ly, sZ + reach + lz, 0.58, 0.56, true);
-    R["sh" + s].rotation.x = f1 - Pt; R["el" + s].rotation.x = f2 - f1;
-    R["sh" + s].rotation.z = s * spread;
-    R["wr" + s].rotation.x = -Math.PI / 2 - f2 + 0.25 + ly * 2; // hand plat op de vloer
-    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.5 + 0.4 * (ly > 0.02 ? 1 : 0) + W.attack * 0.5 + W.idle * 0.15 * Math.max(0, Math.sin(t * 1.3 + f));
+    let [ly, lz] = stepCycle(u + (s > 0 ? 0 : 0.5), stride, lift);
+    if (W.attack > 0.01) { const grab = ap > 0.35 && ap < 0.75 ? Math.sin((ap - 0.35) / 0.4 * Math.PI) : 0; ly += W.attack * grab * (0.45 + 0.1 * s); lz += W.attack * grab * 0.4; }
+    if (W.idle > 0.01) ly += W.idle * (s > 0 && (t % 5) > 4.1 ? 0.07 * Math.sin(((t % 5) - 4.1) / 0.9 * Math.PI) : 0);
+    const [f1, f2] = ik2(sY, sZ, 0.07 + ly, sZ + reach + lz, 0.58, 0.56, true);
+    R["sh" + s].rotation.x = f1 - Pt; R["el" + s].rotation.x = f2 - f1; R["sh" + s].rotation.z = s * spread;
+    R["wr" + s].rotation.x = -Math.PI / 2 - f2 + 0.3 + ly * 2.5;
+    const dig = ly < 0.01 ? 1 : 0; // klauwen in de grond tijdens het trekken
+    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.35 + 0.6 * dig * mv + W.attack * 0.5 + W.idle * 0.2 * Math.max(0, Math.sin(t * 1.3 + f));
     R["pup" + s].material.emissiveIntensity = 2.5 + 2.5 * W.attack + noise1(t * 4 + s) * 0.8;
   }
-  // benen: rechterbeen duwt op de knie, linkerbeen is kapot en sleept slap achter hem aan
+  // benen: liggen gestrekt naar achteren op de vloer en slepen mee; voeten/tenen schuren over de grond
   const hY = R.hips.position.y;
-  { const [ly, lz] = stepCycle(u + 0.5, stride * 0.8, lift * 0.7);
-    const kneeZ = 0.05 + lz - 0.1 * W.sneak, kneeY = 0.07 + ly;
-    // dij naar de knie, scheenbeen ligt plat naar achteren
-    const dz = kneeZ, dy = kneeY - hY, f1 = Math.atan2(-dz, -dy);
-    R["hip1"].rotation.x = f1; R["hip1"].rotation.z = 0.12 + 0.25 * W.sneak; R["kn1"].rotation.x = Math.PI / 2 - f1 + 0.1 + ly * 1.5; }
-  { const drag = Math.sin(u * Math.PI * 2) * 0.03, [f1, f2] = ik2(hY, 0, 0.11, -0.7 - 0.12 * W.sneak + drag, 0.55, 0.55, false);
-    R["hip-1"].rotation.x = f1; R["hip-1"].rotation.z = -0.18 - 0.1 * W.sneak + Math.sin(t * 0.9) * 0.02; R["kn-1"].rotation.x = f2 - f1; R["an-1"].rotation.x = 0.6; }
-  R["an1"].rotation.x = 0.4;
-  // staart: krult over de rug; de hand grijpt in de lucht, en slaat toe bij de uitval
+  for (const s of [-1, 1]) {
+    const slide = Math.sin(u * Math.PI * 2 + (s > 0 ? 0.6 : 2.2)) * 0.05 * mv + (0.5 * mv - pull) * 0.04;
+    const side = Math.sin(t * 0.7 + s * 1.7) * 0.02 + Math.sin(u * Math.PI * 2 + s) * 0.06 * mv;
+    const [f1, f2] = ik2(hY, 0, 0.065, -0.98 + slide + (s < 0 ? -0.05 : 0), 0.55, 0.55, true);
+    R["hip" + s].rotation.x = f1; R["kn" + s].rotation.x = f2 - f1; R["hip" + s].rotation.z = s * (0.14 + 0.05 * W.idle) + side; R["hip" + s].rotation.y = s * 0.15;
+    R["an" + s].rotation.x = 1.25 + 0.15 * Math.sin(u * Math.PI * 2 + s) * mv; // voet ligt plat, tenen naar achteren
+  }
+  // staart: krult over de rug; de hand grijpt in de lucht en slaat toe bij de uitval
   const n = R.tail.length, strike = W.attack * (ap > 0.3 && ap < 0.7 ? Math.sin((ap - 0.3) / 0.4 * Math.PI) : 0);
-  R.tail.forEach((sg, i) => { sg.rotation.x = (i === 0 ? -2.15 - Pt * 0.15 + strike * 0.5 : 0.16 + 0.05 * Math.sin(t * 1.5 - i * 0.4) + strike * 0.05);
-    sg.rotation.z = Math.sin(t * 1.3 - i * 0.35) * 0.07 * (1 + W.walk + W.run) + Math.sin(u * Math.PI * 2 - i * 0.3) * 0.05 * (W.walk + W.run); });
+  R.tail.forEach((sg, i) => { sg.rotation.x = (i === 0 ? -2.5 + strike * 0.5 : 0.17 + 0.05 * Math.sin(t * 1.5 - i * 0.4) + strike * 0.05);
+    sg.rotation.z = Math.sin(t * 1.3 - i * 0.35) * 0.07 * (1 + mv) + Math.sin(u * Math.PI * 2 - i * 0.3) * 0.05 * mv; });
   const grab = Math.max(0, Math.sin(t * 1.7)) * 0.6 * (1 - W.attack) + W.attack * (0.3 + 0.7 * strike);
   for (let f = 0; f < 4; f++) R["h" + f].rotation.x = -0.2 - grab * (1.1 + f * 0.05);
   c.root.traverse(o => { if (o.isMesh && o.material.emissiveMap && !o.userData.shell) o.material.emissiveIntensity = 1.2 + 0.6 * noise1(t * 2.5) + W.attack; });
@@ -406,18 +467,10 @@ function gloveHand(parent, R, key, GL, TT, THREAD, size = 1) {
 }
 function buildDraad() {
   const root = new THREE.Group(), R = {};
-  const GL = (() => { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#ddd5c4"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 3) { g.fillStyle = `rgba(0,0,0,${rnd(0.03, 0.07)})`; g.fillRect(0, y, w, 1); }
-      for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd(60, 90)},${rnd(45, 60)},25,${rnd(0.06, 0.25)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(5, 30), rnd(4, 20), rnd(0, 3), 0, 7); g.fill(); }
-      for (let i = 0; i < 6; i++) { const x = Math.random() * w, y = Math.random() * h, r = rnd(6, 18), gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, "rgba(100,20,12,.55)"); gr.addColorStop(1, "rgba(100,20,12,0)"); g.fillStyle = gr; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } }, 1);
-    return new THREE.MeshStandardMaterial({ map: t, bumpMap: bumpFrom(t), bumpScale: 1.5, roughness: 0.9 }); })();
+  const GL = cloth("#d8cfbd");
   const TT = new THREE.MeshPhysicalMaterial({ map: grimeTex("#d8cfb4", 1, 30), roughness: 0.35, clearcoat: 0.6 }), THREAD = plastic("#1a120d", 0.8);
-  const COAT = (() => { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#6e1410"; g.fillRect(0, 0, w, h); for (let i = 0; i < 3000; i++) { g.fillStyle = `rgba(${Math.random() < 0.5 ? "0,0,0" : "255,120,100"},${rnd(0.03, 0.1)})`; g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 3), 1); }
-      for (let i = 0; i < 25; i++) { g.fillStyle = `rgba(20,8,5,${rnd(0.1, 0.35)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(5, 30), rnd(4, 18), rnd(0, 3), 0, 7); g.fill(); } }, 2);
-    return new THREE.MeshStandardMaterial({ map: t, bumpMap: bumpFrom(t), bumpScale: 1, roughness: 0.85, side: THREE.DoubleSide }); })();
-  const SACK = (() => { const t = canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#9c8460"; g.fillRect(0, 0, w, h);
-      for (let y = 0; y < h; y += 4) for (let x = 0; x < w; x += 4) { g.fillStyle = `rgba(${(x + y) % 8 ? "60,45,25" : "190,170,130"},${rnd(0.15, 0.4)})`; g.fillRect(x, y, 3, 3); }
-      for (let i = 0; i < 20; i++) { g.fillStyle = `rgba(40,25,10,${rnd(0.1, 0.35)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(6, 30), rnd(4, 20), rnd(0, 3), 0, 7); g.fill(); } }, 2);
-    return new THREE.MeshStandardMaterial({ map: t, bumpMap: bumpFrom(t), bumpScale: 3, roughness: 1 }); })();
+  const COAT = cloth("#6e1410"); COAT.side = THREE.DoubleSide;
+  const SACK = burlap("#9c8460");
   const PANTS = cloth("#16131a", 0.85), BOOT = new THREE.MeshPhysicalMaterial({ map: grimeTex("#120e0c", 1, 30), roughness: 0.4, clearcoat: 0.5 }), GD = new THREE.MeshStandardMaterial({ color: "#b8902c", metalness: 1, roughness: 0.35 });
   const hips = R.hips = pivot(root, 0, 1.3, 0);
   const torso = R.torso = pivot(hips, 0, 0, 0);
@@ -521,7 +574,7 @@ function buildLola() {
   const dressT = canvasTex(1024, 512, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 130; i++) { const col = [DCOL.r, DCOL.o, DCOL.w, DCOL.k][(Math.random() * 4) | 0]; flower(g, Math.random() * w, Math.random() * h, rnd(10, 26), col, col === DCOL.k ? DCOL.r : DCOL.k); }
     for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(17,16,20,${rnd(0.03, 0.1)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(10, 50), rnd(6, 25), 0, 0, 7); g.fill(); } });
-  const DR = new THREE.MeshStandardMaterial({ map: dressT, bumpMap: bumpFrom(grimeTex("#888", 3, 10)), bumpScale: 0.6, roughness: 0.8, side: THREE.DoubleSide });
+  const DR = new THREE.MeshPhysicalMaterial({ map: dressT, normalMap: fabricSet("#ffffff", 6).normal, normalScale: new THREE.Vector2(0.6, 0.6), roughness: 0.85, sheen: 1, sheenRoughness: 0.6, sheenColor: new THREE.Color("#ffffff"), side: THREE.DoubleSide });
   const LACE = new THREE.MeshStandardMaterial({ map: canvasTex(256, 64, (g, w, h) => { g.fillStyle = DCOL.w; g.fillRect(0, 0, w, h); g.fillStyle = DCOL.k; for (let x = 0; x < w; x += 16) for (let y = 6; y < h; y += 16) { g.beginPath(); g.arc(x + 8, y + 4, 3, 0, 7); g.fill(); } g.strokeStyle = DCOL.k; g.lineWidth = 2; for (let x = 0; x < w; x += 16) { g.beginPath(); g.arc(x + 8, h, 8, Math.PI, 0); g.stroke(); } }), roughness: 0.8, side: THREE.DoubleSide, transparent: false });
   const HAIR = fur(DCOL.k, "#000", "#2a2628", 2, 0.03), BOW = new THREE.MeshPhysicalMaterial({ color: DCOL.r, roughness: 0.35, clearcoat: 0.7, side: THREE.DoubleSide }), BLK = new THREE.MeshPhysicalMaterial({ color: DCOL.k, roughness: 0.3, clearcoat: 0.8 });
   const hips = R.hips = pivot(root, 0, 0.72, 0), torso = R.torso = pivot(hips, 0, 0, 0);
@@ -750,7 +803,7 @@ export const ANIMS = ["idle", "look", "walk", "sneak", "run", "attack"];
 // maak een personage met vloeiende overgangen tussen animaties
 export function makeChar(k) {
   const def = CHARS3D[k], b = def.build();
-  furShells(b.root); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
+  enrich(b.root); furShells(b.root); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
   c.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   c.update = (t, dt) => { c.dt = dt; for (const a of ANIMS) { const target = c.state === a ? 1 : 0; c.w[a] += (target - c.w[a]) * Math.min(1, dt * 6); } def.anim(c, t, c.state, c.w); };
   return c;
