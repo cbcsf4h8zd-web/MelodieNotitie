@@ -135,6 +135,19 @@ export function furShells(root, layers = 10) {
       const s = new THREE.Mesh(m.geometry, mat); s.userData.shell = true; s.castShadow = false; s.receiveShadow = true; m.add(s); } }
 }
 
+
+/* ============ gedeelde animatie-hulpjes (dezelfde aanpak als bij Dolly) ============ */
+// mix: per animatie een getal, vloeiend gemengd met de gewichten
+const MIX = (W) => (o) => W.idle * (o.idle || 0) + W.look * (o.look || 0) + W.walk * (o.walk || 0) + W.sneak * (o.sneak || 0) + W.run * (o.run || 0) + W.attack * (o.attack || 0);
+// 'schok': elke paar seconden een nieuwe doelhouding die er in één ruk naartoe springt
+function snapper(c, key, t, lo, hi, gen) { const s = c[key] || (c[key] = { next: 0, v: gen() }); if (t > s.next) { s.next = t + rnd(lo, hi); s.v = gen(); } return s.v; }
+// aanvalscyclus: aanloop (inhouden) → toeslaan → terugtrekken
+function atkCycle(t, P = 1.7) { const ap = (t % P) / P, ant = ap < 0.28 ? ease(ap / 0.28) : ap < 0.4 ? 1 - ease((ap - 0.28) / 0.12) : 0;
+  const strike = ap < 0.28 ? 0 : ap < 0.4 ? ease((ap - 0.28) / 0.12) : ap < 0.68 ? 1 : 1 - ease((ap - 0.68) / 0.32); return { ap, ant, strike, hit: ap > 0.38 && ap < 0.6 ? 1 : 0 }; }
+// hoe hard iets 'schokt' (snelheid van een hoek) – voor na-zwiepen
+function jolt(c, key, v) { const k = "_j" + key, prev = c[k] === undefined ? v : c[k]; c[k] = v; return (v - prev) / Math.max(1e-3, c.dt); }
+
+
 /* ======================= MENEER MUIZEL (naar de schets: lang, mager, half blind, gehavend) ======================= */
 function buildMuis() {
   const root = new THREE.Group(), R = {};
@@ -205,36 +218,47 @@ function buildMuis() {
   return { root, R, height: 2.5 };
 }
 function animMuis(c, t, st, w) {
-  const R = c.R, walk = w.walk, run = w.run, atk = w.attack, idle = w.idle, sneak = w.sneak, look = w.look;
-  // mank lopen: het linkerbeen is gewond, dus de pas is ongelijk (kort-lang) en hij zakt erop door
-  const sp = 4.6 * walk + 7.5 * run + 3 * sneak; c.phase += c.dt * sp;
-  const p = c.phase + 0.45 * S(c.phase), mv = walk + run + sneak;
-  const onBad = Math.max(0, S(p + Math.PI)); // fase waarin het gewonde been draagt
-  R.hips.position.y = 1.22 - sneak * 0.14 - run * 0.05 - onBad * 0.07 * mv + Math.abs(S(p)) * 0.03 * mv + S(t * 1.6) * 0.008 * idle;
-  R.hips.rotation.z = -onBad * 0.12 * mv + 0.05 * idle;
-  R.torso.rotation.x = 0.08 * walk + 0.35 * run + 0.45 * sneak + 0.45 * atk + S(t * 1.6) * 0.015 + 0.05 * idle;
-  R.torso.rotation.z = onBad * 0.1 * mv - 0.04 * idle;
-  R.torso.rotation.y = S(p) * 0.1 * mv;
-  // hoofd: scheef, met schokken; het blinde oog naar je toe draaien om je te zien
-  const tw = look * (Math.round(noise1(t * 0.7) * 3) / 3) * 0.8;
-  R.neck.rotation.y = tw - 0.25 * idle + S(p) * -0.08 * mv;
-  R.neck.rotation.z = 0.28 * idle + look * 0.3 * S(t * 0.9) + atk * 0.3 + (noise1(t * 9) > 0.85 ? 0.15 : 0);
-  R.neck.rotation.x = -0.1 * run - 0.4 * sneak - 0.3 * atk + idle * 0.1;
-  R.jaw.rotation.x = 0.08 + atk * (0.7 + 0.15 * S(t * 30)) + run * 0.25 + 0.05 * S(t * 2) * idle;
-  R["ear1"].rotation.x = S(t * 5) * 0.06 + S(p * 2) * 0.15 * mv; R["ear-1"].rotation.x = S(p * 2 + 1) * 0.1 * mv;
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.75, run: 1.25, sneak: 0.5 }); const ph0 = c.cyc * Math.PI * 2, p = ph0 + 0.45 * S(ph0);
+  const onBad = Math.max(0, S(p + Math.PI)), A = atkCycle(t, 1.8), breath = S(t * 1.7);
+  const sn = snapper(c, "s", t, 0.9, 2.6, () => ({ tilt: rnd(-0.55, 0.55), yaw: rnd(-0.8, 0.8), jaw: Math.random() < 0.35 ? rnd(0.1, 0.35) : 0.04, ear: rnd(-0.3, 0.3), hand: Math.random() < 0.4 ? 1 : 0 }));
+  // lijf: zakt door op het gewonde been, hijgt
+  R.hips.position.y = 1.22 - 0.13 * W.sneak - 0.05 * W.run - onBad * 0.08 * mv + Math.abs(S(p)) * 0.03 * mv + breath * 0.008 * (W.idle + W.look) - A.ant * 0.12 * W.attack;
+  R.hips.rotation.z = -onBad * 0.13 * mv + 0.06 * W.idle;
+  c.root.position.z = W.attack * (A.strike * 0.4 - A.ant * 0.08);
+  R.torso.rotation.x = 0.08 * W.walk + 0.38 * W.run + 0.48 * W.sneak + W.attack * (0.25 + A.ant * 0.25 + A.strike * 0.35) + breath * 0.02 + 0.06 * W.idle;
+  R.torso.rotation.z = onBad * 0.11 * mv - 0.05 * W.idle + breath * 0.01;
+  R.torso.rotation.y = S(p) * 0.1 * mv + W.attack * A.ant * 0.25;
+  // hoofd: schokt naar nieuwe standen (veer), draait zijn goede oog naar geluid, snuffelt
+  const tilt = spring(sp, "tilt", sn.tilt, 420, 24, c.dt), yaw = spring(sp, "yaw", sn.yaw, 420, 24, c.dt);
+  const sniff = (W.idle + W.sneak) * Math.max(0, S(t * 11)) * (S(t * 0.7) > 0.3 ? 0.05 : 0);
+  R.neck.rotation.z = W.idle * (0.2 + tilt * 0.6) + W.look * (0.45 + tilt * 0.4) + W.walk * (0.12 + tilt * 0.2) + W.sneak * 0.35 + W.attack * (A.ant * 0.5 + A.strike * 0.15) + W.run * S(t * 27) * 0.04;
+  R.neck.rotation.y = W.idle * (yaw * 0.6 - 0.2) + W.look * (S(t * 0.45) * 1.3 + yaw * 0.3) + W.walk * yaw * 0.2 - S(p) * 0.08 * mv;
+  R.neck.rotation.x = -0.1 * W.run - 0.45 * W.sneak + W.idle * 0.08 + sniff - W.attack * (A.ant * 0.1 + A.strike * 0.35);
+  R.jaw.rotation.x = Math.max(0, W.idle * (sn.jaw + Math.max(0, S(t * 13)) * sn.jaw * 0.4) + W.look * 0.08 + W.run * (0.3 + 0.1 * S(t * 16)) + W.sneak * (0.05 + sniff * 3) + W.walk * 0.06 + W.attack * (A.ant * 0.15 + A.strike * (0.75 + 0.12 * S(t * 34)))) ;
+  // oren zwiepen na bij elke schok
+  const hj = jolt(c, "head", R.neck.rotation.z + R.torso.rotation.z);
+  R["ear1"].rotation.x = spring(sp, "e1", sn.ear * 0.4 - hj * 0.02 + S(p * 2) * 0.12 * mv, 160, 9, c.dt); R["ear-1"].rotation.x = spring(sp, "e2", -sn.ear * 0.3 + hj * 0.015 + S(p * 2 + 1) * 0.1 * mv, 140, 8, c.dt);
+  R["ear1"].rotation.z = -0.3 + spring(sp, "e1z", -hj * 0.012, 120, 7, c.dt); R["ear-1"].rotation.z = 0.3 + spring(sp, "e2z", -hj * 0.01, 120, 7, c.dt);
+  const tj = jolt(c, "torso", R.torso.rotation.x + R.hips.rotation.z);
   for (const s of [-1, 1]) {
     const ph = p + (s > 0 ? 0 : Math.PI), bad = s < 0;
-    R["hip" + s].rotation.x = -S(ph) * (bad ? 0.3 : 0.5) * (walk + run * 1.4) - 0.5 * sneak;
-    R["kn" + s].rotation.x = (bad ? 0.12 : Math.max(0, C(ph)) * (0.8 * walk + 1.3 * run + 0.6 * sneak)) + 0.6 * sneak;
-    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.25 * mv - (bad ? 0.25 * mv : 0);
-    // linkerarm hangt slap (bungelt na), rechterarm grijpt
-    const dangle = s < 0 ? S(p - 0.6) * 0.35 * mv + S(t * 1.3) * 0.05 : 0;
-    R["sh" + s].rotation.x = (s > 0 ? S(ph) * (0.35 * walk + 0.9 * run) : dangle) - atk * (s > 0 ? 1.8 : 1.1) - sneak * 0.6;
-    R["sh" + s].rotation.z = s * (0.06 + 0.04 * S(t * 1.6)) + s * atk * 0.2 + (s < 0 ? -0.05 : 0);
-    R["el" + s].rotation.x = -(0.12 + 0.3 * run + 0.4 * sneak + (s > 0 ? 0.25 : 0.05) * atk + Math.max(0, S(ph)) * 0.25 * walk);
-    for (let f = 0; f < 4; f++) R["f" + s + f].rotation.x = 0.25 + atk * (0.9 + 0.3 * S(t * 15 + f)) + idle * 0.2 * Math.max(0, S(t * 1.1 + f * 0.4));
+    R["hip" + s].rotation.x = -S(ph) * (bad ? 0.3 : 0.5) * (W.walk + W.run * 1.4) - 0.5 * W.sneak - W.attack * (s > 0 ? A.strike * 0.5 : -A.strike * 0.2) + W.attack * A.ant * 0.35;
+    R["kn" + s].rotation.x = (bad ? 0.12 : Math.max(0, C(ph)) * (0.8 * W.walk + 1.3 * W.run + 0.6 * W.sneak)) + 0.6 * W.sneak + W.attack * A.ant * 0.6;
+    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.25 * mv - (bad ? 0.25 * mv : 0) - W.attack * A.ant * 0.3;
+    // linkerarm: slap, slingert echt na (veer); rechterarm: grijpt en klauwt
+    if (s < 0) {
+      R["sh-1"].rotation.x = spring(sp, "dangle", -tj * 0.05 + W.attack * (-1.1 * A.strike) - W.sneak * 0.3 - W.run * 0.4, 30, 3.2, c.dt);
+      R["sh-1"].rotation.z = -0.1 + spring(sp, "danglez", -R.hips.rotation.z * 1.2 - R.torso.rotation.z, 26, 3, c.dt);
+      R["el-1"].rotation.x = -0.08 - spring(sp, "dangleE", Math.max(0, -tj * 0.02), 40, 4, c.dt);
+    } else {
+      R["sh1"].rotation.x = S(ph) * (0.35 * W.walk + 0.9 * W.run) - W.sneak * 0.75 - W.idle * sn.hand * 0.4 - W.look * 0.2 - W.attack * (A.ant * 0.6 + A.strike * 1.8);
+      R["sh1"].rotation.z = 0.08 + W.attack * (A.ant * 0.5) + 0.03 * S(t * 1.6);
+      R["el1"].rotation.x = -(0.15 + 0.3 * W.run + 0.55 * W.sneak + W.idle * sn.hand * 0.9 + W.attack * (A.ant * 1.1 + A.strike * 0.1) + Math.max(0, S(ph)) * 0.25 * W.walk);
+    }
+    for (let f = 0; f < 4; f++) { const tw = Math.max(0, S(t * 2.1 + f * 1.3 + s)) ** 6; R["f" + s + f].rotation.x = 0.25 + (s > 0 ? (0.6 * tw * (W.idle + W.look) + W.sneak * (0.5 + 0.4 * S(t * 3 + f)) + W.attack * (A.ant * 1.2 + A.hit * 0.2)) : 0.15); }
   }
-  R.pup.material.emissiveIntensity = 3 + 2 * atk + S(t * 7) * 0.5;
+  R.pup.material.emissiveIntensity = 2.5 + 3 * W.attack * A.strike + S(t * 7) * 0.5 + W.look * 1;
 }
 
 /* ======================= BURNERD (naar de schets): verbrand, kruipt, staart met een hand ======================= */
@@ -333,12 +357,13 @@ function animBurnerd(c, t, st, w) {
   const Pt = P - Math.max(0, lunge) * 0.6 + breath * 0.02 * (W.idle + W.look) - pull * 0.05;
   R.torso.rotation.x = Pt; R.torso.rotation.z = -Math.sin(u * Math.PI * 2) * 0.12 * mv; R.torso.rotation.y = -Math.sin(u * Math.PI * 2) * 0.08 * mv;
   R.torso.scale.set(1 + breath * 0.025 * W.idle, 1, 1 + breath * 0.035 * W.idle);
-  const snap = Math.round(noise1(t * 0.8) * 3) / 3;
-  R.neck.rotation.x = -Pt + 0.3 - headUp * 0.6 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
-  R.neck.rotation.y = W.look * snap * 0.9 + Math.sin(u * Math.PI * 2) * 0.2 * mv + W.idle * Math.sin(t * 0.4) * 0.25;
-  R.neck.rotation.z = W.look * snap * 0.3 + 0.35 * W.idle;
+  const sp = c.sp || (c.sp = {}), sn = snapper(c, "s", t, 0.7, 2.2, () => ({ tw: rnd(-0.6, 0.6), tl: rnd(-0.4, 0.4), flinch: Math.random() < 0.3 ? 1 : 0 }));
+  const snap = spring(sp, "tw", sn.tw, 450, 22, c.dt), tl = spring(sp, "tl", sn.tl, 450, 22, c.dt);
+  R.neck.rotation.x = -Pt + 0.3 - headUp * 0.6 - sn.flinch * W.idle * 0.25 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
+  R.neck.rotation.y = W.look * snap * 1.2 + Math.sin(u * Math.PI * 2) * 0.2 * mv + W.idle * snap * 0.4;
+  R.neck.rotation.z = W.look * tl * 0.6 + (0.35 + tl * 0.3) * W.idle;
   R.jaw.rotation.x = 0.1 + W.attack * (ap > 0.35 && ap < 0.75 ? 0.75 : 0.25) + 0.3 * W.run + 0.2 * pull + 0.15 * W.idle * Math.max(0, breath);
-  R.hat.rotation.z = -0.25 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
+  { const hj = jolt(c, "hd", R.neck.rotation.z + R.neck.rotation.y + R.torso.rotation.z); R.hat.rotation.z = -0.25 + spring(sp, "hat", Math.sin(u * Math.PI * 4) * 0.06 * mv - hj * 0.02, 120, 5, c.dt); R.hat.rotation.x = -0.1 + spring(sp, "hatx", -hj * 0.01, 120, 5, c.dt); }
   // armen: hand plant ver vooruit, klauwt in de vloer en trekt het lijf naar zich toe (kruislings om de beurt)
   const shy = 0.66, sY = R.hips.position.y + Math.cos(Pt) * shy, sZ = Math.sin(Pt) * shy;
   for (const s of [-1, 1]) {
@@ -525,37 +550,44 @@ function buildDraad() {
   return { root, R, height: 2.6, labels: { idle: "🎭 Aan de touwtjes", attack: "😱 Grijpen" } };
 }
 function animDraad(c, t, st, w) {
-  const R = c.R, walk = w.walk, run = w.run, atk = w.attack, idle = w.idle, sneak = w.sneak, look = w.look, mv = walk + run + sneak;
-  c.phase += c.dt * (3.6 * walk + 6.5 * run + 2.4 * sneak); const p = c.phase;
-  // lange, trage passen; bij rennen schokkerig voorover vallend
-  R.hips.position.y = 1.3 - 0.12 * sneak - 0.04 * run + Math.abs(S(p)) * 0.04 * mv + S(t * 1.2) * 0.008;
-  R.torso.rotation.x = 0.18 + 0.1 * walk + 0.4 * run + 0.5 * sneak + 0.25 * atk + S(t * 1.2) * 0.01;
-  R.torso.rotation.z = S(p) * 0.06 * mv + 0.05 * idle * S(t * 0.4);
-  R.torso.rotation.y = S(p) * 0.1 * mv;
-  // hoofd: knakt opzij, het losse knoopoog bungelt
-  const snap = Math.round(noise1(t * 0.6) * 3) / 3;
-  R.neck.rotation.z = 0.35 * idle + snap * 0.5 * look + atk * 0.2 + S(t * 0.7) * 0.05;
-  R.neck.rotation.y = look * snap * 0.9 - S(p) * 0.08 * mv;
-  R.neck.rotation.x = -0.15 - 0.3 * run - 0.4 * sneak - 0.25 * atk;
-  R.eyeHang.rotation.z = S(t * 2.3) * 0.25 + S(p * 2) * 0.3 * mv; R.eyeHang.rotation.x = S(t * 1.7) * 0.15;
-  R.mouth.scale.y = 1 + atk * 0.5;
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.55, run: 1.05, sneak: 0.4 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 2.0), breath = S(t * 1.3);
+  const sn = snapper(c, "s", t, 1.2, 3.2, () => ({ tilt: rnd(-0.7, 0.7), yaw: rnd(-0.6, 0.6), conduct: Math.random() < 0.5 ? 1 : 0 }));
+  const tilt = spring(sp, "tilt", sn.tilt, 380, 22, c.dt), yaw = spring(sp, "yaw", sn.yaw, 380, 22, c.dt);
+  // lang en krom; bij de aanval rekt hij zich uit en valt dan naar voren
+  R.hips.position.y = 1.3 - 0.13 * W.sneak - 0.04 * W.run + Math.abs(S(p)) * 0.045 * mv + breath * 0.008 + W.attack * (A.ant * 0.12 - A.strike * 0.05);
+  c.root.position.z = W.attack * A.strike * 0.35;
+  R.torso.rotation.x = 0.2 + 0.1 * W.walk + 0.42 * W.run + 0.5 * W.sneak + W.attack * (-A.ant * 0.35 + A.strike * 0.55) + breath * 0.012;
+  R.torso.rotation.z = S(p) * 0.07 * mv + 0.05 * W.idle * S(t * 0.4);
+  R.torso.rotation.y = S(p) * 0.12 * mv;
+  // hoofd: knakt opzij (veer), draait bij rondkijken bijna helemaal om
+  const turn = (t % 7) / 7, look180 = turn < 0.5 ? ease(turn / 0.5) * 1.9 : turn < 0.62 ? 1.9 : 1.9 * (1 - ease((turn - 0.62) / 0.06));
+  R.neck.rotation.z = W.idle * (0.35 + tilt * 0.5) + W.look * (0.25 + tilt * 0.3) + W.walk * (0.15 + tilt * 0.2) + W.sneak * 0.5 + W.run * S(t * 25) * 0.06 + W.attack * (A.ant * 0.7 + A.strike * 0.2);
+  R.neck.rotation.y = W.idle * yaw * 0.5 + W.look * look180 * (Math.floor(t / 7) % 2 ? 1 : -1) + W.walk * yaw * 0.2 - S(p) * 0.08 * mv;
+  R.neck.rotation.x = -0.15 - 0.3 * W.run - 0.42 * W.sneak - W.attack * (A.strike * 0.35);
+  const hj = jolt(c, "head", R.neck.rotation.z + R.torso.rotation.z + R.torso.rotation.x);
+  // het losse knoopoog bungelt echt aan zijn draadje
+  R.eyeHang.rotation.z = spring(sp, "eyeZ", -(R.neck.rotation.z + R.torso.rotation.z) - hj * 0.02, 40, 2.5, c.dt);
+  R.eyeHang.rotation.x = spring(sp, "eyeX", -(R.neck.rotation.x + R.torso.rotation.x) * 0.8, 40, 2.5, c.dt);
+  R.mouth.scale.y = 1 + W.attack * A.strike * 0.7 + W.idle * Math.max(0, S(t * 0.9)) * 0.15;
   for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI);
-    R["hip" + s].rotation.x = -S(ph) * (0.5 * walk + 0.8 * run + 0.35 * sneak) - 0.4 * sneak;
-    R["kn" + s].rotation.x = Math.max(0, C(ph)) * (0.8 * walk + 1.3 * run + 0.7 * sneak) + 0.5 * sneak;
-    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.2 * mv;
-    // armen: als een poppenspeler naar voren, handen boven onzichtbare poppen; bij aanval wijd naar je toe
-    R["sh" + s].rotation.x = -0.55 * idle - 0.35 * look + S(ph) * (0.25 * walk + 0.6 * run) - 0.7 * sneak - 1.75 * atk + S(t * 1.3 + s) * 0.06;
-    R["sh" + s].rotation.z = s * (0.18 + 0.05 * S(t * 1.1)) - s * atk * 0.2;
-    R["el" + s].rotation.x = -(0.9 * idle + 0.6 * look + 0.3 * walk + 0.5 * run + 0.8 * sneak + 0.1 * atk);
-    R["wr" + s].rotation.x = 0.6 * idle + 0.5 * sneak - 0.3 * atk;
-    // vingers trekken om de beurt aan de draden
-    R["fg" + s].forEach((segs, f) => { const pull = Math.max(0, S(t * 3.2 + f * 1.3 + s)) * (idle + look + sneak) * 0.7;
-      segs[0].rotation.x = 0.25 + pull + atk * (0.15 - 0.6 * Math.max(0, S(t * 8))) ; segs[1].rotation.x = 0.3 + pull * 0.8 + atk * 0.2; segs[2].rotation.x = 0.25 + pull * 0.5;
-      segs[0].rotation.z = (f - 1.5) * (0.08 + 0.2 * atk);
-      // draad blijft naar beneden hangen (tegen de handrotatie in)
-      segs[3].rotation.x = -(segs[0].rotation.x + segs[1].rotation.x + segs[2].rotation.x) - R["wr" + s].rotation.x - R["el" + s].rotation.x - R["sh" + s].rotation.x - R.torso.rotation.x + S(t * 2 + f) * 0.05; });
-    R["fg" + s + "th"].rotation.z = s > 0 ? 0.7 : 0.7; }
-  R.tails.forEach((tp, i) => { tp.rotation.x = 0.25 + S(p + i) * 0.15 * mv + S(t * 1.5 + i) * 0.05 + run * 0.4; });
+    R["hip" + s].rotation.x = -S(ph) * (0.5 * W.walk + 0.85 * W.run + 0.35 * W.sneak) - 0.4 * W.sneak - W.attack * A.strike * (s > 0 ? 0.6 : -0.2);
+    R["kn" + s].rotation.x = Math.max(0, C(ph)) * (0.85 * W.walk + 1.35 * W.run + 0.7 * W.sneak) + 0.5 * W.sneak + W.attack * A.ant * 0.2;
+    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.22 * mv;
+    // dirigeren: handen boven onzichtbare poppen, de ene hand trekt omhoog, de andere laat zakken
+    const cond = W.idle * sn.conduct * S(t * 1.6 + (s > 0 ? 0 : Math.PI)) * 0.25;
+    R["sh" + s].rotation.x = -0.55 * W.idle - 0.4 * W.look + cond + S(ph) * (0.25 * W.walk + 0.6 * W.run) - 0.75 * W.sneak - W.attack * (A.ant * 2.3 + A.strike * 1.4) + S(t * 1.3 + s) * 0.05;
+    R["sh" + s].rotation.z = s * (0.18 + 0.05 * S(t * 1.1) + W.attack * (A.ant * 0.6 - A.strike * 0.4));
+    R["el" + s].rotation.x = -(0.9 * W.idle + 0.6 * W.look + 0.3 * W.walk + 0.5 * W.run + 0.85 * W.sneak + W.attack * (A.ant * 0.2 + A.strike * 0.1)) + cond * 0.5;
+    R["wr" + s].rotation.x = 0.6 * W.idle + 0.5 * W.sneak - 0.3 * W.attack * A.strike + cond * 0.8;
+    R["fg" + s].forEach((segs, f) => { const pull = Math.max(0, S(t * 3.2 + f * 1.3 + s)) ** 2 * (W.idle + W.look + W.sneak) * 0.8;
+      const grab = W.attack * (A.ant * -0.3 + A.hit * (1.3 + 0.1 * S(t * 30 + f)));
+      segs[0].rotation.x = 0.25 + pull + grab; segs[1].rotation.x = 0.3 + pull * 0.8 + grab * 0.8; segs[2].rotation.x = 0.25 + pull * 0.5 + grab * 0.5;
+      segs[0].rotation.z = (f - 1.5) * (0.08 + 0.25 * W.attack * A.ant);
+      const tot = segs[0].rotation.x + segs[1].rotation.x + segs[2].rotation.x + R["wr" + s].rotation.x + R["el" + s].rotation.x + R["sh" + s].rotation.x + R.torso.rotation.x;
+      segs[3].rotation.x = spring(sp, "str" + s + f, -tot, 25, 2.2, c.dt); }); }
+  const tj = jolt(c, "coat", R.torso.rotation.x + R.hips.position.y * 3);
+  R.tails.forEach((tp, i) => { tp.rotation.x = spring(sp, "tail" + i, 0.25 + R.torso.rotation.x * -0.4 + W.run * 0.5 + W.walk * 0.15 - tj * 0.03, 55, 4, c.dt); tp.rotation.z = spring(sp, "tailz" + i, -R.torso.rotation.z * 1.2, 45, 4, c.dt); });
 }
 
 /* ======================= DOLLY (naar de schets): porseleinen pop in een lange bloemenjurk =======================
@@ -780,19 +812,27 @@ function buildTin() {
   return { root, R, height: 2.05 };
 }
 function animTin(c, t, st, w) {
-  const R = c.R, walk = w.walk + w.sneak * 0.6, run = w.run, atk = w.attack, idle = w.idle, look = w.look;
-  const sp = 5 * walk + 8.5 * run; c.phase += c.dt * sp;
-  // mechanisch: de beweging hapert een beetje (tandwielen)
-  const p = c.phase + S(c.phase * 4) * 0.12;
-  R.key.rotation.y = t * (2 + 6 * run + 4 * walk);
-  R.hips.position.y = 1.0 + Math.abs(S(p)) * 0.05 * (walk + run);
-  R.torso.rotation.x = run * 0.15 + atk * 0.25; R.torso.rotation.y = S(p) * 0.06 * (walk + run);
-  R.neck.rotation.y = look * (Math.round(S(t * 0.8) * 2) / 2) * 0.9 + (idle * 0.05 * S(t * 3)); R.neck.rotation.x = atk * -0.2;
-  R.neck.rotation.z = atk * 0.15 * S(t * 30);
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  // opwindmechaniek: in rust loopt hij langzaam leeg en wordt dan met een ruk opnieuw opgewonden
+  const wind = (t % 6) / 6, slow = W.idle * (wind < 0.8 ? wind / 0.8 : 0) + W.look * 0.2;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.8, run: 1.4, sneak: 0.45 }) * (1 - slow * 0.6); const raw = c.cyc * Math.PI * 2;
+  const p = raw + S(raw * 4) * 0.1, A = atkCycle(t, 1.5);
+  // tandwielen: hoofd en armen bewegen in stapjes (klik-klik) met een veertje dat doorschiet
+  const tick = Math.floor(t * 4) / 4, sn = snapper(c, "s", t, 0.6, 1.4, () => ({ yaw: (Math.floor(Math.random() * 5) - 2) * 0.35, tilt: Math.random() < 0.3 ? rnd(-0.3, 0.3) : 0 }));
+  R.key.rotation.y = (c.key = (c.key || 0) + c.dt * (2 + 6 * W.run + 4 * W.walk + (wind > 0.85 ? 25 : 0) * W.idle));
+  if (wind > 0.85 && wind < 0.87 && W.idle > 0.5) c.kick = 1; c.kick = Math.max(0, (c.kick || 0) - c.dt * 3);
+  R.hips.position.y = 1.0 + Math.abs(S(p)) * 0.05 * mv + c.kick * 0.04 + W.attack * A.ant * -0.05;
+  R.torso.rotation.x = W.run * 0.15 + W.attack * (A.ant * -0.15 + A.strike * 0.3) + W.idle * slow * 0.25 + spring(sp, "bob", -c.kick * 0.3, 300, 8, c.dt);
+  R.torso.rotation.y = S(p) * 0.07 * mv; R.torso.rotation.z = W.idle * slow * 0.1;
+  R.neck.rotation.y = spring(sp, "hy", W.idle * sn.yaw + W.look * sn.yaw * 2 + W.sneak * sn.yaw * 0.5, 500, 14, c.dt);
+  R.neck.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look) + W.attack * A.strike * 0.25 * S(t * 30), 500, 14, c.dt) + W.idle * slow * 0.25;
+  R.neck.rotation.x = W.attack * -0.2 * A.strike + W.idle * slow * 0.4;
   for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI);
-    R["hip" + s].rotation.x = -S(ph) * (0.55 * walk + 0.8 * run); // stijve benen, geen knie
-    R["sh" + s].rotation.x = S(ph) * (0.6 * walk + 0.9 * run) - atk * 1.6 + (idle * 0.03 * S(t * 2));
-    R["sh" + s].rotation.z = s * (0.06 + atk * 0.2); }
+    R["hip" + s].rotation.x = -S(ph) * (0.6 * W.walk + 0.85 * W.run + 0.3 * W.sneak) * (1 - slow * 0.5) - W.attack * A.strike * (s > 0 ? 0.4 : 0);
+    // armen stijf, in klikjes; bij de aanval hakt de rechterarm omlaag als een sabel
+    const atkArm = s > 0 ? -(A.ant * 2.6) + A.strike * 1.6 : -A.ant * 0.4;
+    R["sh" + s].rotation.x = S(ph) * (0.65 * W.walk + 0.95 * W.run + 0.3 * W.sneak) + W.attack * atkArm + W.idle * slow * 0.2 + W.look * Math.round(S(t * 2 + s) * 2) / 2 * 0.2;
+    R["sh" + s].rotation.z = s * (0.06 + W.attack * 0.1) + spring(sp, "shz" + s, s * c.kick * 0.25, 300, 10, c.dt); }
 }
 
 /* ======================= SPRINGVEER ======================= */
@@ -826,24 +866,29 @@ function buildVeer() {
   return { root, R, height: 1.9 };
 }
 function animVeer(c, t, st, w) {
-  const R = c.R, walk = w.walk + w.sneak, run = w.run, atk = w.attack, idle = w.idle, look = w.look;
-  c.phase += c.dt * (4 * walk + 7 * run + 1.5 * idle);
-  const p = c.phase;
-  // de doos hupt vooruit bij lopen; de veer rekt en duwt
-  const hop = Math.max(0, S(p)) * (0.12 * walk + 0.25 * run);
-  c.root.position.y = hop;
-  let ext = 0.7 + S(t * 2.2) * 0.05 * idle + (1 - Math.abs(S(p))) * 0.15 * (walk + run) + atk * (0.65 + 0.08 * S(t * 25));
-  R.crank.rotation.x = t * (1.5 + 6 * idle * 0.3);
-  R.lid.rotation.x = -2.2;
-  // veer opnieuw opbouwen
-  const turns = 9, pts = []; for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2, y = i / (turns * 16) * ext; pts.push(new THREE.Vector3(C(a) * 0.09, y, S(a) * 0.09)); }
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.7, run: 1.2, sneak: 0.45 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 1.6);
+  // af en toe kruipt hij weg in de doos... en springt er met een BOING weer uit
+  const hide = (t % 5.5) / 5.5, inBox = W.idle * (hide > 0.55 && hide < 0.8 ? 1 : 0) + W.sneak * 0.55;
+  const want = 0.72 - inBox * 0.62 + W.look * 0.1 + W.attack * (A.ant * -0.45 + A.strike * 0.75) + W.run * 0.1;
+  const ext = spring(sp, "ext", want, inBox > 0.5 ? 160 : 260, inBox > 0.5 ? 18 : 6.5, c.dt); // weinig demping = doorveren
+  // de doos hupt vooruit bij lopen
+  const hop = Math.max(0, S(p)) * (0.12 * W.walk + 0.22 * W.run + 0.05 * W.sneak);
+  c.root.position.y = hop; c.root.rotation.x = -S(p) * 0.06 * (W.walk + W.run);
+  R.crank.rotation.x = (c.cr = (c.cr || 0) + c.dt * (1.5 + 4 * W.idle * (hide > 0.4 && hide < 0.55 ? 3 : 0.3) + 3 * mv));
+  R.lid.rotation.x = -2.2 + spring(sp, "lid", -(ext - 0.72) * 1.2 + (hop > 0.01 ? -0.15 : 0), 180, 6, c.dt);
+  const turns = 9, pts = []; const e = Math.max(0.08, ext); for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2, y = i / (turns * 16) * e; pts.push(new THREE.Vector3(C(a) * 0.09, y, S(a) * 0.09)); }
   if (R.spring) { R.springTop.remove(R.spring); R.spring.geometry.dispose(); }
   R.spring = M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 0.016, 6), R.springMat); R.springTop.add(R.spring);
-  R.top.position.y = 0.6 + ext; R.top.position.z = atk * 0.25;
-  R.top.rotation.z = S(t * 1.7) * 0.25 * idle + S(p) * 0.15 * (walk + run) + noise1(t * 3) * 0.3 * look;
-  R.top.rotation.x = atk * 0.5;
-  R.head.rotation.y = look * Math.round(noise1(t) * 3) / 3 + S(t * 0.8) * 0.2 * idle;
-  for (const s of [-1, 1]) R["horn" + s].rotation.x = S(t * 6 + s) * 0.2 * (1 + 2 * run);
+  // het hoofd zwiept na op de veer
+  const bj = jolt(c, "box", c.root.position.y + ext);
+  R.top.position.y = 0.6 + e; R.top.position.z = W.attack * A.strike * 0.3;
+  R.top.rotation.z = spring(sp, "tz", S(t * 1.7) * 0.25 * W.idle + S(p) * 0.15 * mv + noise1(t * 3) * 0.3 * W.look, 70, 3.5, c.dt);
+  R.top.rotation.x = spring(sp, "tx", W.attack * (A.strike * 0.6 - A.ant * 0.2) - bj * 0.03, 70, 3.5, c.dt);
+  const sn = snapper(c, "s", t, 0.8, 2.2, () => ({ yaw: rnd(-1, 1), tilt: rnd(-0.4, 0.4) }));
+  R.head.rotation.y = spring(sp, "hy", W.look * sn.yaw * 1.2 + W.idle * sn.yaw * 0.3, 400, 20, c.dt) + S(t * 0.8) * 0.15 * W.idle;
+  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look) + W.attack * A.strike * 0.4, 400, 20, c.dt);
+  for (const s of [-1, 1]) R["horn" + s].rotation.x = spring(sp, "h" + s, -bj * 0.04 + S(t * 6 + s) * 0.05, 90, 3, c.dt);
 }
 
 /* ======================= NAALDSPIN (eigen idee) =======================
@@ -905,12 +950,13 @@ function animSpin(c, t, st, w) {
   const rate = mix({ idle: 0, look: 0, walk: 1.6, sneak: 0.8, run: 3.4, attack: 0 }), stride = mix({ idle: 0, look: 0, walk: 0.22, sneak: 0.2, run: 0.3, attack: 0 }), lift = mix({ idle: 0, look: 0, walk: 0.12, sneak: 0.05, run: 0.16, attack: 0 });
   c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc, mv = W.walk + W.sneak + W.run;
   const ap = (t % 1.2) / 1.2;
-  R.body.position.y = H + Math.abs(Math.sin(u * Math.PI * 2)) * 0.02 * mv + Math.sin(t * 2) * 0.01 * W.idle;
+  const sp = c.sp || (c.sp = {}), sn = snapper(c, "s", t, 0.8, 2.4, () => ({ yaw: rnd(-0.7, 0.7), twitch: Math.random() < 0.4 ? 1 : 0 }));
+  R.body.position.y = H + spring(sp, "by", Math.abs(Math.sin(u * Math.PI * 2)) * 0.03 * mv - sn.twitch * 0.04 * W.idle, 220, 9, c.dt) + Math.sin(t * 2) * 0.01 * W.idle;
   R.body.rotation.x = -W.attack * (0.45 + 0.05 * Math.sin(t * 20)) + W.look * 0.1 * Math.sin(t * 0.8);
-  R.body.rotation.y = W.look * Math.sin(t * 0.6) * 0.6 + Math.sin(u * Math.PI * 2) * 0.05 * mv;
+  R.body.rotation.y = spring(sp, "yaw", W.look * sn.yaw * 1.3 + W.idle * sn.yaw * 0.3, 260, 16, c.dt) + Math.sin(u * Math.PI * 2) * 0.05 * mv;
   R.body.rotation.z = Math.sin(u * Math.PI * 4) * 0.04 * mv;
   R.spool.rotation.x = (c.spin = (c.spin || 0) + c.dt * (2 * mv + 0.2));
-  R.pins.forEach((p, i) => { p.rotation.z = Math.sin(t * 9 + i) * 0.04 * (mv + W.attack * 2); });
+  { const bj = jolt(c, "body", R.body.position.y * 10 + R.body.rotation.y); R.pins.forEach((p, i) => { p.rotation.z = spring(sp, "pin" + i, -bj * 0.01 * (1 + (i % 3) * 0.3), 300 + i * 10, 6, c.dt); }); }
   R.eyes.forEach((e, i) => { e.scale.setScalar(((t + i * 0.37) % 3.1) < 0.08 ? 0.2 : 1); e.children.slice(1).forEach(g => g.material.emissiveIntensity = 1.5 + 3 * W.attack); });
   R.fang.forEach((f, i) => f.rotation.z = (i ? -1 : 1) * (0.1 + (W.attack + W.look * 0.3) * Math.max(0, Math.sin(t * 14)) * 0.5));
   for (const L of R.legs) {
@@ -1005,8 +1051,9 @@ function animMot(c, t, st, w) {
     wg.fwp.rotation.y = -s * (spread * 0.6 + 0.05 * Math.sin(wp * 2)); wg.hwp.rotation.y = -s * spread * 0.3;
     wg.fwp.rotation.x = Math.cos(wp) * 0.15 * amp; }
   R.abdSeg.forEach((sg, i) => { sg.rotation.x = 0.12 + Math.sin(wp - i * 0.6) * 0.06 + Math.sin(t * 1.3 - i) * 0.05; });
-  R.ant.forEach((a, i) => { a.rotation.x = -0.4 + Math.sin(t * 2.3 + i) * 0.15 + W.look * Math.sin(t * 5 + i * 2) * 0.25; });
-  R.head.rotation.y = W.look * Math.round(noise1(t) * 3) / 3 * 0.5; R.head.rotation.x = -W.attack * 0.3;
+  const sp = c.sp || (c.sp = {}), sn = snapper(c, "s", t, 0.7, 2, () => ({ yaw: rnd(-0.6, 0.6), tilt: rnd(-0.4, 0.4) }));
+  R.head.rotation.y = spring(sp, "hy", sn.yaw * (W.look + W.idle * 0.5), 350, 18, c.dt); R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.look + W.idle * 0.4), 350, 18, c.dt); R.head.rotation.x = -W.attack * 0.3;
+  { const hj = jolt(c, "h", R.head.rotation.y + R.body.position.y * 4); R.ant.forEach((a, i) => { a.rotation.x = -0.4 + spring(sp, "ax" + i, -hj * 0.03 + Math.sin(t * 2.3 + i) * 0.1, 110, 5, c.dt); a.rotation.z = (i ? -1 : 1) * 0.35 + spring(sp, "az" + i, -R.head.rotation.y * 0.5 + W.look * Math.sin(t * 5 + i * 2) * 0.2, 110, 5, c.dt); }); }
   R.legs.forEach(L => { L.lp.rotation.x = Math.sin(t * 3 + L.i + L.s) * 0.15 + W.attack * (ap > 0.3 && ap < 0.7 ? -1.2 : -0.3) - W.walk * 0.3 - W.run * 0.6; L.k2.rotation.x = 0.6 + W.attack * (ap > 0.3 && ap < 0.7 ? -0.5 : 0.4) + Math.sin(t * 4 + L.i) * 0.1; });
   // stof van de vleugels
   const emit = 0.3 + mix({ idle: 0.4, look: 0.3, walk: 1, sneak: 0.2, run: 3, attack: 2 });
@@ -1031,10 +1078,28 @@ function buildKnuf() {
     const hp = R["hip" + s] = pivot(hips, s * 0.22, 0, 0.05); hp.add(M(CAP(0.15, 0.25), F, 0, -0.28, 0.05)); hp.add(M(SPH(0.1), MU, 0, -0.42, 0.14, 1, 1, 0.4)); }
   return { root, R, height: 1.9 };
 }
-function animKnuf(c, t, st, w) { const R = c.R, walk = w.walk + w.sneak + w.run, idle = w.idle, atk = w.attack, look = w.look; const p = c.phase += c.dt * 4 * walk;
-  R.hips.position.y = 0.75 + Math.abs(S(p)) * 0.05 * walk; R.torso.rotation.z = S(p) * 0.1 * walk + S(t * 0.9) * 0.03 * idle; R.torso.scale.set(1, 1 + S(t * 1.5) * 0.015, 1);
-  R.neck.rotation.z = S(t * 0.7) * 0.12 * idle + look * 0.3 * S(t * 0.6); R.neck.rotation.y = look * S(t * 0.5) * 0.6;
-  for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI); R["hip" + s].rotation.x = -S(ph) * 0.4 * walk; R["sh" + s].rotation.x = S(ph) * 0.4 * walk - atk * 1.2; R["sh" + s].rotation.z = s * (0.4 + atk * 0.6 + 0.04 * S(t * 1.5)); R["ear" + s].rotation.z = S(t * 2 + s) * 0.05; } }
+function animKnuf(c, t, st, w) {
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.6, run: 1, sneak: 0.4 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 2.2), breath = S(t * 1.4);
+  const sn = snapper(c, "s", t, 2, 4.5, () => ({ tilt: rnd(-0.35, 0.35), wave: Math.random() < 0.45 ? 1 : 0, yaw: rnd(-0.5, 0.5) }));
+  // waggelen: zwaar van links naar rechts
+  R.hips.position.y = 0.75 + Math.abs(S(p)) * 0.05 * mv + breath * 0.008 + W.attack * A.ant * 0.08;
+  R.hips.rotation.z = S(p) * 0.14 * mv;
+  R.torso.rotation.z = spring(sp, "tz", S(p) * 0.08 * mv + S(t * 0.9) * 0.03 * W.idle, 50, 6, c.dt);
+  R.torso.rotation.x = 0.1 * W.sneak - W.attack * (A.ant * 0.2 - A.strike * 0.15);
+  R.torso.scale.set(1 + breath * 0.012, 1 + breath * 0.018 + W.attack * A.ant * 0.04, 1 + breath * 0.012);
+  R.neck.rotation.z = spring(sp, "nz", sn.tilt * (W.idle + W.look) + 0.2 * W.sneak, 90, 9, c.dt);
+  R.neck.rotation.y = spring(sp, "ny", sn.yaw * W.idle + W.look * S(t * 0.5) * 0.8, 70, 9, c.dt);
+  R.neck.rotation.x = -W.attack * A.strike * 0.3 + 0.1 * W.sneak;
+  const hj = jolt(c, "head", R.neck.rotation.z + R.torso.rotation.z);
+  for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI);
+    R["hip" + s].rotation.x = -S(ph) * 0.42 * mv;
+    // zwaaien (vriendelijk) of beschermend de armen wijd (aanval = brul)
+    const wave = s > 0 ? W.idle * sn.wave : 0;
+    R["sh" + s].rotation.x = S(ph) * 0.4 * mv - W.attack * (A.ant * 0.6 + A.strike * 1.3) - wave * 2.4;
+    R["sh" + s].rotation.z = s * (0.4 + W.attack * (A.strike * 0.7) + 0.04 * breath) + wave * s * (0.3 + 0.35 * S(t * 7));
+    R["ear" + s].rotation.z = spring(sp, "ear" + s, -hj * 0.02 + S(t * 2 + s) * 0.04, 140, 7, c.dt); }
+}
 
 /* ======================= BOLT ======================= */
 function buildBolt() {
@@ -1050,11 +1115,22 @@ function buildBolt() {
   const key = R.key = pivot(body, 0, 0.3, -0.22); key.add(M(new THREE.TorusGeometry(0.05, 0.015, 8, 20), GD, 0, 0, -0.05));
   return { root, R, height: 1.0 };
 }
-function animBolt(c, t, st, w) { const R = c.R, mv = w.walk + w.run + w.sneak, atk = w.attack, idle = w.idle, look = w.look; c.phase += c.dt * (6 * mv);
-  R.body.position.y = 0.22 + Math.abs(S(c.phase * 2)) * 0.02 * mv + S(t * 3) * 0.006; R.body.rotation.x = 0.15 * w.run; R.body.rotation.z = S(c.phase) * 0.05 * mv;
-  R.head.rotation.y = look * S(t * 1.2) * 0.8 + idle * S(t * 0.6) * 0.2; R.head.rotation.z = idle * S(t * 1.3) * 0.08 + atk * 0.3 * S(t * 12);
-  for (const s of [-1, 1]) { R["wh" + s].rotation.x = c.phase; R["arm" + s].rotation.x = S(c.phase + (s > 0 ? 0 : 3)) * 0.4 * mv - atk * 2.6; R["eye" + s].scale.y = (t % 3.2 < 0.12 ? 0.15 : 1.2); }
-  R.key.rotation.z = t * 3; R.ant.material.color.set(atk > 0.5 ? "#ff3030" : "#3dff7a"); R.ant.material.emissive.copy(R.ant.material.color); }
+function animBolt(c, t, st, w) {
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  c.phase += c.dt * (6 * W.walk + 10 * W.run + 3 * W.sneak); const A = atkCycle(t, 1.4);
+  // servo-hoofd: verspringt in stapjes, veert een tikje door
+  const sn = snapper(c, "s", t, 0.5, 1.6, () => ({ yaw: (Math.round(rnd(-2, 2))) * 0.35, tilt: Math.random() < 0.3 ? rnd(-0.3, 0.3) : 0 }));
+  const acc = jolt(c, "v", mv);
+  R.body.position.y = 0.22 + Math.abs(S(c.phase * 2)) * 0.015 * mv + S(t * 3) * 0.005 + W.attack * A.hit * 0.03;
+  R.body.rotation.x = spring(sp, "lean", 0.12 * W.run + 0.05 * W.walk - acc * 0.05 - W.attack * A.ant * 0.1, 120, 8, c.dt);
+  R.body.rotation.z = S(c.phase) * 0.04 * mv;
+  R.head.rotation.y = spring(sp, "hy", sn.yaw * (W.idle + W.look * 1.5), 600, 16, c.dt);
+  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look) + W.attack * A.strike * 0.2 * S(t * 18), 600, 16, c.dt);
+  R.head.position.y = 0.6 + spring(sp, "hpy", -acc * 0.01, 200, 6, c.dt);
+  for (const s of [-1, 1]) { R["wh" + s].rotation.x = c.phase; R["arm" + s].rotation.x = S(c.phase + (s > 0 ? 0 : 3)) * 0.4 * mv - W.attack * (A.ant * 0.8 + A.strike * 2.4) + W.idle * (s > 0 && sn.tilt ? -0.6 : 0); R["eye" + s].scale.y = (t % 3.2 < 0.12 ? 0.15 : 1.2); }
+  R.key.rotation.z = t * 3;
+  const alarm = W.attack > 0.5; R.ant.material.color.set(alarm ? ((t * 6 | 0) % 2 ? "#ff3030" : "#600") : "#3dff7a"); R.ant.material.emissive.copy(R.ant.material.color);
+}
 
 // ---------- register ----------
 export const CHARS3D = {
