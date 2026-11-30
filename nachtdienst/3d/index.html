@@ -62,6 +62,7 @@ function pick(k) {
   if (cur) scene.remove(cur.root); curK = k; cur = makeChar(k); scene.add(cur.root); cur.state = document.querySelector("#anims .on")?.dataset.a || "idle";
   document.getElementById("nm").textContent = CHARS3D[k].naam; target.y = cur.height * 0.55; dist = Math.max(2.4, cur.height * 1.9);
   document.querySelectorAll("#chars button").forEach(b => b.classList.toggle("on", b.dataset.k === k));
+  document.querySelectorAll("#anims button").forEach(b => b.textContent = cur.labels[b.dataset.a] || ANIM_NL[b.dataset.a]);
 }
 const target = new THREE.Vector3(0, 1.1, 0); let yaw = 0.35, pitch = 0.08, dist = 4.2;
 const cb = document.getElementById("chars"); for (const k in CHARS3D) { const b = document.createElement("button"); b.type = "button"; b.dataset.k = k; b.textContent = CHARS3D[k].naam; b.onclick = () => pick(k); cb.appendChild(b); }
