@@ -1332,6 +1332,207 @@ function animMot(c, t, st, w) {
     d.position.addScaledVector(u.v, c.dt); d.material.opacity = Math.sin(u.life * Math.PI) * 0.7; }
 }
 
+/* ======================= SOKKEL: een reuzensok die als een slang kronkelt (eigen idee) ======================= */
+function buildSok() {
+  const root = new THREE.Group(), R = {};
+  const st = pbrSet("sockstripes", 256, 1, (() => { const n = fbm(256, 4, 4); return (x, y, i, o) => { const band = Math.floor(y / 32) % 2, knit = Math.abs(Math.sin(x * 0.8)) * 0.5 + Math.abs(Math.sin(y * 0.8 + (x >> 3))) * 0.5, k = (0.7 + 0.3 * knit) * (0.85 + 0.25 * n[i]);
+    const [r0, g0, b0] = band ? [168, 22, 28] : [220, 210, 190]; o[0] = r0 * k; o[1] = g0 * k; o[2] = b0 * k; o[3] = knit; o[4] = 0.95; o[5] = 0; }; })(), 6);
+  const SOCK = new THREE.MeshPhysicalMaterial({ map: st.map, normalMap: st.normal, normalScale: new THREE.Vector2(1, 1), roughness: 0.95, sheen: 0.6, sheenRoughness: 0.8, sheenColor: new THREE.Color("#ffffff") });
+  const FELT = cloth("#1a1012"), TONGUE = new THREE.MeshPhysicalMaterial({ color: "#a8141c", roughness: 0.5, sheen: 1, sheenColor: new THREE.Color("#ff5050") }), PATCH = cloth("#3a5a8a"), THREAD = plastic("#15100d", 0.8);
+  const base = R.base = pivot(root, 0, 0.13, -1.2);
+  R.segs = []; let pv = base; const N = 14, L = 0.14;
+  for (let i = 0; i < N; i++) { const sg = pivot(pv, 0, 0, 0), r = 0.08 + Math.sin(i / (N - 1) * Math.PI * 0.85) * 0.06;
+    sg.add(rot(M(CAP(r, L * 0.75, 12), SOCK, 0, 0, L / 2, 1, 1, 1), "x", Math.PI / 2)); R.segs.push(sg); pv = pivot(sg, 0, 0, L); }
+  // gat met een lapje en een rafel in het midden
+  R.segs[5].add(M(new THREE.BoxGeometry(0.1, 0.09, 0.01), PATCH, 0.0, 0.135, 0.07)).children; R.segs[5].children[R.segs[5].children.length - 1].rotation.x = -Math.PI / 2;
+  for (let i = 0; i < 4; i++) R.segs[5].add(rot(M(new THREE.CylinderGeometry(0.003, 0.003, 0.04, 4), THREAD, -0.04 + i * 0.027, 0.137, 0.07), "x", 0));
+  // kop: de teen van de sok
+  const head = R.head = pivot(pv, 0, 0, 0.02);
+  head.add(M(SPH(0.15, 32), SOCK, 0, 0.02, 0.08, 1, 0.85, 1.25));
+  // mond: vilten muil die open klapt
+  head.add(M(SPH(0.12, 24), plastic("#1a0406", 1), 0, -0.02, 0.12, 1, 0.3, 1.05));
+  const jaw = R.jaw = pivot(head, 0, -0.03, -0.02); jaw.add(M(SPH(0.14, 28), SOCK, 0, -0.03, 0.12, 0.98, 0.42, 1.15)); jaw.add(M(SPH(0.09, 20), TONGUE, 0, 0.0, 0.14, 0.8, 0.2, 1));
+  const tongue = R.tongue = pivot(jaw, 0, 0.005, 0.22); tongue.add(M(new THREE.BoxGeometry(0.06, 0.01, 0.14), TONGUE, 0, 0, 0.07)); tongue.add(M(SPH(0.03, 10), TONGUE, 0, 0, 0.14, 1, 0.3, 1));
+  for (const s of [-1, 1]) for (let i = 0; i < 4; i++) head.add(rot(M(new THREE.ConeGeometry(0.012, 0.04, 5), new THREE.MeshPhysicalMaterial({ color: "#e8e0c8", roughness: 0.3 }), s * (0.03 + i * 0.025), -0.03, 0.22 - i * 0.03), "x", Math.PI));
+  // knoopogen: één groot, één klein, scheef aangenaaid
+  const BTN = (col) => new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.2, clearcoat: 1 });
+  R.eyes = [];
+  for (const [x, rr, col] of [[-0.07, 0.042, "#111"], [0.08, 0.03, "#e07a1a"]]) { const e = pivot(head, x, 0.1, 0.15); e.rotation.x = -0.6; e.add(M(new THREE.CylinderGeometry(rr, rr, 0.014, 22), BTN(col)));
+    for (const [hx, hz] of [[-1, -1], [1, 1], [-1, 1], [1, -1]]) e.add(M(SPH(rr * 0.15, 6), plastic("#0a0a0a"), hx * rr * 0.32, 0.008, hz * rr * 0.32)); R.eyes.push(e); }
+  R.glow = []; for (const [x, rr] of [[-0.07, 0.042], [0.08, 0.03]]) { const g = M(SPH(rr * 0.35, 8), glow("#ff3010", 0), x, 0.11, 0.17); head.add(g); R.glow.push(g); }
+  return { root, R, height: 1.3, labels: { idle: "🐍 Opgerold loeren", look: "👀 Rondkijken", walk: "〰️ Kronkelen", sneak: "🤫 Plat sluipen", run: "💨 Snel kronkelen", attack: "😱 Uithalen" } };
+}
+function animSok(c, t, st, w) {
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak, A = atkCycle(t, 1.7), N = R.segs.length;
+  c.cyc = (c.cyc || 0) + c.dt * mix({ idle: 0.15, look: 0.1, walk: 0.9, sneak: 0.6, run: 1.7 }); const p = c.cyc * Math.PI * 2;
+  const amp = mix({ idle: 0.32, look: 0.25, walk: 0.45, sneak: 0.38, run: 0.55, attack: 0.15 });
+  // hoe hoog de kop opgericht is (als een cobra)
+  const lift = mix({ idle: 0.9, look: 1.15, walk: 0.3, sneak: 0.05, run: 0.2, attack: 0.9 }) + W.attack * (A.ant * 0.35 - A.strike * 0.6);
+  const sn = snapper(c, "s", t, 0.7, 2, () => ({ yaw: rnd(-0.8, 0.8), tilt: rnd(-0.4, 0.4) }));
+  R.base.position.z = -1.2 + W.attack * A.strike * 0.45;
+  R.segs.forEach((sg, i) => { const k = i / (N - 1), neck = i >= N - 5 ? 1 : 0;
+    // kronkelgolf die van kop naar staart loopt
+    sg.rotation.y = S(p - i * 0.55) * amp * (0.4 + 0.6 * (1 - k * 0.5)) * (1 - neck * 0.6 * (W.idle + W.look + W.attack));
+    // oprichten: laatste stukken buigen omhoog
+    sg.rotation.x = spring(sp, "lx" + i, neck ? -lift * 0.38 : (i === N - 6 ? -lift * 0.1 : 0), 160, 12, c.dt);
+    sg.scale.x = 1 + S(t * 2 - i * 0.6) * 0.04 * (W.idle + W.look); });
+  // kop houdt zich horizontaal, schokt naar nieuwe kanten, slaat uit bij de aanval
+  R.head.rotation.x = spring(sp, "hx", lift * 1.5 - W.attack * A.ant * 0.3, 260, 14, c.dt);
+  R.head.rotation.y = spring(sp, "hy", sn.yaw * (W.look * 1.1 + W.idle * 0.4), 380, 20, c.dt) - S(p - N * 0.55) * amp * 0.5 * mv;
+  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look), 380, 20, c.dt);
+  R.jaw.rotation.x = Math.max(0, W.idle * 0.08 * Math.max(0, S(t * 1.5)) + W.look * 0.1 + W.run * 0.25 + W.attack * (A.ant * 0.25 + A.strike * 0.9) + W.walk * 0.05);
+  R.tongue.rotation.x = spring(sp, "tg", -0.2 + S(t * 13) * 0.4 * (W.look + W.sneak + W.idle * (t % 3 < 0.6 ? 1 : 0)) - W.attack * A.strike * 0.4, 300, 9, c.dt);
+  R.tongue.scale.z = 1 + (W.look + W.idle * (t % 3 < 0.6 ? 1 : 0)) * 0.5 * Math.max(0, S(t * 13));
+  const hj = jolt(c, "h", R.head.rotation.y + R.head.rotation.x);
+  R.eyes.forEach((e, i) => e.rotation.z = spring(sp, "ey" + i, -hj * 0.03 * (i ? 1.5 : 1), 120, 4, c.dt)); // los knoopoog wiebelt
+  R.glow.forEach(g => g.material.emissiveIntensity = W.attack * A.strike * 4 + W.look * 1.5);
+}
+
+/* ======================= BALLONHOND: een opgeblazen ballondier dat zweeft (eigen idee) ======================= */
+function buildBallon() {
+  const root = new THREE.Group(), R = {};
+  const LATEX = new THREE.MeshPhysicalMaterial({ color: "#c8141c", roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.05, sheen: 0.4, sheenColor: new THREE.Color("#ff6040"), transmission: 0.0 });
+  const LATEX2 = LATEX.clone(); LATEX2.color = new THREE.Color("#e8701a");
+  const KNOT = new THREE.MeshPhysicalMaterial({ color: "#8a0a10", roughness: 0.3, clearcoat: 0.8 }), INK = plastic("#0a0a0a", 0.6);
+  const sausage = (p, len, r, mat, dir = "z") => { const m = M(CAP(r, len, 18), mat, 0, 0, 0); if (dir === "z") { m.rotation.x = Math.PI / 2; m.position.z = len / 2 + r * 0.8; } else { m.position.y = -(len / 2 + r * 0.8); } p.add(m); return m; };
+  const body = R.body = pivot(root, 0, 1.0, 0);
+  const torso = R.torso = pivot(body, 0, 0, -0.3); R.torsoM = sausage(torso, 0.42, 0.12, LATEX); torso.add(M(SPH(0.04, 10), KNOT, 0, 0, 0)); torso.add(M(SPH(0.04, 10), KNOT, 0, 0, 0.75));
+  // nek en kop
+  const neck = R.neck = pivot(torso, 0, 0.02, 0.73); neck.rotation.x = -0.75; sausage(neck, 0.18, 0.1, LATEX);
+  const head = R.head = pivot(neck, 0, 0, 0.42); head.rotation.x = 0.75; head.add(M(SPH(0.04, 10), KNOT));
+  const snout = R.snout = M(CAP(0.11, 0.2, 18), LATEX, 0, 0, 0.22); snout.rotation.x = Math.PI / 2; head.add(snout);
+  // met stift getekend gezicht op de punt van de snuit: kruisjes als ogen en een brede scheve grijns
+  const FT = canvasTex(256, 256, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = "#0a0a0a"; g.lineCap = "round"; g.lineWidth = 9;
+    for (const x of [78, 178]) { g.beginPath(); g.moveTo(x - 20, 60); g.lineTo(x + 20, 100); g.moveTo(x + 20, 60); g.lineTo(x - 20, 100); g.stroke(); }
+    g.lineWidth = 7; g.beginPath(); g.moveTo(40, 150); g.quadraticCurveTo(128, 235, 220, 140); g.stroke();
+    g.lineWidth = 5; for (let i = 0; i < 7; i++) { const k = i / 6, x = 55 + k * 150, y = 160 + Math.sin(k * Math.PI) * 40; g.beginPath(); g.moveTo(x, y - 14); g.lineTo(x, y + 12); g.stroke(); } });
+  head.add(M(new THREE.SphereGeometry(0.1135, 24, 16, Math.PI / 2 - 0.95, 1.9, Math.PI / 2 - 0.9, 1.8), new THREE.MeshPhysicalMaterial({ map: FT, transparent: true, roughness: 0.12, clearcoat: 1, depthWrite: false }), 0, 0, 0.32));
+  R.ears = []; for (const s of [-1, 1]) { const ep = pivot(head, s * 0.06, 0.05, -0.02); ep.rotation.set(-0.5, 0, s * 0.6); sausage(ep, 0.16, 0.06, LATEX2, "y"); ep.rotation.z = s * (Math.PI - 0.6); R.ears.push(ep); }
+  // pootjes (4) en staart
+  R.legs = [];
+  for (const [x, z] of [[-1, 0.62], [1, 0.62], [-1, 0.08], [1, 0.08]]) { const lp = pivot(torso, x * 0.07, -0.07, z); lp.add(M(SPH(0.035, 10), KNOT)); sausage(lp, 0.26, 0.075, LATEX, "y"); R.legs.push({ lp, x, z }); }
+  const tail = R.tail = pivot(torso, 0, 0.05, 0.0); tail.rotation.x = 2.3; sausage(tail, 0.14, 0.06, LATEX2, "y");
+  // touwtje naar de grond
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(13 * 3), 3));
+  R.string = new THREE.Line(g, new THREE.LineBasicMaterial({ color: "#e8e0d0" })); root.add(R.string);
+  return { root, R, height: 2.1, labels: { idle: "🎈 Zweven", look: "👀 Rondkijken", walk: "🐕 Door de lucht lopen", sneak: "🤫 Laag zweven", run: "💨 Racen", attack: "😱 Opblazen" } };
+}
+function animBallon(c, t, st, w) {
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak, A = atkCycle(t, 2);
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 1.4, run: 2.6, sneak: 0.8 }); const p = c.cyc * Math.PI * 2;
+  const sn = snapper(c, "s", t, 0.8, 2.4, () => ({ yaw: rnd(-0.9, 0.9), tilt: rnd(-0.4, 0.4) }));
+  // zweven: traag op en neer, wiebelen in een onzichtbare tocht
+  const h = mix({ idle: 1.0, look: 1.05, walk: 1.0, sneak: 0.55, run: 1.1, attack: 1.15 });
+  R.body.position.y = spring(sp, "by", h + S(t * 1.1) * 0.06 + Math.abs(S(p)) * 0.05 * mv, 20, 3, c.dt);
+  R.body.rotation.z = spring(sp, "bz", S(t * 0.7) * 0.08 + S(p) * 0.06 * mv, 25, 2.5, c.dt);
+  R.body.rotation.x = spring(sp, "bx", 0.1 * W.run - W.attack * (A.ant * 0.2 - A.strike * 0.25) + S(t * 0.9) * 0.04, 25, 2.5, c.dt);
+  R.body.rotation.y = spring(sp, "byaw", sn.yaw * 0.3 * W.idle, 15, 3, c.dt);
+  c.root.position.z = W.attack * A.strike * 0.5;
+  // opblazen bij de aanval: zwelt op, en 'piept' (snelle trilling) voor hij uithaalt
+  const puff = 1 + spring(sp, "puff", W.attack * (A.ant * 0.45 + A.strike * 0.25) + S(t * 1.6) * 0.03 * W.idle, 120, 6, c.dt);
+  const squeak = W.attack * A.ant * S(t * 60) * 0.02 + (W.look * (t % 2.2 < 0.25 ? 1 : 0)) * S(t * 70) * 0.03;
+  R.torso.scale.set(puff + squeak, puff - squeak, 1 + (puff - 1) * 0.6);
+  // kop: draait met een piepende ruk
+  R.neck.rotation.y = spring(sp, "ny", sn.yaw * (W.look + W.idle * 0.5), 300, 12, c.dt);
+  R.neck.rotation.x = -0.75 + spring(sp, "nx", -0.2 * W.run + W.attack * (A.ant * -0.3 + A.strike * 0.4), 200, 10, c.dt);
+  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.look + W.idle), 300, 12, c.dt);
+  R.head.scale.setScalar(1 + (puff - 1) * 0.8);
+  const hj = jolt(c, "h", R.neck.rotation.y + R.head.rotation.z + R.body.position.y * 3);
+  R.ears.forEach((e, i) => e.rotation.x = -0.5 + spring(sp, "ear" + i, -hj * 0.03 + S(t * 3 + i) * 0.05, 90, 3, c.dt));
+  // pootjes: 'lopen' in de lucht (alsof hij zwemt); in rust bungelen ze
+  R.legs.forEach((L, i) => { const ph = p + (i % 2 ? Math.PI : 0) + (i > 1 ? Math.PI : 0);
+    L.lp.rotation.x = spring(sp, "lx" + i, S(ph) * (0.7 * W.walk + 1.0 * W.run + 0.4 * W.sneak) + W.attack * A.strike * (i < 2 ? -1.2 : 0.4) + 0.15 * W.idle * S(t * 1.3 + i), 120, 6, c.dt);
+    L.lp.rotation.z = L.x * spring(sp, "lz" + i, 0.15 + 0.1 * W.idle + W.attack * A.ant * 0.4, 80, 5, c.dt); });
+  R.tail.rotation.z = S(t * (W.idle ? 6 : 10)) * (0.4 + 0.3 * mv);
+  // touwtje hangt van de buik naar de vloer en sleept mee
+  c.root.updateMatrixWorld(true);
+  const a = new THREE.Vector3(0, -0.08, 0.35); R.torso.localToWorld(a); c.root.worldToLocal(a);
+  const fx = a.x + spring(sp, "sx", -S(p) * 0.1 * mv, 6, 1.5, c.dt), fz = a.z - 0.25 - 0.3 * mv, arr = R.string.geometry.attributes.position.array;
+  for (let i = 0; i <= 12; i++) { const k = i / 12, y = Math.max(0.005, a.y * (1 - k) - Math.sin(k * Math.PI) * 0.05), x = a.x + (fx - a.x) * k * k + S(t * 2 + k * 5) * 0.02 * k, z = a.z + (fz - a.z) * k * k; arr.set([x, y, z], i * 3); }
+  R.string.geometry.attributes.position.needsUpdate = true; R.string.geometry.computeBoundingSphere();
+}
+
+/* ======================= BEKKIE: opwindkonijn met bekkens (eigen idee) ======================= */
+function buildBekkie() {
+  const root = new THREE.Group(), R = {};
+  const F = fur("#cfc6b6", "#8a8072", "#efe8da", 3, 0.025), FI = fur("#e8b0b8", "#b07880", "#ffd0d8", 1, 0.012), VEST = cloth("#8a1414"), GD = new THREE.MeshStandardMaterial({ color: "#d4a93c", metalness: 1, roughness: 0.22 });
+  const BRASS = new THREE.MeshStandardMaterial({ color: "#c9a032", metalness: 1, roughness: 0.18 }), TT = new THREE.MeshPhysicalMaterial({ color: "#efe6cc", roughness: 0.25, clearcoat: 0.8 });
+  const hips = R.hips = pivot(root, 0, 0.62, 0); hips.add(M(SPH(0.2), F, 0, 0, -0.02, 1.1, 0.85, 1));
+  hips.add(M(SPH(0.07, 14), fur("#ffffff", "#ccc", "#fff", 1, 0.03), 0, 0.02, -0.2)); // staartje
+  const torso = R.torso = pivot(hips, 0, 0.04, 0);
+  torso.add(M(SPH(0.2), F, 0, 0.2, 0, 1, 1.25, 0.9)); torso.add(M(SPH(0.205), VEST, 0, 0.22, -0.005, 1.02, 1.2, 0.92));
+  torso.add(M(SPH(0.12, 20), F, 0, 0.2, 0.09, 0.8, 1.45, 0.75)); // buik zichtbaar tussen het vestje
+  for (let i = 0; i < 3; i++) torso.add(M(SPH(0.016, 8), GD, 0.07, 0.1 + i * 0.08, 0.17));
+  const key = R.key = pivot(torso, 0, 0.24, -0.2); key.add(rot(M(new THREE.CylinderGeometry(0.018, 0.018, 0.1, 8), GD, 0, 0, -0.05), "x", Math.PI / 2)); for (const s of [-1, 1]) key.add(rot(M(new THREE.TorusGeometry(0.045, 0.014, 8, 18), GD, s * 0.05, 0, -0.12), "y", Math.PI / 2));
+  // kop
+  const neck = R.neck = pivot(torso, 0, 0.44, 0), head = R.head = pivot(neck, 0, 0.12, 0);
+  head.add(M(SPH(0.16, 32), F, 0, 0, 0, 1, 0.95, 1));
+  const snout = pivot(head, 0, -0.05, 0.12); snout.add(M(SPH(0.075), F, -0.035, 0, 0, 1, 0.8, 1)); snout.add(M(SPH(0.075), F, 0.035, 0, 0, 1, 0.8, 1));
+  snout.add(M(SPH(0.025, 12), new THREE.MeshPhysicalMaterial({ color: "#c45d72", roughness: 0.2, clearcoat: 1 }), 0, 0.035, 0.065));
+  // grote voortanden (één afgebroken)
+  R.teeth = pivot(snout, 0, -0.04, 0.05); R.teeth.add(M(new THREE.BoxGeometry(0.028, 0.06, 0.012), TT, -0.016, -0.03, 0)); R.teeth.add(M(new THREE.BoxGeometry(0.028, 0.035, 0.012), TT, 0.016, -0.018, 0));
+  const jaw = R.jaw = pivot(snout, 0, -0.05, -0.02); jaw.add(M(SPH(0.05), F, 0, -0.02, 0.03, 1, 0.6, 1)); jaw.add(M(SPH(0.03), plastic("#2a0608"), 0, 0.0, 0.05, 1, 0.4, 1));
+  for (const s of [-1, 1]) { head.add(M(SPH(0.045, 24), new THREE.MeshPhysicalMaterial({ color: "#1a0606", roughness: 0.05, clearcoat: 1 }), s * 0.075, 0.04, 0.12, 1, 1.1, 0.7)); head.add(M(SPH(0.014, 8), glow("#ff6a10", 1.5), s * 0.075, 0.045, 0.152)); }
+  // lange oren: ketting, het rechteroor is geknakt
+  R.ears = [];
+  for (const s of [-1, 1]) { let pv = pivot(head, s * 0.07, 0.12, -0.02); pv.rotation.z = -s * 0.2; const segs = [];
+    for (let k = 0; k < 4; k++) { const sg = pivot(pv, 0, 0, 0); segs.push(sg); sg.add(M(SPH(0.06, 16), F, 0, 0.06, 0, 0.85, 1.25, 0.38)); sg.add(M(SPH(0.04, 12), FI, 0, 0.06, 0.018, 0.8, 1.2, 0.2)); pv = pivot(sg, 0, 0.12, 0); }
+    R.ears.push({ segs, s }); }
+  // armen met bekkens
+  R.cym = [];
+  for (const s of [-1, 1]) { const sh = R["sh" + s] = pivot(torso, s * 0.19, 0.36, 0); sh.add(M(SPH(0.06), VEST)); limb(sh, 0.05, 0.16, F);
+    const el = R["el" + s] = pivot(sh, 0, -0.22, 0); limb(el, 0.045, 0.14, F);
+    const hd = R["hd" + s] = pivot(el, 0, -0.2, 0); hd.add(M(SPH(0.05), F));
+    const cy = pivot(hd, 0, -0.02, 0); cy.rotation.z = s * Math.PI / 2; // bekken naar binnen gericht
+    const disc = new THREE.CylinderGeometry(0.16, 0.16, 0.012, 40); const pa = disc.attributes.position; for (let i = 0; i < pa.count; i++) { const r = Math.hypot(pa.getX(i), pa.getZ(i)); pa.setY(i, pa.getY(i) - (1 - r / 0.16) * 0.03 * 0 + (r < 0.05 ? 0.02 : 0)); } disc.computeVertexNormals();
+    cy.add(M(disc, BRASS, 0, -s * 0.03, 0)); cy.add(M(SPH(0.03, 10), BRASS, 0, -s * 0.045, 0)); R.cym.push(cy); }
+  // benen: lange konijnenvoeten
+  for (const s of [-1, 1]) { const hp = R["hip" + s] = pivot(hips, s * 0.11, -0.05, 0.02); hp.add(M(SPH(0.11), F, 0, -0.06, 0.03, 0.9, 1.1, 1.2));
+    const kn = R["kn" + s] = pivot(hp, 0, -0.2, 0.05); limb(kn, 0.05, 0.22, F);
+    const an = R["an" + s] = pivot(kn, 0, -0.3, 0); an.add(M(SPH(0.07, 16), F, 0, -0.02, 0.12, 0.85, 0.5, 2.1)); an.add(M(SPH(0.04, 10), FI, 0, -0.045, 0.2, 1, 0.3, 1.6)); }
+  return { root, R, height: 1.35, labels: { idle: "🥁 Bekkens slaan", look: "👀 Oren spitsen", walk: "🐇 Huppen", sneak: "🐾 Sluipen", run: "💨 Springen", attack: "😱 KLENG!" } };
+}
+function animBekkie(c, t, st, w) {
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak, A = atkCycle(t, 1.2);
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 1.1, run: 1.6, sneak: 0.6 }); const u = (c.cyc % 1), hopping = W.walk + W.run;
+  // opwinden: slaat steeds trager, valt stil, en schiet dan weer aan
+  const wind = (t % 8) / 8, slow = W.idle * (wind > 0.6 && wind < 0.92 ? (wind - 0.6) / 0.32 : 0), rewind = W.idle * (wind > 0.92 ? 1 : 0);
+  c.clap = (c.clap || 0) + c.dt * (2.6 * (1 - slow) + 6 * rewind) * W.idle; const clapP = Math.max(0, S(c.clap * Math.PI * 2));
+  R.key.rotation.z = (c.kr = (c.kr || 0) + c.dt * (1 + 3 * mv + 20 * rewind) * (1 - slow * 0.8));
+  // hupsen: ineengedoken → afzetten → zweven → landen
+  const air = hopping * (u > 0.25 && u < 0.75 ? S((u - 0.25) / 0.5 * Math.PI) : 0), crouch = hopping * (u < 0.25 ? S(u / 0.25 * Math.PI) : u > 0.75 ? S((u - 0.75) / 0.25 * Math.PI) : 0);
+  R.hips.position.y = 0.62 + air * (0.22 * W.walk + 0.4 * W.run) / Math.max(0.01, hopping) * hopping - crouch * 0.08 - 0.12 * W.sneak - slow * 0.06 + W.attack * (A.ant * -0.06 + A.strike * 0.12);
+  c.root.position.z = W.attack * A.strike * 0.3;
+  R.torso.rotation.x = 0.1 * W.sneak + air * 0.2 - crouch * 0.15 + slow * 0.4 + W.attack * (A.strike * 0.25) + spring(sp, "kick", -rewind * 0.4, 200, 6, c.dt);
+  R.torso.rotation.z = slow * 0.15;
+  const sn = snapper(c, "s", t, 0.6, 1.8, () => ({ yaw: rnd(-0.8, 0.8), tilt: rnd(-0.35, 0.35) }));
+  R.neck.rotation.y = spring(sp, "ny", sn.yaw * (W.look + W.idle * 0.3 + W.sneak * 0.5), 400, 18, c.dt);
+  R.neck.rotation.z = spring(sp, "nz", sn.tilt * (W.look + W.idle * 0.5) + slow * 0.4, 400, 18, c.dt);
+  R.neck.rotation.x = slow * 0.5 - W.attack * A.strike * 0.2 + crouch * 0.1;
+  // tanden klapperen bij elke klap en bij de aanval
+  const chat = W.attack * A.strike * Math.max(0, S(t * 40)) + W.idle * clapP * 0.4 + W.run * 0.3;
+  R.jaw.rotation.x = 0.05 + chat * 0.35;
+  // bekkens: in rust klappen ze tegen elkaar, bij lopen zwaaien ze, bij de aanval vlak voor je gezicht
+  const clash = W.attack * (A.strike > 0.3 ? Math.max(0, S(t * 18)) : 0);
+  for (const s of [-1, 1]) {
+    const open = W.idle * (1 - clapP) * (1 - slow * 0.5) + W.look * 0.5 + hopping * 0.6 + W.sneak * 0.3 + W.attack * (A.ant * 1 + (1 - clash) * A.strike * 0.4);
+    R["sh" + s].rotation.x = -0.9 * (W.idle + W.look) - 0.5 * hopping - 0.6 * W.sneak - W.attack * (1.2 + A.strike * 0.4) + slow * 0.6 + air * 0.4;
+    R["sh" + s].rotation.z = s * (0.15 + open * 0.75);
+    R["el" + s].rotation.x = -(0.6 * (W.idle + W.look) + 0.4 * hopping + 0.7 * W.sneak + W.attack * 0.4) + slow * 0.3;
+    R["el" + s].rotation.z = -s * open * 0.3;
+  }
+  // oren: ketting-fysica; spitsen bij rondkijken, het rechteroor blijft geknakt
+  const hj = jolt(c, "h", R.hips.position.y * 6 + R.neck.rotation.y + R.torso.rotation.x);
+  R.ears.forEach(({ segs, s }, i) => { const perk = W.look * 0.6 + W.attack * 0.4;
+    const rest = s > 0 ? [-0.1 * (1 - perk), 0.15 - perk * 0.1, 1.3 - perk * 0.6, 0.2] : [-0.05 * (1 - perk), 0.1, 0.08 + 0.2 * (1 - perk), 0.08];
+    chain(c, sp, "ear" + i, segs, rest.map(v => v + slow * 0.3), hj * 2 + air * 30, (R.neck.rotation.y + sn.tilt) * 20, 70, 3); });
+  for (const s of [-1, 1]) {
+    R["hip" + s].rotation.x = -crouch * 0.7 + air * 0.5 - 0.5 * W.sneak - 0.25 + slow * 0.2;
+    R["kn" + s].rotation.x = crouch * 1.0 + 0.5 + 0.6 * W.sneak - air * 0.4;
+    R["an" + s].rotation.x = -crouch * 0.4 - 0.25 + air * 0.6;
+  }
+}
+
 /* ======================= KNUF ======================= */
 function buildKnuf() {
   const root = new THREE.Group(), R = {}, F = fur("#6b4423", "#3e2511", "#9a6c46", 3, 0.03), MU = fur("#d9bf96", "#a88560", "#efe0c3", 2, 0.02);
@@ -1440,6 +1641,9 @@ export const CHARS3D = {
   draad: { naam: "Meester Draad", build: buildDraad, anim: animDraad },
   spin: { naam: "Naaldspin", build: buildSpin, anim: animSpin },
   mot: { naam: "Moeder Mot", build: buildMot, anim: animMot },
+  sok: { naam: "Sokkel", build: buildSok, anim: animSok },
+  ballon: { naam: "Ballonhond", build: buildBallon, anim: animBallon },
+  bekkie: { naam: "Bekkie", build: buildBekkie, anim: animBekkie },
   lola: { naam: "Dolly", build: buildLola, anim: animLola },
   dollylief: { naam: "Lieve Dolly", build: buildDollyLief, anim: animDollyLief },
   tin: { naam: "Tikkie", build: buildTin, anim: animTin },
