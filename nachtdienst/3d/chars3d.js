@@ -148,116 +148,128 @@ function atkCycle(t, P = 1.7) { const ap = (t % P) / P, ant = ap < 0.28 ? ease(a
 function jolt(c, key, v) { const k = "_j" + key, prev = c[k] === undefined ? v : c[k]; c[k] = v; return (v - prev) / Math.max(1e-3, c.dt); }
 
 
+function chain(c, sp, key, segs, rest, jx, jz, k, d, axis2 = "z") {
+  const n = segs.length; segs.forEach((sg, i) => { const f = (i + 1) / n;
+    sg.rotation.x = spring(sp, key + "x" + i, rest[i] - jx * (0.012 + 0.02 * f), k * (1.3 - f * 0.6), d, c.dt);
+    sg.rotation[axis2] = spring(sp, key + "z" + i, -jz * (0.012 + 0.02 * f), k * (1.3 - f * 0.6), d, c.dt); }); }
 /* ======================= MENEER MUIZEL (naar de schets: lang, mager, half blind, gehavend) ======================= */
 function buildMuis() {
   const root = new THREE.Group(), R = {};
-  const F = fur("#5b5762", "#2f2c35", "#8a8691", 3, 0.025), FB = fur("#d2c9bb", "#9b9284", "#ece5d8", 2, 0.02), STUF = fur("#f3efe6", "#d9d2c4", "#ffffff", 2, 0.03);
-  const GL = cloth("#e6dfd0", 0.85), SH = new THREE.MeshPhysicalMaterial({ map: grimeTex("#7d1a16", 1, 25), roughness: 0.4, clearcoat: 0.5 });
-  const JOINT = new THREE.MeshStandardMaterial({ map: grimeTex("#8f8a80", 1, 40), roughness: 0.55, metalness: 0.25 });
-  const THREAD = plastic("#15100d", 0.8), SCAR = plastic("#3a2a2e", 0.9);
-  const stitchX = (parent, x, y, z, s = 0.03, rz = 0) => { for (const a of [0.78, -0.78]) { const st = M(new THREE.CylinderGeometry(0.004, 0.004, s * 1.6, 5), THREAD, x, y, z); st.rotation.z = a + rz; parent.add(st); } };
-  const hips = R.hips = pivot(root, 0, 1.22, 0);
-  hips.add(M(SPH(0.15), F, 0, 0.02, 0, 1.3, 0.75, 0.9));
-  // lijf: lang en smal
-  const torso = R.torso = pivot(hips, 0, 0, 0);
-  torso.add(M(CAP(0.19, 0.55), F, 0, 0.38, 0, 1, 1, 0.75));
-  torso.add(M(SPH(0.14), FB, 0, 0.36, 0.09, 1, 1.6, 0.45));
-  // gestikte wond schuin over de borst (zoals in de schets: rij kruissteken)
-  const scar = M(new THREE.CylinderGeometry(0.008, 0.008, 0.42, 6), SCAR, -0.01, 0.42, 0.155); scar.rotation.z = 0.75; scar.rotation.x = -0.12; torso.add(scar);
-  for (let i = 0; i < 7; i++) stitchX(torso, -0.14 + i * 0.046, 0.28 + i * 0.042, 0.158 - Math.abs(i - 3) * 0.006, 0.028, 0.75);
-  // een tweede scheur waar vulling uitpuilt
-  torso.add(M(SPH(0.05), plastic("#1a1214", 0.9), 0.1, 0.18, 0.13, 1.2, 0.7, 0.3));
-  for (let i = 0; i < 5; i++) torso.add(M(SPH(0.026, 12), STUF, 0.1 + rnd(-0.03, 0.03), 0.18 + rnd(-0.02, 0.02), 0.145 + rnd(0, 0.02)));
-  // hoofd
-  const neck = R.neck = pivot(torso, 0, 0.76, 0); neck.add(M(SPH(0.06), JOINT));
-  const head = R.head = pivot(neck, 0, 0.2, 0);
-  head.add(M(SPH(0.27), F, 0, 0, 0, 1, 0.95, 0.9));
-  head.add(M(SPH(0.14), FB, 0, -0.07, 0.17, 1.25, 0.72, 0.85));
-  head.add(M(SPH(0.04), new THREE.MeshPhysicalMaterial({ color: "#c45d72", roughness: 0.25, clearcoat: 1 }), 0, -0.02, 0.29, 1.2, 0.85, 1));
-  // oren: groot en rond; het rechteroor is gescheurd en de vulling puilt eruit
-  for (const s of [-1, 1]) { const ear = pivot(head, s * 0.2, 0.2, -0.02); ear.rotation.z = -s * 0.3; R["ear" + s] = ear;
-    if (s < 0) { ear.add(M(SPH(0.17), F, 0, 0.12, 0, 1, 1, 0.22)); ear.add(M(SPH(0.12), plastic("#b9707e", 0.7), 0, 0.12, 0.03, 1, 1, 0.12)); }
-    else { // gescheurd: halve oorschelp met een hap eruit en vulling
-      ear.add(M(new THREE.SphereGeometry(0.17, 32, 24, 0, Math.PI * 1.25), F, 0, 0.12, 0, 1, 1, 0.22)); ear.add(M(new THREE.SphereGeometry(0.12, 24, 18, 0, Math.PI * 1.25), plastic("#b9707e", 0.7), 0, 0.12, 0.03, 1, 1, 0.12));
-      for (let i = 0; i < 9; i++) ear.add(M(SPH(rnd(0.025, 0.045), 12), STUF, rnd(-0.12, -0.02), 0.16 + rnd(-0.06, 0.1), rnd(-0.03, 0.04)));
-      stitchX(ear, 0.02, 0.0, 0.04, 0.025); } }
-  // ogen: links gloeiend rood, rechts dichtgenaaid met een kruis (half blind)
-  head.add(M(SPH(0.07), new THREE.MeshPhysicalMaterial({ color: "#0b0809", roughness: 0.08, clearcoat: 1 }), -0.1, 0.06, 0.21, 1, 1.1, 0.6));
-  const pup = R.pup = M(SPH(0.024, 12), glow("#ff2a1a", 4), -0.1, 0.06, 0.255); head.add(pup);
-  head.add(M(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 24), cloth("#2b2620", 0.9), 0.1, 0.06, 0.225, 1, 1, 1)).children; 
-  head.children[head.children.length - 1].rotation.x = Math.PI / 2;
-  stitchX(head, 0.1, 0.06, 0.24, 0.06); stitchX(head, 0.1, 0.06, 0.241, 0.06, 0.15);
-  // naad over het gezicht, van het blinde oog naar het voorhoofd
-  for (let i = 0; i < 5; i++) { const st = M(new THREE.CylinderGeometry(0.004, 0.004, 0.035, 5), THREAD, 0.12 + i * 0.012, 0.11 + i * 0.03, 0.2 - i * 0.025); st.rotation.z = Math.PI / 2 - 0.3; head.add(st); }
-  const brow = M(new THREE.BoxGeometry(0.11, 0.02, 0.03), plastic("#1d1a1f", 0.8), -0.1, 0.15, 0.22); brow.rotation.z = -0.35; head.add(brow); R.brow = brow;
-  for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const w = M(new THREE.CylinderGeometry(0.0025, 0.0025, 0.3, 4), plastic("#111"), s * 0.22, -0.05 - i * 0.022, 0.21); w.rotation.z = Math.PI / 2 + s * (0.12 - i * 0.13); head.add(w); }
-  // bek met rafelige tanden
-  const mouthIn = plastic("#2a070b", 0.9), TT = new THREE.MeshPhysicalMaterial({ map: grimeTex("#e2d6b0", 1, 30), roughness: 0.45, clearcoat: 0.4 });
-  head.add(M(SPH(0.12, 24), mouthIn, 0, -0.14, 0.17, 1.2, 0.45, 0.6)); teethRow(head, 10, 0.22, -0.115, 0.24, 0.055, true, TT);
-  const jaw = R.jaw = pivot(head, 0, -0.15, 0.15); jaw.add(M(SPH(0.11, 24), FB, 0, -0.04, 0.04, 1.05, 0.4, 0.75)); teethRow(jaw, 8, 0.18, 0.0, 0.09, 0.045, false, TT);
-  // armen: lang, met zichtbare kogelgewrichten (schouder, elleboog, pols), pluizige manchet en handschoen
+  const F = fur("#5b5762", "#2f2c35", "#8a8691", 3, 0.022), FB = fur("#d2c9bb", "#9b9284", "#ece5d8", 2, 0.016), STUF = fur("#f3efe6", "#d9d2c4", "#ffffff", 2, 0.03);
+  const GL = cloth("#e3dccc"), SH = new THREE.MeshPhysicalMaterial({ map: grimeTex("#7d1a16", 1, 25), roughness: 0.35, clearcoat: 0.6 }), SOLE = plastic("#1b1210", 0.9);
+  const JOINT = new THREE.MeshStandardMaterial({ map: grimeTex("#6f6a62", 1, 40), roughness: 0.45, metalness: 0.6 });
+  const THREAD = plastic("#15100d", 0.8), PINK = new THREE.MeshPhysicalMaterial({ color: "#b56a78", roughness: 0.5, sheen: 0.6, sheenColor: new THREE.Color("#ffb0c0") });
+  const TT = new THREE.MeshPhysicalMaterial({ map: grimeTex("#e2d6b0", 1, 30), roughness: 0.35, clearcoat: 0.5 }), MOUTH = plastic("#25060a", 0.9);
+  const stitchX = (p, x, y, z, s = 0.03, rz = 0) => { for (const a of [0.78, -0.78]) { const st = M(new THREE.CylinderGeometry(0.004, 0.004, s * 1.6, 5), THREAD, x, y, z); st.rotation.z = a + rz; p.add(st); } };
+  // ---- bekken en lijf ----
+  const hips = R.hips = pivot(root, 0, 1.16, 0); hips.add(M(SPH(0.15), F, 0, 0, 0, 1.25, 0.8, 0.95));
+  const torso = R.torso = pivot(hips, 0, 0.05, 0);
+  const spine = R.spine = pivot(torso, 0, 0.18, 0); spine.add(M(CAP(0.12, 0.16), F, 0, 0.02, 0, 1, 1, 0.8)); spine.add(M(SPH(0.05), JOINT, 0, -0.12, -0.06));
+  const chest = R.chest = pivot(spine, 0, 0.2, 0);
+  chest.add(M(SPH(0.2), F, 0, 0.12, 0, 1.08, 1.15, 0.78)); chest.add(M(SPH(0.15), FB, 0, 0.1, 0.07, 0.95, 1.2, 0.55));
+  // gestikte wond schuin over de borst
+  { const scar = M(new THREE.CylinderGeometry(0.007, 0.007, 0.36, 6), plastic("#3a2a2e", 0.9), 0, 0.1, 0.155); scar.rotation.z = 0.8; scar.rotation.x = -0.15; chest.add(scar); for (let i = 0; i < 7; i++) stitchX(chest, -0.13 + i * 0.043, -0.02 + i * 0.04, 0.152 - Math.abs(i - 3) * 0.008, 0.024, 0.8); }
+  // scheur met puilende vulling
+  chest.add(M(SPH(0.05), plastic("#1a1214", 0.9), 0.1, -0.02, 0.12, 1.2, 0.8, 0.35));
+  R.stuff = []; for (let i = 0; i < 7; i++) { const s = M(SPH(rnd(0.02, 0.032), 12), STUF, 0.1 + rnd(-0.035, 0.035), -0.02 + rnd(-0.025, 0.025), 0.135 + rnd(0, 0.025)); chest.add(s); R.stuff.push(s); }
+  // ---- hoofd: muizenschedel met snuit ----
+  const neck = R.neck = pivot(chest, 0, 0.36, -0.01); neck.add(M(SPH(0.055), JOINT)); neck.add(M(CAP(0.045, 0.08), F, 0, 0.06, 0));
+  const head = R.head = pivot(neck, 0, 0.17, 0.02);
+  head.add(M(SPH(0.21, 40), F, 0, 0.02, 0, 1, 0.95, 1));
+  const snout = pivot(head, 0, -0.08, 0.15); snout.add(M(SPH(0.13, 32), FB, 0, 0, 0.04, 0.8, 0.6, 1.2));
+  snout.add(M(SPH(0.028, 20), new THREE.MeshPhysicalMaterial({ color: "#c45d72", roughness: 0.2, clearcoat: 1 }), 0, 0.03, 0.19, 1.2, 0.9, 1));
+  snout.add(M(SPH(0.1, 24), MOUTH, 0, -0.06, 0.07, 0.95, 0.4, 1)); teethRow(snout, 9, 0.17, -0.05, 0.15, 0.05, true, TT);
+  const jaw = R.jaw = pivot(snout, 0, -0.07, -0.02); jaw.add(M(SPH(0.1, 24), FB, 0, -0.02, 0.09, 0.85, 0.35, 1.05)); teethRow(jaw, 7, 0.14, 0.0, 0.16, 0.04, false, TT);
+  // linkeroog: glas met rode gloed; rechteroog: dichtgenaaide knoop
+  head.add(M(SPH(0.058, 24), new THREE.MeshPhysicalMaterial({ color: "#0a0708", roughness: 0.05, clearcoat: 1 }), -0.09, 0.075, 0.165, 1, 1.05, 0.7));
+  const pup = R.pup = M(SPH(0.02, 12), glow("#ff2a1a", 4), -0.09, 0.077, 0.205); head.add(pup);
+  head.add(rot(M(new THREE.CylinderGeometry(0.05, 0.05, 0.016, 24), cloth("#2b2620"), 0.09, 0.075, 0.18), "x", Math.PI / 2 - 0.3));
+  stitchX(head, 0.09, 0.075, 0.19, 0.05);
+  for (let i = 0; i < 5; i++) { const st = M(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 5), THREAD, 0.1 + i * 0.012, 0.1 + i * 0.028, 0.17 - i * 0.025); st.rotation.z = Math.PI / 2 - 0.3; head.add(st); }
+  const brow = R.brow = M(new THREE.BoxGeometry(0.09, 0.018, 0.025), F, -0.09, 0.145, 0.16); brow.rotation.z = -0.3; head.add(brow);
+  // snorharen (veren na)
+  R.whisk = []; for (const s of [-1, 1]) for (let i = 0; i < 3; i++) { const wp = pivot(snout, s * 0.09, 0.0 - i * 0.02, 0.16); wp.add(rot(M(new THREE.CylinderGeometry(0.002, 0.0012, 0.26, 4), plastic("#111"), s * 0.13, 0, 0), "z", Math.PI / 2)); wp.rotation.z = s * (0.15 - i * 0.14); wp.userData.rz = wp.rotation.z; wp.rotation.y = -s * 0.35; R.whisk.push(wp); }
+  // oren: groot en rond; rechteroor gescheurd met vulling
+  for (const s of [-1, 1]) { const ear = R["ear" + s] = pivot(head, s * 0.17, 0.17, -0.02); ear.rotation.z = -s * 0.35;
+    const full = s < 0, th = full ? Math.PI * 2 : Math.PI * 1.35;
+    ear.add(rot(M(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 36, 1, false, 0, th), F, 0, 0.13, 0), "x", Math.PI / 2));
+    ear.add(rot(M(new THREE.CylinderGeometry(0.115, 0.115, 0.01, 30, 1, false, 0, th), PINK, 0, 0.13, 0.014), "x", Math.PI / 2));
+    if (!full) { for (let i = 0; i < 9; i++) ear.add(M(SPH(rnd(0.022, 0.04), 12), STUF, rnd(0.03, 0.12), 0.13 + rnd(-0.11, 0.0), rnd(-0.02, 0.03))); stitchX(ear, -0.06, 0.06, 0.02, 0.022); } }
+  // ---- armen: lang, kogelgewrichten, pluizige manchet, handschoen ----
   for (const s of [-1, 1]) {
-    const sh = R["sh" + s] = pivot(torso, s * 0.22, 0.68, 0); sh.add(M(SPH(0.075), JOINT)); limb(sh, 0.05, 0.5, F);
-    const el = R["el" + s] = pivot(sh, 0, -0.62, 0); el.add(M(SPH(0.06), JOINT)); limb(el, 0.045, 0.46, F);
-    const wr = R["wr" + s] = pivot(el, 0, -0.58, 0);
-    wr.add(M(new THREE.TorusGeometry(0.06, 0.035, 12, 24), STUF, 0, 0.03, 0)).children; wr.children[wr.children.length - 1].rotation.x = Math.PI / 2;
-    wr.add(M(SPH(0.04), JOINT, 0, 0, 0));
-    wr.add(M(SPH(0.085), GL, 0, -0.07, 0, 1, 0.9, 0.62));
-    for (let f = 0; f < 4; f++) { const fp = pivot(wr, (f - 1.5) * 0.04, -0.14, 0.008); fp.rotation.x = 0.25; const L = 0.075 + (f === 1 || f === 2 ? 0.02 : 0); limb(fp, 0.02, L, GL); fp.add(rot(M(new THREE.ConeGeometry(0.009, 0.035, 6), TT, 0, -L - 0.035, 0.005), "x", Math.PI)); R["f" + s + f] = fp; }
-    const th = pivot(wr, -s * 0.065, -0.07, 0.03); th.rotation.z = s * 0.8; limb(th, 0.022, 0.055, GL);
+    const sh = R["sh" + s] = pivot(chest, s * 0.21, 0.27, 0); sh.add(M(SPH(0.07), JOINT)); limb(sh, 0.048, 0.46, F);
+    const el = R["el" + s] = pivot(sh, 0, -0.58, 0); el.add(M(SPH(0.058), JOINT)); limb(el, 0.043, 0.42, F);
+    const wr = R["wr" + s] = pivot(el, 0, -0.54, 0);
+    for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; wr.add(M(SPH(0.034, 12), STUF, C(a) * 0.055, 0.03, S(a) * 0.05)); }
+    wr.add(M(SPH(0.038), JOINT)); wr.add(M(SPH(0.08, 24), GL, 0, -0.07, 0, 1, 0.95, 0.6));
+    R["fing" + s] = [];
+    for (let f = 0; f < 4; f++) { let pv = pivot(wr, (f - 1.5) * 0.04, -0.13, 0.008); const L = [0.05, 0.045].map(v => v * (f === 1 || f === 2 ? 1.2 : 1)), segs = [];
+      for (let k = 0; k < 2; k++) { const sg = pivot(pv, 0, 0, 0); segs.push(sg); sg.add(M(CAP(0.019 - k * 0.002, L[k], 8), GL, 0, -L[k] / 2 - 0.01, 0)); pv = pivot(sg, 0, -L[k] - 0.02, 0); }
+      pv.add(rot(M(new THREE.ConeGeometry(0.008, 0.035, 6), TT, 0, -0.012, 0.004), "x", Math.PI)); R["fing" + s].push(segs); }
+    const th = R["th" + s] = pivot(wr, -s * 0.065, -0.07, 0.03); th.rotation.z = s * 0.8; limb(th, 0.02, 0.05, GL);
   }
-  // benen: lang en dun met kogelgewrichten, kleine schoenen
+  // ---- benen: lang en dun, grote schoenen ----
   for (const s of [-1, 1]) {
-    const hp = R["hip" + s] = pivot(hips, s * 0.11, 0, 0); hp.add(M(SPH(0.07), JOINT)); limb(hp, 0.06, 0.46, F);
-    const kn = R["kn" + s] = pivot(hp, 0, -0.58, 0); kn.add(M(SPH(0.065), JOINT)); limb(kn, 0.052, 0.44, F);
-    const an = R["an" + s] = pivot(kn, 0, -0.56, 0); an.add(M(SPH(0.045), JOINT));
-    an.add(M(SPH(0.11), SH, 0, -0.05, 0.05, 0.9, 0.6, 1.4)); an.add(M(new THREE.CylinderGeometry(0.11, 0.11, 0.025, 24), plastic("#1b1210", 0.9), 0, -0.1, 0.05, 0.9, 1, 1.4));
+    const hp = R["hip" + s] = pivot(hips, s * 0.11, -0.02, 0); hp.add(M(SPH(0.068), JOINT)); limb(hp, 0.058, 0.44, F);
+    const kn = R["kn" + s] = pivot(hp, 0, -0.56, 0); kn.add(M(SPH(0.062), JOINT)); limb(kn, 0.05, 0.42, F);
+    const an = R["an" + s] = pivot(kn, 0, -0.54, 0); an.add(M(SPH(0.045), JOINT));
+    an.add(M(SPH(0.11, 28), SH, 0, -0.05, 0.06, 0.9, 0.62, 1.45)); an.add(M(new THREE.CylinderGeometry(0.105, 0.11, 0.025, 28), SOLE, 0, -0.1, 0.06, 0.9, 1, 1.45));
+    an.add(M(SPH(0.03, 10), plastic("#e9e1cf", 0.6), 0, -0.01, 0.17)); // knoopje op de neus
   }
-  // linkerbeen beschadigd: verband
-  for (let i = 0; i < 4; i++) { const b = M(new THREE.TorusGeometry(0.058, 0.012, 6, 20), cloth("#d8cfb8", 0.9), 0, -0.12 - i * 0.05, 0); b.rotation.x = Math.PI / 2 + rnd(-0.2, 0.2); R["kn-1"].add(b); }
-  return { root, R, height: 2.5 };
+  for (let i = 0; i < 4; i++) { const b = M(new THREE.TorusGeometry(0.056, 0.011, 6, 20), cloth("#d8cfb8"), 0, -0.12 - i * 0.05, 0); b.rotation.x = Math.PI / 2 + rnd(-0.2, 0.2); R["kn-1"].add(b); }
+  // ---- staart: lange ketting ----
+  R.tail = []; let tp = pivot(hips, 0, -0.02, -0.14);
+  for (let i = 0; i < 16; i++) { const L = 0.085, r = 0.026 - i * 0.0013; const sg = pivot(tp, 0, 0, 0); sg.add(rot(M(CAP(r, L, 8), i < 2 ? F : PINK, 0, 0, -L / 2), "x", Math.PI / 2)); R.tail.push(sg); tp = pivot(sg, 0, 0, -L); }
+  return { root, R, height: 2.45, labels: { idle: "😐 Loeren", look: "👀 Snuffelen", walk: "🦯 Mank lopen", sneak: "🐾 Sluipen", run: "🏃 Rennen", attack: "😱 Aanval" } };
 }
 function animMuis(c, t, st, w) {
   const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
-  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.75, run: 1.25, sneak: 0.5 }); const ph0 = c.cyc * Math.PI * 2, p = ph0 + 0.45 * S(ph0);
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.72, run: 1.25, sneak: 0.48 }); const ph0 = c.cyc * Math.PI * 2, p = ph0 + 0.45 * S(ph0);
   const onBad = Math.max(0, S(p + Math.PI)), A = atkCycle(t, 1.8), breath = S(t * 1.7);
-  const sn = snapper(c, "s", t, 0.9, 2.6, () => ({ tilt: rnd(-0.55, 0.55), yaw: rnd(-0.8, 0.8), jaw: Math.random() < 0.35 ? rnd(0.1, 0.35) : 0.04, ear: rnd(-0.3, 0.3), hand: Math.random() < 0.4 ? 1 : 0 }));
-  // lijf: zakt door op het gewonde been, hijgt
-  R.hips.position.y = 1.22 - 0.13 * W.sneak - 0.05 * W.run - onBad * 0.08 * mv + Math.abs(S(p)) * 0.03 * mv + breath * 0.008 * (W.idle + W.look) - A.ant * 0.12 * W.attack;
-  R.hips.rotation.z = -onBad * 0.13 * mv + 0.06 * W.idle;
-  c.root.position.z = W.attack * (A.strike * 0.4 - A.ant * 0.08);
-  R.torso.rotation.x = 0.08 * W.walk + 0.38 * W.run + 0.48 * W.sneak + W.attack * (0.25 + A.ant * 0.25 + A.strike * 0.35) + breath * 0.02 + 0.06 * W.idle;
-  R.torso.rotation.z = onBad * 0.11 * mv - 0.05 * W.idle + breath * 0.01;
-  R.torso.rotation.y = S(p) * 0.1 * mv + W.attack * A.ant * 0.25;
-  // hoofd: schokt naar nieuwe standen (veer), draait zijn goede oog naar geluid, snuffelt
+  const sn = snapper(c, "s", t, 0.9, 2.6, () => ({ tilt: rnd(-0.45, 0.45), yaw: rnd(-0.7, 0.7), jaw: Math.random() < 0.35 ? rnd(0.1, 0.3) : 0.03, hand: Math.random() < 0.4 ? 1 : 0 }));
   const tilt = spring(sp, "tilt", sn.tilt, 420, 24, c.dt), yaw = spring(sp, "yaw", sn.yaw, 420, 24, c.dt);
-  const sniff = (W.idle + W.sneak) * Math.max(0, S(t * 11)) * (S(t * 0.7) > 0.3 ? 0.05 : 0);
-  R.neck.rotation.z = W.idle * (0.2 + tilt * 0.6) + W.look * (0.45 + tilt * 0.4) + W.walk * (0.12 + tilt * 0.2) + W.sneak * 0.35 + W.attack * (A.ant * 0.5 + A.strike * 0.15) + W.run * S(t * 27) * 0.04;
-  R.neck.rotation.y = W.idle * (yaw * 0.6 - 0.2) + W.look * (S(t * 0.45) * 1.3 + yaw * 0.3) + W.walk * yaw * 0.2 - S(p) * 0.08 * mv;
-  R.neck.rotation.x = -0.1 * W.run - 0.45 * W.sneak + W.idle * 0.08 + sniff - W.attack * (A.ant * 0.1 + A.strike * 0.35);
-  R.jaw.rotation.x = Math.max(0, W.idle * (sn.jaw + Math.max(0, S(t * 13)) * sn.jaw * 0.4) + W.look * 0.08 + W.run * (0.3 + 0.1 * S(t * 16)) + W.sneak * (0.05 + sniff * 3) + W.walk * 0.06 + W.attack * (A.ant * 0.15 + A.strike * (0.75 + 0.12 * S(t * 34)))) ;
-  // oren zwiepen na bij elke schok
-  const hj = jolt(c, "head", R.neck.rotation.z + R.torso.rotation.z);
-  R["ear1"].rotation.x = spring(sp, "e1", sn.ear * 0.4 - hj * 0.02 + S(p * 2) * 0.12 * mv, 160, 9, c.dt); R["ear-1"].rotation.x = spring(sp, "e2", -sn.ear * 0.3 + hj * 0.015 + S(p * 2 + 1) * 0.1 * mv, 140, 8, c.dt);
-  R["ear1"].rotation.z = -0.3 + spring(sp, "e1z", -hj * 0.012, 120, 7, c.dt); R["ear-1"].rotation.z = 0.3 + spring(sp, "e2z", -hj * 0.01, 120, 7, c.dt);
-  const tj = jolt(c, "torso", R.torso.rotation.x + R.hips.rotation.z);
+  // lijf: zakt door op het gewonde been, hijgt, ruggengraat krom
+  R.hips.position.y = 1.16 - 0.14 * W.sneak - 0.05 * W.run - onBad * 0.07 * mv + Math.abs(S(p)) * 0.03 * mv + breath * 0.006 * (W.idle + W.look) - A.ant * 0.12 * W.attack;
+  R.hips.rotation.z = -onBad * 0.12 * mv + 0.05 * W.idle;
+  c.root.position.z = W.attack * (A.strike * 0.4 - A.ant * 0.08);
+  const bend = 0.04 * W.walk + 0.2 * W.run + 0.25 * W.sneak + W.attack * (0.12 + A.ant * 0.12 + A.strike * 0.18) + 0.08 * W.idle;
+  R.torso.rotation.x = bend * 0.6 + breath * 0.01; R.spine.rotation.x = bend * 0.5; R.chest.rotation.x = bend * 0.5 + breath * 0.015;
+  R.torso.rotation.z = onBad * 0.1 * mv - 0.04 * W.idle; R.chest.rotation.z = -R.torso.rotation.z * 0.5 + breath * 0.01;
+  R.torso.rotation.y = S(p) * 0.09 * mv + W.attack * A.ant * 0.2;
+  R.chest.scale.set(1 + breath * 0.02, 1 + breath * 0.012, 1 + breath * 0.025);
+  // hoofd: schokt; draait zijn goede (linker)oog naar je toe; snuffelt
+  const sniff = (W.look + W.sneak * 0.5) * (Math.max(0, S(t * 13)) * 0.04);
+  R.neck.rotation.z = W.idle * (0.18 + tilt * 0.5) + W.look * (0.4 + tilt * 0.3) + W.walk * (0.1 + tilt * 0.15) + W.sneak * 0.25 + W.attack * (A.ant * 0.35) + W.run * S(t * 27) * 0.04;
+  R.neck.rotation.y = W.idle * (yaw * 0.5 + 0.25) + W.look * (S(t * 0.5) * 1.1 + yaw * 0.2) + W.walk * yaw * 0.2 - S(p) * 0.06 * mv;
+  R.neck.rotation.x = -bend * 0.9 + W.idle * 0.05 + sniff * 3 - W.attack * A.strike * 0.2;
+  R.jaw.rotation.x = Math.max(0, W.idle * sn.jaw + W.look * Math.max(0, S(t * 13)) * 0.08 + W.run * (0.3 + 0.1 * S(t * 16)) + W.sneak * 0.05 + W.walk * 0.04 + W.attack * (A.ant * 0.12 + A.strike * (0.7 + 0.1 * S(t * 34))));
+  R.brow.rotation.z = -0.3 - W.attack * 0.35;
+  const hj = jolt(c, "head", R.neck.rotation.z + R.neck.rotation.y * 0.5 + R.chest.rotation.x), bj = jolt(c, "body", R.hips.position.y * 6 + R.hips.rotation.z);
+  for (const s of [-1, 1]) R["ear" + s].rotation.x = spring(sp, "ex" + s, -hj * 0.02 - bj * 0.01 + S(p * 2 + s) * 0.08 * mv, 150, 8, c.dt);
+  R["ear1"].rotation.z = -0.35 + spring(sp, "ez1", -hj * 0.015, 110, 6, c.dt); R["ear-1"].rotation.z = 0.35 + spring(sp, "ez2", -hj * 0.012, 110, 6, c.dt);
+  R.whisk.forEach((wp, i) => wp.rotation.z = wp.userData.rz + spring(sp, "wh" + i, -hj * 0.02 + sniff * (i % 2 ? 2 : -2), 260, 6, c.dt));
+  R.stuff.forEach((s, i) => s.position.y = -0.02 + (i % 3 - 1) * 0.02 + breath * 0.004);
   for (const s of [-1, 1]) {
     const ph = p + (s > 0 ? 0 : Math.PI), bad = s < 0;
-    R["hip" + s].rotation.x = -S(ph) * (bad ? 0.3 : 0.5) * (W.walk + W.run * 1.4) - 0.5 * W.sneak - W.attack * (s > 0 ? A.strike * 0.5 : -A.strike * 0.2) + W.attack * A.ant * 0.35;
+    R["hip" + s].rotation.x = -S(ph) * (bad ? 0.3 : 0.5) * (W.walk + W.run * 1.4) - 0.5 * W.sneak - W.attack * (s > 0 ? A.strike * 0.5 : -A.strike * 0.2) + W.attack * A.ant * 0.35 + bend * 0.3;
     R["kn" + s].rotation.x = (bad ? 0.12 : Math.max(0, C(ph)) * (0.8 * W.walk + 1.3 * W.run + 0.6 * W.sneak)) + 0.6 * W.sneak + W.attack * A.ant * 0.6;
-    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.25 * mv - (bad ? 0.25 * mv : 0) - W.attack * A.ant * 0.3;
-    // linkerarm: slap, slingert echt na (veer); rechterarm: grijpt en klauwt
-    if (s < 0) {
-      R["sh-1"].rotation.x = spring(sp, "dangle", -tj * 0.05 + W.attack * (-1.1 * A.strike) - W.sneak * 0.3 - W.run * 0.4, 30, 3.2, c.dt);
-      R["sh-1"].rotation.z = -0.1 + spring(sp, "danglez", -R.hips.rotation.z * 1.2 - R.torso.rotation.z, 26, 3, c.dt);
-      R["el-1"].rotation.x = -0.08 - spring(sp, "dangleE", Math.max(0, -tj * 0.02), 40, 4, c.dt);
+    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.25 * mv - (bad ? 0.25 * mv : 0) - W.attack * A.ant * 0.3 - bend * 0.2;
+    if (s < 0) { // slappe arm slingert na
+      R["sh-1"].rotation.x = spring(sp, "dangle", -bj * 0.04 + bend * 0.6 - W.attack * 1.1 * A.strike - W.sneak * 0.3 - W.run * 0.4, 30, 3.2, c.dt);
+      R["sh-1"].rotation.z = -0.08 + spring(sp, "danglez", -R.hips.rotation.z * 1.2 - R.torso.rotation.z, 26, 3, c.dt);
+      R["el-1"].rotation.x = -0.1 - spring(sp, "dangleE", Math.max(0, -bj * 0.02), 40, 4, c.dt);
     } else {
-      R["sh1"].rotation.x = S(ph) * (0.35 * W.walk + 0.9 * W.run) - W.sneak * 0.75 - W.idle * sn.hand * 0.4 - W.look * 0.2 - W.attack * (A.ant * 0.6 + A.strike * 1.8);
-      R["sh1"].rotation.z = 0.08 + W.attack * (A.ant * 0.5) + 0.03 * S(t * 1.6);
+      R["sh1"].rotation.x = S(ph) * (0.35 * W.walk + 0.9 * W.run) - W.sneak * 0.75 - W.idle * sn.hand * 0.4 - W.look * 0.2 - W.attack * (A.ant * 0.6 + A.strike * 1.8) + bend * 0.5;
+      R["sh1"].rotation.z = 0.08 + W.attack * A.ant * 0.5 + 0.03 * S(t * 1.6);
       R["el1"].rotation.x = -(0.15 + 0.3 * W.run + 0.55 * W.sneak + W.idle * sn.hand * 0.9 + W.attack * (A.ant * 1.1 + A.strike * 0.1) + Math.max(0, S(ph)) * 0.25 * W.walk);
     }
-    for (let f = 0; f < 4; f++) { const tw = Math.max(0, S(t * 2.1 + f * 1.3 + s)) ** 6; R["f" + s + f].rotation.x = 0.25 + (s > 0 ? (0.6 * tw * (W.idle + W.look) + W.sneak * (0.5 + 0.4 * S(t * 3 + f)) + W.attack * (A.ant * 1.2 + A.hit * 0.2)) : 0.15); }
+    R["wr" + s].rotation.x = s > 0 ? W.sneak * 0.4 + W.attack * A.ant * 0.3 : spring(sp, "wrd", -bj * 0.02, 60, 4, c.dt);
+    R["fing" + s].forEach((segs, f) => { const tw = Math.max(0, S(t * 2.1 + f * 1.3 + s)) ** 6; const curl = 0.2 + (s > 0 ? (0.6 * tw * (W.idle + W.look) + W.sneak * (0.5 + 0.4 * S(t * 3 + f)) + W.attack * (A.ant * 1.0 - A.hit * 0.3)) : 0.35); segs[0].rotation.x = curl; segs[1].rotation.x = curl * 1.3; segs[0].rotation.z = (f - 1.5) * (0.05 + 0.15 * W.attack * A.strike); });
   }
+  // staart sleept over de grond en zwiept na
+  const tj = jolt(c, "tail", R.hips.rotation.z * 2 + R.torso.rotation.y * 2 + S(p) * mv * 0.3);
+  const rest = R.tail.map((_, i) => i === 0 ? -0.95 - bend * 0.3 : 0.075 + S(t * 1.1 - i * 0.5) * 0.04 * (1 + W.look));
+  chain(c, sp, "tail", R.tail, rest, bj * 2, tj * 3 + S(t * 0.9) * 2 * W.idle, 60, 4, "y");
   R.pup.material.emissiveIntensity = 2.5 + 3 * W.attack * A.strike + S(t * 7) * 0.5 + W.look * 1;
 }
 
@@ -335,66 +347,61 @@ function ik2(sy, sz, ty, tz, L1, L2, bendBack) {
 // voetstap-cyclus: op de grond schuift het steunpunt naar achteren, daarna tilt het en zwaait naar voren
 function stepCycle(u, a, lift) { u -= Math.floor(u); if (u < 0.62) return [0, a - 2 * a * u / 0.62]; const s = (u - 0.62) / 0.38; return [lift * Math.sin(Math.PI * s), -a + 2 * a * (s * s * (3 - 2 * s))]; }
 function animBurnerd(c, t, st, w) {
-  // Burnerd kan niet staan: zijn benen zijn kapot. Hij ligt op zijn buik/heupen, steunt op zijn armen
-  // en trekt zich met zijn handen vooruit; zijn benen en voeten slepen slap over de vloer achter hem aan.
-  const R = c.R, W = w, mix = (o) => W.idle * o.idle + W.look * o.look + W.walk * o.walk + W.sneak * o.sneak + W.run * o.run + W.attack * o.attack;
-  const H = mix({ idle: 0.15, look: 0.2, walk: 0.19, sneak: 0.13, run: 0.21, attack: 0.24 });     // heuphoogte (bijna op de grond)
-  const P = mix({ idle: 1.42, look: 0.98, walk: 1.18, sneak: 1.38, run: 1.12, attack: 0.9 });      // hoe ver het bovenlijf voorover ligt
-  const stride = mix({ idle: 0, look: 0, walk: 0.24, sneak: 0.3, run: 0.32, attack: 0 });
-  const lift = mix({ idle: 0, look: 0, walk: 0.12, sneak: 0.05, run: 0.18, attack: 0 });
-  const rate = mix({ idle: 0, look: 0, walk: 0.5, sneak: 0.3, run: 1.05, attack: 0 });
-  const reach = mix({ idle: 0.38, look: 0.06, walk: 0.2, sneak: 0.38, run: 0.22, attack: 0.3 });
-  const headUp = mix({ idle: 0.1, look: 0.6, walk: 0.3, sneak: 0.1, run: 0.15, attack: 0.75 });
-  const spread = mix({ idle: 0.4, look: 0.22, walk: 0.28, sneak: 0.45, run: 0.25, attack: 0.3 });
-  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc, mv = W.walk + W.run + W.sneak;
-  const ap = (t % 1.8) / 1.8, lunge = W.attack * (ap < 0.35 ? -0.1 * (ap / 0.35) : ap < 0.55 ? -0.1 + 0.5 * ((ap - 0.35) / 0.2) : 0.4 * (1 - (ap - 0.55) / 0.45));
-  const breath = Math.sin(t * (W.idle > 0.5 ? 2.8 : 1.8));
-  // bij elke armhaal schiet het lijf een stukje naar voren en zakt het iets terug
+  const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  // houding: liggend op zijn onderarmen met het hoofd omhoog (sfinx) ↔ trekken met de armen
+  const H = mix({ idle: 0.22, look: 0.26, walk: 0.2, sneak: 0.13, run: 0.22, attack: 0.3 });
+  const P = mix({ idle: 1.2, look: 0.95, walk: 1.18, sneak: 1.38, run: 1.12, attack: 0.85 });
+  const stride = mix({ walk: 0.24, sneak: 0.3, run: 0.32 }), lift = mix({ walk: 0.12, sneak: 0.05, run: 0.18 }), rate = mix({ walk: 0.5, sneak: 0.3, run: 1.05 });
+  const reach = mix({ idle: 0.3, look: 0.12, walk: 0.2, sneak: 0.38, run: 0.22, attack: 0.3 }), headUp = mix({ idle: 0.75, look: 0.8, walk: 0.35, sneak: 0.1, run: 0.2, attack: 0.85 }), spread = mix({ idle: 0.35, look: 0.25, walk: 0.28, sneak: 0.45, run: 0.25, attack: 0.3 });
+  c.cyc = (c.cyc || 0) + c.dt * rate; const u = c.cyc, A = atkCycle(t, 1.8), breath = Math.sin(t * (W.idle > 0.5 ? 2.6 : 1.8));
+  const sn = snapper(c, "s", t, 0.8, 2.4, () => ({ tw: rnd(-0.6, 0.6), tl: rnd(-0.4, 0.4), flinch: Math.random() < 0.25 ? 1 : 0, cough: Math.random() < 0.25 ? 1 : 0 }));
+  const snap = spring(sp, "tw", sn.tw, 450, 22, c.dt), tl = spring(sp, "tl", sn.tl, 450, 22, c.dt);
   const pull = Math.max(0, Math.sin(u * Math.PI * 4)) * mv;
-  c.root.position.z = lunge + (pull - 0.5 * mv) * 0.06 * stride / 0.25;
-  R.hips.position.y = H + pull * 0.015 + breath * 0.006 * W.idle;
-  R.hips.rotation.x = 0; R.hips.rotation.z = Math.sin(u * Math.PI * 2) * 0.08 * mv; R.hips.rotation.y = Math.sin(u * Math.PI * 2) * 0.12 * mv;
-  const Pt = P - Math.max(0, lunge) * 0.6 + breath * 0.02 * (W.idle + W.look) - pull * 0.05;
+  c.root.position.z = W.attack * (A.strike * 0.45 - A.ant * 0.08) + (pull - 0.5 * mv) * 0.06 * stride / 0.25;
+  const cough = sn.cough * W.idle * Math.max(0, S(t * 14)) * (t % 2.4 < 0.6 ? 1 : 0);
+  R.hips.position.y = H + pull * 0.015 + breath * 0.006 * W.idle + W.attack * A.ant * 0.05;
+  R.hips.rotation.z = Math.sin(u * Math.PI * 2) * 0.08 * mv; R.hips.rotation.y = Math.sin(u * Math.PI * 2) * 0.12 * mv;
+  const Pt = P - W.attack * (A.ant * -0.1 + A.strike * 0.35) + breath * 0.02 * (W.idle + W.look) - pull * 0.05 + cough * 0.06;
   R.torso.rotation.x = Pt; R.torso.rotation.z = -Math.sin(u * Math.PI * 2) * 0.12 * mv; R.torso.rotation.y = -Math.sin(u * Math.PI * 2) * 0.08 * mv;
   R.torso.scale.set(1 + breath * 0.025 * W.idle, 1, 1 + breath * 0.035 * W.idle);
-  const sp = c.sp || (c.sp = {}), sn = snapper(c, "s", t, 0.7, 2.2, () => ({ tw: rnd(-0.6, 0.6), tl: rnd(-0.4, 0.4), flinch: Math.random() < 0.3 ? 1 : 0 }));
-  const snap = spring(sp, "tw", sn.tw, 450, 22, c.dt), tl = spring(sp, "tl", sn.tl, 450, 22, c.dt);
-  R.neck.rotation.x = -Pt + 0.3 - headUp * 0.6 - sn.flinch * W.idle * 0.25 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
-  R.neck.rotation.y = W.look * snap * 1.2 + Math.sin(u * Math.PI * 2) * 0.2 * mv + W.idle * snap * 0.4;
-  R.neck.rotation.z = W.look * tl * 0.6 + (0.35 + tl * 0.3) * W.idle;
-  R.jaw.rotation.x = 0.1 + W.attack * (ap > 0.35 && ap < 0.75 ? 0.75 : 0.25) + 0.3 * W.run + 0.2 * pull + 0.15 * W.idle * Math.max(0, breath);
-  { const hj = jolt(c, "hd", R.neck.rotation.z + R.neck.rotation.y + R.torso.rotation.z); R.hat.rotation.z = -0.25 + spring(sp, "hat", Math.sin(u * Math.PI * 4) * 0.06 * mv - hj * 0.02, 120, 5, c.dt); R.hat.rotation.x = -0.1 + spring(sp, "hatx", -hj * 0.01, 120, 5, c.dt); }
-  // armen: hand plant ver vooruit, klauwt in de vloer en trekt het lijf naar zich toe (kruislings om de beurt)
+  R.neck.rotation.x = -Pt + 0.25 - headUp * 0.85 - sn.flinch * W.idle * 0.3 + cough * 0.25 + Math.sin(u * Math.PI * 4) * 0.06 * mv;
+  R.neck.rotation.y = W.look * snap * 1.2 + Math.sin(u * Math.PI * 2) * 0.2 * mv + W.idle * snap * 0.45;
+  R.neck.rotation.z = W.look * tl * 0.6 + (0.25 + tl * 0.3) * W.idle;
+  R.jaw.rotation.x = 0.1 + W.attack * (A.ant * 0.15 + A.strike * 0.75) + 0.3 * W.run + 0.2 * pull + 0.15 * W.idle * Math.max(0, breath) + cough * 0.5;
+  { const hj = jolt(c, "hd", R.neck.rotation.z + R.neck.rotation.y + R.torso.rotation.z); R.hat.rotation.z = -0.25 + spring(sp, "hat", Math.sin(u * Math.PI * 4) * 0.06 * mv - hj * 0.02, 120, 5, c.dt); R.hat.rotation.x = -0.1 + spring(sp, "hatx", -hj * 0.012 - cough * 0.2, 120, 5, c.dt); }
+  // armen: IK met handen op de grond; in rust plat op de onderarmen (sfinx)
   const shy = 0.66, sY = R.hips.position.y + Math.cos(Pt) * shy, sZ = Math.sin(Pt) * shy;
   for (const s of [-1, 1]) {
     let [ly, lz] = stepCycle(u + (s > 0 ? 0 : 0.5), stride, lift);
-    if (W.attack > 0.01) { const grab = ap > 0.35 && ap < 0.75 ? Math.sin((ap - 0.35) / 0.4 * Math.PI) : 0; ly += W.attack * grab * (0.45 + 0.1 * s); lz += W.attack * grab * 0.4; }
+    if (W.attack > 0.01) { ly += W.attack * A.strike * (0.45 + 0.1 * s); lz += W.attack * (A.strike * 0.45 - A.ant * 0.1); }
     if (W.idle > 0.01) ly += W.idle * (s > 0 && (t % 5) > 4.1 ? 0.07 * Math.sin(((t % 5) - 4.1) / 0.9 * Math.PI) : 0);
     const [f1, f2] = ik2(sY, sZ, 0.07 + ly, sZ + reach + lz, 0.58, 0.56, true);
     R["sh" + s].rotation.x = f1 - Pt; R["el" + s].rotation.x = f2 - f1; R["sh" + s].rotation.z = s * spread;
     R["wr" + s].rotation.x = -Math.PI / 2 - f2 + 0.3 + ly * 2.5;
-    const dig = ly < 0.01 ? 1 : 0; // klauwen in de grond tijdens het trekken
-    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.35 + 0.6 * dig * mv + W.attack * 0.5 + W.idle * 0.2 * Math.max(0, Math.sin(t * 1.3 + f));
-    R["pup" + s].material.emissiveIntensity = 2.5 + 2.5 * W.attack + noise1(t * 4 + s) * 0.8;
+    const dig = ly < 0.01 ? 1 : 0;
+    for (let f = 0; f < 4; f++) R["c" + s + f].rotation.x = 0.35 + 0.6 * dig * mv + W.attack * (A.ant * 0.8 + A.hit * -0.2) + W.idle * 0.25 * Math.max(0, Math.sin(t * 1.3 + f + s));
+    R["pup" + s].material.emissiveIntensity = 2.5 + 3 * W.attack * A.strike + noise1(t * 4 + s) * 0.8;
   }
-  // benen: liggen gestrekt naar achteren op de vloer en slepen mee; voeten/tenen schuren over de grond
+  // benen slepen
   const hY = R.hips.position.y;
   for (const s of [-1, 1]) {
     const slide = Math.sin(u * Math.PI * 2 + (s > 0 ? 0.6 : 2.2)) * 0.05 * mv + (0.5 * mv - pull) * 0.04;
     const side = Math.sin(t * 0.7 + s * 1.7) * 0.02 + Math.sin(u * Math.PI * 2 + s) * 0.06 * mv;
     const [f1, f2] = ik2(hY, 0, 0.065, -0.98 + slide + (s < 0 ? -0.05 : 0), 0.55, 0.55, true);
     R["hip" + s].rotation.x = f1; R["kn" + s].rotation.x = f2 - f1; R["hip" + s].rotation.z = s * (0.14 + 0.05 * W.idle) + side; R["hip" + s].rotation.y = s * 0.15;
-    R["an" + s].rotation.x = 1.25 + 0.15 * Math.sin(u * Math.PI * 2 + s) * mv; // voet ligt plat, tenen naar achteren
+    R["an" + s].rotation.x = 1.25 + 0.15 * Math.sin(u * Math.PI * 2 + s) * mv;
   }
-  // staart: krult over de rug; de hand grijpt in de lucht en slaat toe bij de uitval
-  const n = R.tail.length, strike = W.attack * (ap > 0.3 && ap < 0.7 ? Math.sin((ap - 0.3) / 0.4 * Math.PI) : 0);
-  R.tail.forEach((sg, i) => { sg.rotation.x = (i === 0 ? -2.5 + strike * 0.5 : 0.17 + 0.05 * Math.sin(t * 1.5 - i * 0.4) + strike * 0.05);
-    sg.rotation.z = Math.sin(t * 1.3 - i * 0.35) * 0.07 * (1 + mv) + Math.sin(u * Math.PI * 2 - i * 0.3) * 0.05 * mv; });
-  const grab = Math.max(0, Math.sin(t * 1.7)) * 0.6 * (1 - W.attack) + W.attack * (0.3 + 0.7 * strike);
-  for (let f = 0; f < 4; f++) R["h" + f].rotation.x = -0.2 - grab * (1.1 + f * 0.05);
-  c.root.traverse(o => { if (o.isMesh && o.material.emissiveMap && !o.userData.shell) o.material.emissiveIntensity = 1.2 + 0.6 * noise1(t * 2.5) + W.attack; });
-  for (const sp of R.smoke) { sp.userData.t += c.dt * 0.35; if (sp.userData.t > 1) { sp.userData.t = 0; sp.userData.x = rnd(-0.15, 0.15); sp.userData.z = rnd(-0.12, 0.05); } const v = sp.userData.t;
-    sp.position.set((sp.userData.x || 0) + Math.sin(v * 6 + sp.id) * 0.05, 0.55 + v * 0.9, sp.userData.z || 0); sp.scale.setScalar(0.12 + v * 0.4); sp.material.opacity = 0.45 * Math.sin(v * Math.PI); }
+  // staart-hand: ketting-fysica; in rust 'tikt' de hand ongeduldig, bij aanval slaat hij toe
+  const n = R.tail.length, bj = jolt(c, "body", R.hips.position.y * 6 + R.torso.rotation.x + c.root.position.z * 3), tj = jolt(c, "tw", R.hips.rotation.y + R.torso.rotation.z);
+  const strike = W.attack * A.strike, coil = W.attack * A.ant;
+  const rest = R.tail.map((_, i) => i === 0 ? -2.3 + strike * 0.6 - coil * 0.3 : 0.16 + 0.05 * Math.sin(t * 1.5 - i * 0.4) + strike * 0.04 + coil * 0.06);
+  chain(c, sp, "tail", R.tail, rest, bj * 2, tj * 3 + Math.sin(t * 1.3) * 2 * (1 + mv), 70, 4.5);
+  const tap = W.idle * Math.max(0, Math.sin(t * 6)) ** 4;
+  const grab = Math.max(0, Math.sin(t * 1.7)) * 0.5 * (1 - W.attack) + W.attack * (A.ant * 0.1 + A.hit * 1) + tap * 0.4;
+  for (let f = 0; f < 4; f++) R["h" + f].rotation.x = -0.2 - grab * (1.1 + f * 0.05) - (W.idle * Math.max(0, Math.sin(t * 6 - f * 0.6)) ** 6) * 0.6;
+  c.root.traverse(o => { if (o.isMesh && o.material.emissiveMap && !o.userData.shell) o.material.emissiveIntensity = 1.2 + 0.6 * noise1(t * 2.5) + W.attack * A.strike; });
+  for (const s of R.smoke) { s.userData.t += c.dt * (0.35 + cough * 1.5); if (s.userData.t > 1) { s.userData.t = 0; s.userData.x = rnd(-0.15, 0.15); s.userData.z = rnd(-0.12, 0.05); } const v = s.userData.t;
+    s.position.set((s.userData.x || 0) + Math.sin(v * 6 + s.id) * 0.05, 0.55 + v * 0.9, s.userData.z || 0); s.scale.setScalar(0.12 + v * 0.4); s.material.opacity = 0.45 * Math.sin(v * Math.PI); }
 }
 
 /* ======================= DE GRIJPER: de hand van het app-icoon, als monster ======================= */
@@ -549,45 +556,86 @@ function buildDraad() {
   }
   return { root, R, height: 2.6, labels: { idle: "🎭 Aan de touwtjes", attack: "😱 Grijpen" } };
 }
+function addMarionet(c) {
+  const R = c.R, root = c.root, WOODP = new THREE.MeshStandardMaterial({ map: grimeTex("#a8784a", 2, 30), roughness: 0.6 }), FACE = new THREE.MeshPhysicalMaterial({ map: canvasTex(256, 128, (g, w, h) => { g.fillStyle = "#c8946a"; g.fillRect(0, 0, w, h); const cx = w * 0.25; g.fillStyle = "#111"; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 14, 56, 6, 0, 7); g.fill(); } g.strokeStyle = "#5a0a0a"; g.lineWidth = 3; g.beginPath(); g.arc(cx, 72, 14, 0.2, Math.PI - 0.2); g.stroke(); g.fillStyle = "rgba(200,60,60,.5)"; for (const s of [-1, 1]) { g.beginPath(); g.arc(cx + s * 24, 70, 7, 0, 7); g.fill(); } }), roughness: 0.4, clearcoat: 0.6 });
+  // houten kruis (bediening) in de rechterhand
+  const ctrl = R.ctrl = pivot(R["wr1"], 0, -0.3, 0.03);
+  ctrl.add(rot(M(new THREE.BoxGeometry(0.03, 0.03, 0.34), WOODP), "x", 0)); ctrl.add(M(new THREE.BoxGeometry(0.3, 0.025, 0.025), WOODP, 0, 0, 0.06));
+  R.ctrlPts = [[0, 0, 0.17], [0, 0, -0.17], [0.15, 0, 0.06], [-0.15, 0, 0.06]].map(([x, y, z]) => { const p = pivot(ctrl, x, y, z); p.add(M(SPH(0.012, 6), WOODP)); return p; });
+  // de pop: hangt aan draden
+  const pup = R.pup = new THREE.Group(); root.add(pup);
+  const pb = R.pBody = pivot(pup, 0, 0, 0); pb.add(M(CAP(0.05, 0.1, 10), cloth("#3a5a8a"), 0, 0, 0)); pb.add(M(new THREE.CylinderGeometry(0.075, 0.05, 0.08, 12), cloth("#8a1414"), 0, -0.08, 0));
+  const ph = R.pHead = pivot(pb, 0, 0.1, 0); ph.add(M(SPH(0.055, 20), FACE, 0, 0.04, 0)); ph.add(M(SPH(0.058, 16, 8), fur("#2a1a10", "#000", "#4a3020", 1, 0.008), 0, 0.06, -0.01, 1, 0.7, 1));
+  R.pArms = []; R.pLegs = [];
+  for (const s of [-1, 1]) { const a = pivot(pb, s * 0.065, 0.05, 0); limb(a, 0.014, 0.1, WOODP); a.add(M(SPH(0.018, 8), WOODP, 0, -0.13, 0)); R.pArms.push(a);
+    const l = pivot(pb, s * 0.03, -0.11, 0); limb(l, 0.017, 0.13, WOODP); l.add(M(SPH(0.024, 8), plastic("#1a1010"), 0, -0.16, 0.01, 1, 0.7, 1.3)); R.pLegs.push(l); }
+  // draden (lijnen), elk frame bijgewerkt
+  const g = new THREE.BufferGeometry(); g.setAttribute("position", new THREE.Float32BufferAttribute(new Float32Array(4 * 2 * 3), 3));
+  R.strings = new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: "#d8d2c0", transparent: true, opacity: 0.7 })); root.add(R.strings);
+  // vingerdraden van de handschoenen niet meer nodig
+  for (const s of [-1, 1]) R["fg" + s].forEach(segs => segs[3].visible = false);
+}
 function animDraad(c, t, st, w) {
   const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
+  if (!R.ctrl) addMarionet(c);
   c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.55, run: 1.05, sneak: 0.4 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 2.0), breath = S(t * 1.3);
-  const sn = snapper(c, "s", t, 1.2, 3.2, () => ({ tilt: rnd(-0.7, 0.7), yaw: rnd(-0.6, 0.6), conduct: Math.random() < 0.5 ? 1 : 0 }));
+  const sn = snapper(c, "s", t, 1.2, 3.2, () => ({ tilt: rnd(-0.5, 0.5), yaw: rnd(-0.5, 0.5), trick: ["dance", "bow", "wave", "shake"][(Math.random() * 4) | 0] }));
   const tilt = spring(sp, "tilt", sn.tilt, 380, 22, c.dt), yaw = spring(sp, "yaw", sn.yaw, 380, 22, c.dt);
-  // lang en krom; bij de aanval rekt hij zich uit en valt dan naar voren
-  R.hips.position.y = 1.3 - 0.13 * W.sneak - 0.04 * W.run + Math.abs(S(p)) * 0.045 * mv + breath * 0.008 + W.attack * (A.ant * 0.12 - A.strike * 0.05);
-  c.root.position.z = W.attack * A.strike * 0.35;
-  R.torso.rotation.x = 0.2 + 0.1 * W.walk + 0.42 * W.run + 0.5 * W.sneak + W.attack * (-A.ant * 0.35 + A.strike * 0.55) + breath * 0.012;
-  R.torso.rotation.z = S(p) * 0.07 * mv + 0.05 * W.idle * S(t * 0.4);
-  R.torso.rotation.y = S(p) * 0.12 * mv;
-  // hoofd: knakt opzij (veer), draait bij rondkijken bijna helemaal om
-  const turn = (t % 7) / 7, look180 = turn < 0.5 ? ease(turn / 0.5) * 1.9 : turn < 0.62 ? 1.9 : 1.9 * (1 - ease((turn - 0.62) / 0.06));
-  R.neck.rotation.z = W.idle * (0.35 + tilt * 0.5) + W.look * (0.25 + tilt * 0.3) + W.walk * (0.15 + tilt * 0.2) + W.sneak * 0.5 + W.run * S(t * 25) * 0.06 + W.attack * (A.ant * 0.7 + A.strike * 0.2);
-  R.neck.rotation.y = W.idle * yaw * 0.5 + W.look * look180 * (Math.floor(t / 7) % 2 ? 1 : -1) + W.walk * yaw * 0.2 - S(p) * 0.08 * mv;
-  R.neck.rotation.x = -0.15 - 0.3 * W.run - 0.42 * W.sneak - W.attack * (A.strike * 0.35);
+  R.hips.position.y = 1.3 - 0.13 * W.sneak - 0.04 * W.run + Math.abs(S(p)) * 0.045 * mv + breath * 0.008 + W.attack * (A.ant * 0.1 - A.strike * 0.05);
+  c.root.position.z = W.attack * A.strike * 0.3;
+  R.torso.rotation.x = 0.15 + 0.08 * W.walk + 0.4 * W.run + 0.45 * W.sneak + W.attack * (-A.ant * 0.3 + A.strike * 0.5) + breath * 0.012;
+  R.torso.rotation.z = S(p) * 0.07 * mv + 0.04 * W.idle * S(t * 0.4);
+  R.torso.rotation.y = S(p) * 0.12 * mv - 0.25 * W.idle;
+  // hoofd: kijkt naar zijn pop (in rust), knakt opzij, draait om bij rondkijken
+  const turn = (t % 7) / 7, look180 = turn < 0.5 ? ease(turn / 0.5) * 1.8 : turn < 0.62 ? 1.8 : 1.8 * (1 - ease((turn - 0.62) / 0.06));
+  R.neck.rotation.z = W.idle * (0.3 + tilt * 0.4) + W.look * (0.2 + tilt * 0.3) + W.walk * (0.12 + tilt * 0.15) + W.sneak * 0.45 + W.run * S(t * 25) * 0.06 + W.attack * (A.ant * 0.6 + A.strike * 0.15);
+  R.neck.rotation.y = W.idle * (yaw * 0.3 + 0.45) + W.look * look180 * (Math.floor(t / 7) % 2 ? 1 : -1) + W.walk * yaw * 0.2 - S(p) * 0.08 * mv;
+  R.neck.rotation.x = -0.1 + 0.25 * W.idle - 0.3 * W.run - 0.4 * W.sneak - W.attack * A.strike * 0.3;
   const hj = jolt(c, "head", R.neck.rotation.z + R.torso.rotation.z + R.torso.rotation.x);
-  // het losse knoopoog bungelt echt aan zijn draadje
   R.eyeHang.rotation.z = spring(sp, "eyeZ", -(R.neck.rotation.z + R.torso.rotation.z) - hj * 0.02, 40, 2.5, c.dt);
   R.eyeHang.rotation.x = spring(sp, "eyeX", -(R.neck.rotation.x + R.torso.rotation.x) * 0.8, 40, 2.5, c.dt);
   R.mouth.scale.y = 1 + W.attack * A.strike * 0.7 + W.idle * Math.max(0, S(t * 0.9)) * 0.15;
+  // de trucjes met de pop
+  const tr = sn.trick, play = W.idle + W.look * 0.5 + W.walk * 0.6;
+  let cx = 0, cz = 0, cy = 0;
+  if (tr === "dance") { cx = S(t * 5) * 0.35; cz = S(t * 2.5) * 0.25; cy = Math.abs(S(t * 5)) * 0.06; }
+  else if (tr === "bow") { cx = 0.6 * Math.max(0, S(t * 1.5)); }
+  else if (tr === "wave") { cz = S(t * 7) * 0.4; }
+  else { cx = S(t * 22) * 0.12; cz = S(t * 19) * 0.12; }
   for (const s of [-1, 1]) { const ph = p + (s > 0 ? 0 : Math.PI);
     R["hip" + s].rotation.x = -S(ph) * (0.5 * W.walk + 0.85 * W.run + 0.35 * W.sneak) - 0.4 * W.sneak - W.attack * A.strike * (s > 0 ? 0.6 : -0.2);
     R["kn" + s].rotation.x = Math.max(0, C(ph)) * (0.85 * W.walk + 1.35 * W.run + 0.7 * W.sneak) + 0.5 * W.sneak + W.attack * A.ant * 0.2;
-    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.22 * mv;
-    // dirigeren: handen boven onzichtbare poppen, de ene hand trekt omhoog, de andere laat zakken
-    const cond = W.idle * sn.conduct * S(t * 1.6 + (s > 0 ? 0 : Math.PI)) * 0.25;
-    R["sh" + s].rotation.x = -0.55 * W.idle - 0.4 * W.look + cond + S(ph) * (0.25 * W.walk + 0.6 * W.run) - 0.75 * W.sneak - W.attack * (A.ant * 2.3 + A.strike * 1.4) + S(t * 1.3 + s) * 0.05;
-    R["sh" + s].rotation.z = s * (0.18 + 0.05 * S(t * 1.1) + W.attack * (A.ant * 0.6 - A.strike * 0.4));
-    R["el" + s].rotation.x = -(0.9 * W.idle + 0.6 * W.look + 0.3 * W.walk + 0.5 * W.run + 0.85 * W.sneak + W.attack * (A.ant * 0.2 + A.strike * 0.1)) + cond * 0.5;
-    R["wr" + s].rotation.x = 0.6 * W.idle + 0.5 * W.sneak - 0.3 * W.attack * A.strike + cond * 0.8;
-    R["fg" + s].forEach((segs, f) => { const pull = Math.max(0, S(t * 3.2 + f * 1.3 + s)) ** 2 * (W.idle + W.look + W.sneak) * 0.8;
-      const grab = W.attack * (A.ant * -0.3 + A.hit * (1.3 + 0.1 * S(t * 30 + f)));
-      segs[0].rotation.x = 0.25 + pull + grab; segs[1].rotation.x = 0.3 + pull * 0.8 + grab * 0.8; segs[2].rotation.x = 0.25 + pull * 0.5 + grab * 0.5;
-      segs[0].rotation.z = (f - 1.5) * (0.08 + 0.25 * W.attack * A.ant);
-      const tot = segs[0].rotation.x + segs[1].rotation.x + segs[2].rotation.x + R["wr" + s].rotation.x + R["el" + s].rotation.x + R["sh" + s].rotation.x + R.torso.rotation.x;
-      segs[3].rotation.x = spring(sp, "str" + s + f, -tot, 25, 2.2, c.dt); }); }
+    R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.22 * mv; }
+  // rechterarm houdt het kruis vast (de pop danst eronder); linkerarm klauwt
+  R["sh1"].rotation.x = -0.85 * play - 0.6 * W.run - 0.6 * W.sneak - W.attack * (A.ant * 1.5 + A.strike * 1.0) + cy * -2 + S(t * 1.3) * 0.03;
+  R["sh1"].rotation.z = 0.22 + W.attack * A.ant * 0.3; R["sh1"].rotation.y = -0.2 * play;
+  R["el1"].rotation.x = -(0.8 * play + 0.4 * W.run + 0.8 * W.sneak + W.attack * 0.3);
+  R["wr1"].rotation.x = 1.6 * play + cx * 0.6 - 0.3 * W.attack; R["wr1"].rotation.z = cz;
+  R["sh-1"].rotation.x = -0.3 * W.idle - 0.4 * W.look + S(p) * (0.3 * W.walk + 0.6 * W.run) - 0.75 * W.sneak - W.attack * (A.ant * 2.2 + A.strike * 1.3) + S(t * 1.1) * 0.05;
+  R["sh-1"].rotation.z = -(0.18 + 0.05 * S(t * 1.1) + W.attack * (A.ant * 0.6 - A.strike * 0.4));
+  R["el-1"].rotation.x = -(0.5 * W.idle + 0.5 * W.look + 0.3 * W.walk + 0.5 * W.run + 0.85 * W.sneak + W.attack * A.ant * 0.2);
+  R["wr-1"].rotation.x = 0.3 * W.idle + 0.5 * W.sneak - 0.3 * W.attack * A.strike;
+  for (const s of [-1, 1]) R["fg" + s].forEach((segs, f) => { const pull = s > 0 ? 0.9 : Math.max(0, S(t * 3.2 + f * 1.3)) ** 2 * (W.idle + W.look + W.sneak) * 0.7;
+    const grab = W.attack * (A.ant * -0.3 + A.hit * (1.3 + 0.1 * S(t * 30 + f)));
+    segs[0].rotation.x = 0.25 + pull + grab; segs[1].rotation.x = 0.3 + pull * 0.8 + grab * 0.8; segs[2].rotation.x = 0.25 + pull * 0.5 + grab * 0.5; segs[0].rotation.z = (f - 1.5) * (0.08 + 0.25 * W.attack * A.ant); });
   const tj = jolt(c, "coat", R.torso.rotation.x + R.hips.position.y * 3);
   R.tails.forEach((tp, i) => { tp.rotation.x = spring(sp, "tail" + i, 0.25 + R.torso.rotation.x * -0.4 + W.run * 0.5 + W.walk * 0.15 - tj * 0.03, 55, 4, c.dt); tp.rotation.z = spring(sp, "tailz" + i, -R.torso.rotation.z * 1.2, 45, 4, c.dt); });
+  // pop: hangt onder het kruis, slingert na met veren; armen en benen bungelen
+  c.root.updateMatrixWorld(true);
+  const cw = new THREE.Vector3(); R.ctrl.getWorldPosition(cw); c.root.worldToLocal(cw);
+  const target = new THREE.Vector3(cw.x, Math.max(0.36, cw.y - 0.62), cw.z);
+  const P = R.pup.position; if (!c.pupInit) { P.copy(target); c.pupInit = 1; }
+  P.x = spring(sp, "px", target.x, 14, 1.6, c.dt); P.y = spring(sp, "py", target.y, 30, 2.5, c.dt); P.z = spring(sp, "pz", target.z, 14, 1.6, c.dt);
+  const vx = sp.pxv || 0, vz = sp.pzv || 0;
+  R.pBody.rotation.z = spring(sp, "pbz", -vx * 0.6 + cz * 0.8, 60, 4, c.dt); R.pBody.rotation.x = spring(sp, "pbx", vz * 0.6 + cx * 0.8, 60, 4, c.dt);
+  R.pHead.rotation.z = spring(sp, "phz", -R.pBody.rotation.z * 0.8 + S(t * 3) * 0.15 * play, 80, 4, c.dt);
+  R.pArms.forEach((a, i) => { a.rotation.z = (i ? 1 : -1) * 0.2 + spring(sp, "pa" + i, -vx * 1.2 + (i ? 1 : -1) * (cz * 2 + Math.max(0, cy) * 8), 50, 2.5, c.dt); a.rotation.x = spring(sp, "pax" + i, vz * 1.2 - (tr === "wave" && i ? 2.2 * play : 0), 50, 2.5, c.dt); });
+  R.pLegs.forEach((l, i) => { l.rotation.x = spring(sp, "pl" + i, vz * 1.0 + (tr === "dance" ? S(t * 10 + i * Math.PI) * 0.6 * play : 0), 45, 2.4, c.dt); l.rotation.z = spring(sp, "plz" + i, -vx * 0.8, 45, 2.4, c.dt); });
+  // draden van het kruis naar hoofd, handen en romp van de pop
+  const ends = [R.pHead, R.pArms[1], R.pArms[0], R.pBody].map((o, i) => { const v = new THREE.Vector3(0, i === 0 ? 0.1 : i < 3 ? -0.13 : 0.0, 0); o.localToWorld(v); return c.root.worldToLocal(v); });
+  const arr = R.strings.geometry.attributes.position.array;
+  R.ctrlPts.forEach((cp, i) => { const a = new THREE.Vector3(); cp.getWorldPosition(a); c.root.worldToLocal(a); arr.set([a.x, a.y, a.z, ends[i].x, ends[i].y, ends[i].z], i * 6); });
+  R.strings.geometry.attributes.position.needsUpdate = true; R.strings.geometry.computeBoundingSphere();
 }
 
 /* ======================= DOLLY (naar de schets): porseleinen pop in een lange bloemenjurk =======================
@@ -718,7 +766,7 @@ function buildLola() {
 }
 // ---------------- animaties van Dolly ----------------
 // een veer die een doelwaarde achterna loopt (voor jurk, krullen en strik): geeft natuurlijk na-zwiepen
-function spring(o, key, target, k, d, dt) { const v = (o[key + "v"] || 0) + ((target - (o[key] || 0)) * k - (o[key + "v"] || 0) * d) * dt; o[key + "v"] = v; o[key] = (o[key] || 0) + v * dt; return o[key]; }
+function spring(o, key, target, k, d, dt) { const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; let v = o[key + "v"] || 0, x = o[key] || 0; for (let s = 0; s < n; s++) { v += ((target - x) * k - v * d) * h; x += v * h; } o[key + "v"] = v; o[key] = x; return x; }
 const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 function buildDollyLief() {
   const root = new THREE.Group(), R = {};
@@ -1029,57 +1077,89 @@ function animTin(c, t, st, w) {
 /* ======================= SPRINGVEER ======================= */
 function buildVeer() {
   const root = new THREE.Group(), R = {};
-  const WOOD = new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, (g, w, h) => { g.fillStyle = "#5a3418"; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { g.strokeStyle = `rgba(30,15,5,${rnd(0.2, 0.5)})`; g.lineWidth = rnd(1, 3); g.beginPath(); g.moveTo(0, i * 4.3 + rnd(-2, 2)); g.bezierCurveTo(w * 0.3, i * 4.3 + rnd(-5, 5), w * 0.6, i * 4.3 + rnd(-5, 5), w, i * 4.3); g.stroke(); }
-    g.fillStyle = "#d4a93c"; for (let i = 0; i < 4; i++) { const x = rnd(40, 216), y = rnd(40, 216); g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 10 : 24, a = k / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + C(a) * r, y + S(a) * r); } g.fill(); } }), roughness: 0.6 });
-  const GD = new THREE.MeshStandardMaterial({ color: "#c9a032", metalness: 1, roughness: 0.3 });
-  root.add(M(new THREE.BoxGeometry(0.7, 0.62, 0.7), WOOD, 0, 0.31, 0));
-  for (const x of [-1, 1]) for (const z of [-1, 1]) root.add(M(new THREE.BoxGeometry(0.06, 0.64, 0.06), GD, x * 0.35, 0.31, z * 0.35));
-  const lid = R.lid = pivot(root, 0, 0.62, -0.35); lid.add(M(new THREE.BoxGeometry(0.7, 0.04, 0.7), WOOD, 0, 0, 0.35));
-  const crank = R.crank = pivot(root, 0.37, 0.35, 0); crank.add(rot(M(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8), GD, 0.05, 0, 0), "z", Math.PI / 2));
-  crank.add(M(new THREE.BoxGeometry(0.02, 0.16, 0.02), GD, 0.1, -0.08, 0)); crank.add(M(SPH(0.03), plastic("#a01818"), 0.12, -0.16, 0));
-  // veer: buis langs een spiraal; wordt per frame herbouwd (in- en uitrekken)
-  R.springMat = new THREE.MeshStandardMaterial({ color: "#b8b8c0", metalness: 1, roughness: 0.25 });
-  R.spring = null; R.springTop = pivot(root, 0, 0.6, 0);
-  const top = R.top = pivot(root, 0, 1.3, 0);
-  // narrenkraag en hoofd
-  for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, cone = M(new THREE.ConeGeometry(0.09, 0.32, 12), cloth(i % 2 ? "#5b1f86" : "#2b0f46", 0.6), C(a) * 0.16, 0.02, S(a) * 0.16); cone.rotation.set(S(a) * 1.3, 0, -C(a) * 1.3); top.add(cone); }
-  const head = R.head = pivot(top, 0, 0.24, 0);
-  const face = faceTex((g, w, h) => { g.fillStyle = "#efe7da"; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.5;
-    for (const s of [-1, 1]) { g.fillStyle = "#3a1650"; g.beginPath(); g.moveTo(cx + s * 50, cy - 90); g.lineTo(cx + s * 80, cy - 30); g.lineTo(cx + s * 50, cy + 30); g.lineTo(cx + s * 20, cy - 30); g.fill(); g.fillStyle = "#f6c94a"; g.beginPath(); g.arc(cx + s * 50, cy - 30, 14, 0, 7); g.fill(); g.fillStyle = "#000"; g.beginPath(); g.ellipse(cx + s * 50, cy - 30, 4, 11, 0, 0, 7); g.fill(); }
-    g.fillStyle = "#c22"; g.beginPath(); g.arc(cx, cy + 10, 14, 0, 7); g.fill();
-    g.fillStyle = "#2a0608"; g.beginPath(); g.moveTo(cx - 90, cy + 40); g.quadraticCurveTo(cx, cy + 140, cx + 90, cy + 40); g.quadraticCurveTo(cx, cy + 80, cx - 90, cy + 40); g.fill();
-    g.fillStyle = "#efe2c0"; for (let i = 0; i < 12; i++) { const x = cx - 75 + i * 13.6; g.beginPath(); g.moveTo(x, cy + 52 + Math.abs(i - 5.5) * -1); g.lineTo(x + 6, cy + 72); g.lineTo(x + 12, cy + 52); g.fill(); }
-    g.strokeStyle = "#3a2a22"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 30, cy - 110); g.lineTo(cx - 10, cy - 80); g.lineTo(cx - 20, cy - 60); g.stroke(); });
-  head.add(M(SPH(0.2, 48), new THREE.MeshPhysicalMaterial({ map: face, roughness: 0.25, clearcoat: 0.9 }), 0, 0, 0));
-  // narrenkap met belletjes
-  for (const s of [-1, 1]) { const horn = pivot(head, s * 0.1, 0.13, 0); horn.rotation.z = -s * 0.9; horn.add(M(new THREE.ConeGeometry(0.09, 0.4, 16), cloth(s > 0 ? "#5b1f86" : "#2b0f46", 0.6), 0, 0.2, 0)); const bell = M(SPH(0.04, 12), new THREE.MeshStandardMaterial({ color: "#d4a93c", metalness: 1, roughness: 0.2 }), 0, 0.42, 0); horn.add(bell); R["horn" + s] = horn; }
-  head.add(M(SPH(0.21, 32, 16), cloth("#3d1460", 0.6), 0, 0.05, -0.03, 1, 0.6, 1));
-  return { root, R, height: 1.9 };
+  const WOOD = new THREE.MeshStandardMaterial({ map: canvasTex(512, 512, (g, w, h) => { g.fillStyle = "#4e2c14"; g.fillRect(0, 0, w, h); for (let i = 0; i < 120; i++) { g.strokeStyle = `rgba(20,10,4,${rnd(0.2, 0.5)})`; g.lineWidth = rnd(1, 3); g.beginPath(); g.moveTo(0, i * 4.3 + rnd(-2, 2)); g.bezierCurveTo(w * 0.3, i * 4.3 + rnd(-5, 5), w * 0.6, i * 4.3 + rnd(-5, 5), w, i * 4.3); g.stroke(); }
+    // geschilderd paneel: paarse ruit met gele sterren, afgebladderd
+    g.fillStyle = "#3a1650"; g.beginPath(); g.moveTo(w / 2, 40); g.lineTo(w - 40, h / 2); g.lineTo(w / 2, h - 40); g.lineTo(40, h / 2); g.fill();
+    g.fillStyle = "#e0b03a"; for (let i = 0; i < 5; i++) { const x = w / 2 + C(i * 1.26) * 110, y = h / 2 + S(i * 1.26) * 110; g.beginPath(); for (let k = 0; k < 10; k++) { const r = k % 2 ? 12 : 28, a = k / 10 * Math.PI * 2 - Math.PI / 2; g.lineTo(x + C(a) * r, y + S(a) * r); } g.fill(); }
+    g.fillStyle = "#e8d8b0"; g.font = "bold 60px Georgia"; g.textAlign = "center"; g.fillText("?", w / 2, h / 2 + 22);
+    g.globalCompositeOperation = "destination-out"; for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${rnd(0.3, 0.8)})`; g.beginPath(); g.ellipse(Math.random() * w, Math.random() * h, rnd(5, 25), rnd(3, 10), rnd(0, 3), 0, 7); g.fill(); } g.globalCompositeOperation = "destination-over"; g.fillStyle = "#4e2c14"; g.fillRect(0, 0, w, h); }), roughness: 0.65 });
+  const GD = new THREE.MeshStandardMaterial({ color: "#c9a032", metalness: 1, roughness: 0.3 }), PURP = cloth("#4a1870"), BLK = cloth("#16121a"), WHT = cloth("#ece6da");
+  const box = R.box = pivot(root, 0, 0, 0);
+  box.add(M(new THREE.BoxGeometry(0.7, 0.62, 0.7), WOOD, 0, 0.31, 0));
+  box.add(M(new THREE.BoxGeometry(0.64, 0.02, 0.64), plastic("#0a0608", 1), 0, 0.615, 0));
+  for (const x of [-1, 1]) for (const z of [-1, 1]) { box.add(M(new THREE.BoxGeometry(0.06, 0.64, 0.06), GD, x * 0.35, 0.31, z * 0.35)); for (const y of [0, 0.62]) box.add(M(SPH(0.045, 12), GD, x * 0.35, y, z * 0.35)); }
+  for (let i = 0; i < 4; i++) box.add(M(SPH(0.04, 10), plastic("#2a1a0c"), (i % 2 - 0.5) * 0.56, 0.0, ((i >> 1) - 0.5) * 0.56)); // pootjes
+  const lid = R.lid = pivot(box, 0, 0.625, -0.35); lid.add(M(new THREE.BoxGeometry(0.72, 0.04, 0.72), WOOD, 0, 0, 0.36)); lid.add(M(SPH(0.04, 12), GD, 0, 0.03, 0.66));
+  const crank = R.crank = pivot(box, 0.37, 0.33, 0); crank.add(rot(M(new THREE.CylinderGeometry(0.02, 0.02, 0.1, 8), GD, 0.05, 0, 0), "z", Math.PI / 2)); crank.add(M(new THREE.BoxGeometry(0.02, 0.18, 0.025), GD, 0.1, -0.08, 0)); crank.add(rot(M(new THREE.CylinderGeometry(0.025, 0.025, 0.07, 10), plastic("#a01818", 0.4), 0.13, -0.17, 0), "z", Math.PI / 2));
+  R.springMat = new THREE.MeshStandardMaterial({ color: "#b8b8c0", metalness: 1, roughness: 0.25 }); R.spring = null; R.springTop = pivot(box, 0, 0.6, 0);
+  const top = R.top = pivot(box, 0, 1.3, 0);
+  // geplooide kraag (wit) en punt-kraag (paars/zwart)
+  for (let i = 0; i < 18; i++) { const a = i / 18 * Math.PI * 2; top.add(M(SPH(0.05, 10), WHT, C(a) * 0.12, 0.02, S(a) * 0.12, 1.3, 0.5, 1.3)); }
+  R.collar = []; for (let i = 0; i < 8; i++) { const a = i / 8 * Math.PI * 2, cp = pivot(top, C(a) * 0.13, -0.01, S(a) * 0.13); cp.rotation.set(S(a) * 1.35, 0, -C(a) * 1.35); cp.add(M(new THREE.ConeGeometry(0.075, 0.26, 12), i % 2 ? PURP : BLK, 0, 0.12, 0)); cp.add(M(SPH(0.022, 10), GD, 0, 0.25, 0)); R.collar.push(cp); }
+  // armpjes: slappe stoffen mouwen met witte handschoentjes
+  R.arms = [];
+  for (const s of [-1, 1]) { let pv = pivot(top, s * 0.12, 0.0, 0.02); const segs = [];
+    for (let k = 0; k < 3; k++) { const sg = pivot(pv, 0, 0, 0); segs.push(sg); sg.add(M(CAP(0.04 - k * 0.004, 0.13, 10), k % 2 ? PURP : BLK, 0, -0.08, 0)); pv = pivot(sg, 0, -0.17, 0); }
+    pv.add(M(SPH(0.05, 16), WHT, 0, -0.03, 0, 1, 0.9, 0.6)); for (let f = 0; f < 4; f++) pv.add(M(CAP(0.012, 0.035, 6), WHT, (f - 1.5) * 0.02, -0.08, 0.01));
+    R.arms.push({ segs, s }); }
+  // hoofd
+  const head = R.head = pivot(top, 0, 0.23, 0);
+  const face = faceTex((g, w, h) => { g.fillStyle = "#efe7da"; g.fillRect(0, 0, w, h); const cx = w * 0.25, cy = h * 0.52;
+    for (const s of [-1, 1]) { g.fillStyle = "#2a0f3a"; g.beginPath(); g.moveTo(cx + s * 52, cy - 95); g.lineTo(cx + s * 82, cy - 25); g.lineTo(cx + s * 52, cy + 45); g.lineTo(cx + s * 22, cy - 25); g.fill(); g.fillStyle = "#000"; g.beginPath(); g.ellipse(cx + s * 52, cy - 25, 22, 17, 0, 0, 7); g.fill(); g.fillStyle = "#f6c94a"; g.beginPath(); g.arc(cx + s * 52, cy - 25, 11, 0, 7); g.fill(); g.fillStyle = "#000"; g.beginPath(); g.ellipse(cx + s * 52, cy - 25, 3, 9, 0, 0, 7); g.fill();
+      g.strokeStyle = "#2a0f3a"; g.lineWidth = 5; g.beginPath(); g.moveTo(cx + s * 20, cy - 60); g.lineTo(cx + s * 80, cy - 78); g.stroke();
+      const bl = g.createRadialGradient(cx + s * 95, cy + 30, 2, cx + s * 95, cy + 30, 30); bl.addColorStop(0, "rgba(200,30,40,.6)"); bl.addColorStop(1, "rgba(200,30,40,0)"); g.fillStyle = bl; g.fillRect(cx + s * 95 - 30, cy, 60, 60); }
+    g.fillStyle = "#1a0406"; g.beginPath(); g.moveTo(cx - 105, cy + 30); g.quadraticCurveTo(cx, cy + 150, cx + 105, cy + 30); g.quadraticCurveTo(cx, cy + 85, cx - 105, cy + 30); g.fill();
+    g.fillStyle = "#efe2c0"; for (let i = 0; i < 14; i++) { const k = i / 13, x = cx - 92 + k * 184, y = cy + 40 + Math.sin(k * Math.PI) * 42; g.beginPath(); g.moveTo(x - 6, y); g.lineTo(x, y + 18); g.lineTo(x + 6, y); g.fill(); }
+    g.strokeStyle = "#7a0a10"; g.lineWidth = 5; g.beginPath(); g.moveTo(cx - 105, cy + 30); g.quadraticCurveTo(cx, cy + 150, cx + 105, cy + 30); g.stroke();
+    g.strokeStyle = "#3a2a22"; g.lineWidth = 2; g.beginPath(); g.moveTo(cx - 30, cy - 130); g.lineTo(cx - 10, cy - 95); g.lineTo(cx - 22, cy - 70); g.stroke(); });
+  head.add(M(SPH(0.2, 48), new THREE.MeshPhysicalMaterial({ map: face, roughness: 0.22, clearcoat: 0.9 }), 0, 0, 0, 1, 1.05, 1));
+  head.add(M(SPH(0.042, 20), new THREE.MeshPhysicalMaterial({ color: "#c41818", roughness: 0.15, clearcoat: 1 }), 0, -0.005, 0.2));
+  head.add(M(SPH(0.21, 32, 16), PURP, 0, 0.06, -0.03, 1, 0.55, 1));
+  // muts met drie slappe punten en belletjes (ketting)
+  R.horns = []; const BELL = new THREE.MeshStandardMaterial({ color: "#d4a93c", metalness: 1, roughness: 0.2 });
+  for (const [ang, col] of [[-0.9, PURP], [0, BLK], [0.9, PURP]]) { let pv = pivot(head, S(ang) * 0.13, 0.13, -0.03 + (ang === 0 ? -0.05 : 0)); pv.rotation.z = -ang * 0.9; if (!ang) pv.rotation.x = -0.4; const segs = [];
+    for (let k = 0; k < 4; k++) { const sg = pivot(pv, 0, 0, 0); segs.push(sg); sg.add(M(new THREE.CylinderGeometry(0.018 + (3 - k) * 0.016, 0.03 + (3 - k) * 0.016, 0.1, 14), col, 0, 0.05, 0)); pv = pivot(sg, 0, 0.1, 0); }
+    pv.add(M(SPH(0.032, 14), BELL, 0, 0.02, 0)); pv.add(M(new THREE.TorusGeometry(0.01, 0.004, 4, 8), BELL, 0, 0.055, 0));
+    R.horns.push({ segs, ang }); }
+  return { root, R, height: 1.95, labels: { idle: "🎁 In en uit de doos", look: "👀 Gluren", walk: "🦘 Hupsen", sneak: "🫣 Loeren", run: "💨 Springen", attack: "😱 BOING" } };
 }
 function animVeer(c, t, st, w) {
   const R = c.R, W = w, mix = MIX(W), sp = c.sp || (c.sp = {}), mv = W.walk + W.run + W.sneak;
-  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.7, run: 1.2, sneak: 0.45 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 1.6);
-  // af en toe kruipt hij weg in de doos... en springt er met een BOING weer uit
-  const hide = (t % 5.5) / 5.5, inBox = W.idle * (hide > 0.55 && hide < 0.8 ? 1 : 0) + W.sneak * 0.55;
-  const want = 0.72 - inBox * 0.62 + W.look * 0.1 + W.attack * (A.ant * -0.45 + A.strike * 0.75) + W.run * 0.1;
-  const ext = spring(sp, "ext", want, inBox > 0.5 ? 160 : 260, inBox > 0.5 ? 18 : 6.5, c.dt); // weinig demping = doorveren
-  // de doos hupt vooruit bij lopen
-  const hop = Math.max(0, S(p)) * (0.12 * W.walk + 0.22 * W.run + 0.05 * W.sneak);
-  c.root.position.y = hop; c.root.rotation.x = -S(p) * 0.06 * (W.walk + W.run);
-  R.crank.rotation.x = (c.cr = (c.cr || 0) + c.dt * (1.5 + 4 * W.idle * (hide > 0.4 && hide < 0.55 ? 3 : 0.3) + 3 * mv));
-  R.lid.rotation.x = -2.2 + spring(sp, "lid", -(ext - 0.72) * 1.2 + (hop > 0.01 ? -0.15 : 0), 180, 6, c.dt);
-  const turns = 9, pts = []; const e = Math.max(0.08, ext); for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2, y = i / (turns * 16) * e; pts.push(new THREE.Vector3(C(a) * 0.09, y, S(a) * 0.09)); }
+  c.cyc = (c.cyc || 0) + c.dt * mix({ walk: 0.75, run: 1.3, sneak: 0.4 }); const p = c.cyc * Math.PI * 2, A = atkCycle(t, 1.6);
+  // in rust: draait aan de slinger (muziekje), kruipt weg ... en BOING!
+  const hide = (t % 6) / 6, inBox = W.idle * (hide > 0.45 && hide < 0.75 ? 1 : 0), peek = W.sneak;
+  const want = 0.72 - inBox * 0.7 - peek * 0.55 + W.look * 0.12 + W.attack * (A.ant * -0.5 + A.strike * 0.85) + W.run * 0.1 + (W.idle && hide > 0.75 && hide < 0.8 ? 0.35 : 0);
+  const ext = spring(sp, "ext", want, inBox > 0.5 ? 160 : 260, inBox > 0.5 ? 18 : 5.5, c.dt);
+  const e = Math.max(0.05, ext);
+  // doos hupt; landt met een knik
+  const hopP = Math.max(0, S(p)), hop = hopP * (0.14 * W.walk + 0.26 * W.run);
+  R.box.position.y = hop; R.box.rotation.x = spring(sp, "bx", -C(p) * 0.08 * (W.walk + W.run), 200, 8, c.dt); R.box.rotation.z = S(p * 0.5) * 0.05 * (W.walk + W.run);
+  R.box.scale.y = 1 - spring(sp, "squash", hopP < 0.1 && (W.walk + W.run) > 0.5 ? 0.06 : 0, 400, 12, c.dt);
+  R.crank.rotation.x = (c.cr = (c.cr || 0) + c.dt * (1 + 5 * W.idle * (hide < 0.45 ? 1 : 0.2) + 3 * mv));
+  R.lid.rotation.x = -2.1 + spring(sp, "lid", (0.72 - e) * 2.2 - (hop > 0.02 ? 0.2 : 0), 160, 6, c.dt);
+  const turns = 9, pts = []; for (let i = 0; i <= turns * 16; i++) { const a = i / 16 * Math.PI * 2, y = i / (turns * 16) * e; pts.push(new THREE.Vector3(C(a) * 0.09, y, S(a) * 0.09)); }
   if (R.spring) { R.springTop.remove(R.spring); R.spring.geometry.dispose(); }
   R.spring = M(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), turns * 16, 0.016, 6), R.springMat); R.springTop.add(R.spring);
-  // het hoofd zwiept na op de veer
-  const bj = jolt(c, "box", c.root.position.y + ext);
+  const bj = jolt(c, "ext", e + R.box.position.y);
   R.top.position.y = 0.6 + e; R.top.position.z = W.attack * A.strike * 0.3;
-  R.top.rotation.z = spring(sp, "tz", S(t * 1.7) * 0.25 * W.idle + S(p) * 0.15 * mv + noise1(t * 3) * 0.3 * W.look, 70, 3.5, c.dt);
-  R.top.rotation.x = spring(sp, "tx", W.attack * (A.strike * 0.6 - A.ant * 0.2) - bj * 0.03, 70, 3.5, c.dt);
-  const sn = snapper(c, "s", t, 0.8, 2.2, () => ({ yaw: rnd(-1, 1), tilt: rnd(-0.4, 0.4) }));
-  R.head.rotation.y = spring(sp, "hy", W.look * sn.yaw * 1.2 + W.idle * sn.yaw * 0.3, 400, 20, c.dt) + S(t * 0.8) * 0.15 * W.idle;
-  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look) + W.attack * A.strike * 0.4, 400, 20, c.dt);
-  for (const s of [-1, 1]) R["horn" + s].rotation.x = spring(sp, "h" + s, -bj * 0.04 + S(t * 6 + s) * 0.05, 90, 3, c.dt);
+  R.top.rotation.z = spring(sp, "tz", S(t * 1.7) * 0.25 * W.idle + S(p) * 0.18 * mv + noise1(t * 3) * 0.25 * W.look, 70, 3.5, c.dt);
+  R.top.rotation.x = spring(sp, "tx", W.attack * (A.strike * 0.5 - A.ant * 0.2) - bj * 0.025 + peek * 0.2, 70, 3.5, c.dt);
+  const sn = snapper(c, "s", t, 0.7, 2, () => ({ yaw: rnd(-1, 1), tilt: rnd(-0.45, 0.45) }));
+  R.head.rotation.y = spring(sp, "hy", W.look * sn.yaw * 1.3 + W.idle * sn.yaw * 0.35 + peek * sn.yaw * 0.6, 420, 20, c.dt);
+  R.head.rotation.z = spring(sp, "hz", sn.tilt * (W.idle + W.look + peek) + W.attack * A.strike * 0.35, 420, 20, c.dt);
+  const hj = jolt(c, "head", R.head.rotation.z + R.top.rotation.z + R.top.rotation.x);
+  // muts-punten en kraag zwiepen na
+  R.horns.forEach((h, i) => chain(c, sp, "horn" + i, h.segs, [0.15, 0.25, 0.35, 0.4].map(v => v * (i === 1 ? -1 : 1) * 0.6), bj * 1.5 + (i === 1 ? hj : 0), hj * 1.5 * (i === 1 ? 0.5 : 1), 90, 3.5));
+  R.collar.forEach((cp, i) => { cp.scale.setScalar(1 + spring(sp, "co" + i, -bj * 0.004, 200, 6, c.dt)); });
+  // armpjes: slap, flapperen na; bij de aanval grijpen ze naar voren; in rust zwaaien ze soms
+  const wave = W.idle * (hide < 0.4 && Math.floor(t / 6) % 2 ? 1 : 0);
+  R.arms.forEach(({ segs, s }) => {
+    const reach = W.attack * A.strike, base = -0.3 - reach * 1.6 - W.look * 0.3 - wave * (s > 0 ? 2.4 : 0);
+    segs[0].rotation.x = spring(sp, "a0" + s, base - bj * 0.03, 70, 3, c.dt);
+    segs[0].rotation.z = spring(sp, "a0z" + s, s * (0.5 + reach * 0.2 + peek * 0.6) - hj * 0.02 + (wave && s > 0 ? S(t * 9) * 0.5 : 0), 70, 3, c.dt);
+    segs[1].rotation.x = spring(sp, "a1" + s, -0.2 - reach * 0.2 - bj * 0.04, 60, 2.8, c.dt);
+    segs[2].rotation.x = spring(sp, "a2" + s, -0.2 + reach * 0.4 - bj * 0.05, 55, 2.6, c.dt);
+    segs[1].rotation.z = spring(sp, "a1z" + s, -hj * 0.02, 60, 2.8, c.dt); });
 }
 
 /* ======================= NAALDSPIN (eigen idee) =======================
