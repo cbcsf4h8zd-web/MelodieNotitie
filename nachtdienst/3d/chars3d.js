@@ -596,7 +596,7 @@ function animDraad(c, t, st, w) {
   R.eyeHang.rotation.x = spring(sp, "eyeX", -(R.neck.rotation.x + R.torso.rotation.x) * 0.8, 40, 2.5, c.dt);
   R.mouth.scale.y = 1 + W.attack * A.strike * 0.7 + W.idle * Math.max(0, S(t * 0.9)) * 0.15;
   // de trucjes met de pop
-  const tr = sn.trick, play = W.idle + W.look * 0.5 + W.walk * 0.6;
+  const tr = sn.trick, play = 1;
   let cx = 0, cz = 0, cy = 0;
   if (tr === "dance") { cx = S(t * 5) * 0.35; cz = S(t * 2.5) * 0.25; cy = Math.abs(S(t * 5)) * 0.06; }
   else if (tr === "bow") { cx = 0.6 * Math.max(0, S(t * 1.5)); }
@@ -607,9 +607,9 @@ function animDraad(c, t, st, w) {
     R["kn" + s].rotation.x = Math.max(0, C(ph)) * (0.85 * W.walk + 1.35 * W.run + 0.7 * W.sneak) + 0.5 * W.sneak + W.attack * A.ant * 0.2;
     R["an" + s].rotation.x = -Math.max(0, C(ph)) * 0.22 * mv; }
   // rechterarm houdt het kruis vast (de pop danst eronder); linkerarm klauwt
-  R["sh1"].rotation.x = -0.85 * play - 0.6 * W.run - 0.6 * W.sneak - W.attack * (A.ant * 1.5 + A.strike * 1.0) + cy * -2 + S(t * 1.3) * 0.03;
+  R["sh1"].rotation.x = -0.85 - 0.25 * W.run - 0.2 * W.sneak - W.attack * (A.ant * 0.9 + A.strike * 0.5) + cy * -2 + S(t * 1.3) * 0.03 + S(p) * 0.08 * mv;
   R["sh1"].rotation.z = 0.22 + W.attack * A.ant * 0.3; R["sh1"].rotation.y = -0.2 * play;
-  R["el1"].rotation.x = -(0.8 * play + 0.4 * W.run + 0.8 * W.sneak + W.attack * 0.3);
+  R["el1"].rotation.x = -(0.8 + 0.2 * W.run + 0.3 * W.sneak + W.attack * 0.2);
   R["wr1"].rotation.x = 1.6 * play + cx * 0.6 - 0.3 * W.attack; R["wr1"].rotation.z = cz;
   R["sh-1"].rotation.x = -0.3 * W.idle - 0.4 * W.look + S(p) * (0.3 * W.walk + 0.6 * W.run) - 0.75 * W.sneak - W.attack * (A.ant * 2.2 + A.strike * 1.3) + S(t * 1.1) * 0.05;
   R["sh-1"].rotation.z = -(0.18 + 0.05 * S(t * 1.1) + W.attack * (A.ant * 0.6 - A.strike * 0.4));
@@ -623,7 +623,7 @@ function animDraad(c, t, st, w) {
   // pop: hangt onder het kruis, slingert na met veren; armen en benen bungelen
   c.root.updateMatrixWorld(true);
   const cw = new THREE.Vector3(); R.ctrl.getWorldPosition(cw); c.root.worldToLocal(cw);
-  const target = new THREE.Vector3(cw.x, Math.max(0.36, cw.y - 0.62), cw.z);
+  const target = new THREE.Vector3(cw.x, Math.max(0.45, cw.y - 0.62), cw.z);
   const P = R.pup.position; if (!c.pupInit) { P.copy(target); c.pupInit = 1; }
   P.x = spring(sp, "px", target.x, 14, 1.6, c.dt); P.y = spring(sp, "py", target.y, 30, 2.5, c.dt); P.z = spring(sp, "pz", target.z, 14, 1.6, c.dt);
   const vx = sp.pxv || 0, vz = sp.pzv || 0;
