@@ -77,6 +77,17 @@ button{font:inherit;color:inherit}
 #toasts{position:fixed;left:8px;right:8px;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;z-index:6}
 #toasts div{background:rgba(8,14,24,.95);border:1px solid var(--line);border-radius:11px;padding:8px 12px;font-weight:700;font-size:13px;max-width:100%;animation:tin .2s ease-out}
 @keyframes tin{from{opacity:0;transform:translateY(8px)}}
+#toasts div.gold{background:linear-gradient(135deg,#5a4100,#2a1f00);border-color:#f5c542;color:#ffe9a8}
+#misPill{font:inherit;font-size:10.5px;color:#ffe9a8;font-weight:800;margin:0 0 4px 4px;display:inline-block;background:rgba(60,44,0,.9);border:1px solid #b8901f;border-radius:6px;padding:2px 8px;cursor:pointer}
+#misPill.hidden{display:none}
+.mis{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:11px;padding:9px 11px;margin:7px 0;text-align:left}
+.mis b{display:block;font-size:14px}.mis small{display:block;color:var(--muted);font-size:12px;margin-top:2px}
+.mbar{height:7px;background:rgba(255,255,255,.1);border-radius:4px;margin-top:7px;overflow:hidden}.mbar i{display:block;height:100%;background:linear-gradient(90deg,#f5c542,#ff9f1c)}
+.achs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:8px 0}
+.ach{display:flex;gap:7px;align-items:center;text-align:left;background:rgba(255,255,255,.04);border:1px solid var(--line);border-radius:10px;padding:7px;opacity:.5}
+.ach.on{opacity:1;border-color:#b8901f;background:rgba(245,197,66,.1)}.ach i{font-style:normal;font-size:22px}.ach b{display:block;font-size:12.5px}.ach small{display:block;font-size:10.5px;color:var(--muted)}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:10px 0}.stats div{background:rgba(255,255,255,.05);border:1px solid var(--line);border-radius:10px;padding:8px 4px}.stats b{display:block;font-size:17px}.stats small{font-size:10.5px;color:var(--muted)}
+.rec{color:#f5c542;font-weight:900}
 #toasts.up{bottom:calc(300px + env(safe-area-inset-bottom))}
 /* bottom */
 #bottom{position:fixed;left:0;right:0;bottom:0;padding:8px 8px calc(8px + env(safe-area-inset-bottom));z-index:4;pointer-events:none}
@@ -191,7 +202,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 
 <div id="bottom" class="hidden">
   <div id="card" class="hidden"></div>
-  <div id="pctLbl">TROEPEN UIT JE RESERVE PER AANVAL</div>
+  <div id="pctLbl">TROEPEN UIT JE RESERVE PER AANVAL</div> <button id="misPill" class="hidden" type="button">📋 Missies</button>
   <div id="bar">
     <div class="seg" id="mode"><button type="button" data-m="cmd" class="on">👆 Bevel</button><button type="button" data-m="front">✏️ Front</button></div>
     <div id="pct"><span>🪖</span><input type="range" id="pctR" min="5" max="100" step="5" value="50" aria-label="Deel van je reserve"><b id="pctV">50%</b></div>
@@ -2363,7 +2374,7 @@ let scale = 1, ox = 0, oy = 0, hlProv = null;
 let speed = 1, paused = false, frac = 0.5, armyFrac = 1, mode = "cmd";
 let sel = null, card = null, picking = false, dirty = new Set(), fullPaint = false;
 let db = null, uid = null;
-let settings = { map: "europa", size: "normaal", diff: "standaard", mode: "spawn", bots: "20", flag: "alle", year: "2026", hist: "hist" };
+let settings = { chal: "geen", map: "europa", size: "normaal", diff: "standaard", mode: "spawn", bots: "20", flag: "alle", year: "2026", hist: "hist" };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("wwz2set") || "{}")); } catch (e) { }
 if (!settings.v3) { settings.map = "mega"; settings.v3 = 1; }
 if (settings.flag === true) settings.flag = "alle"; if (settings.flag === false) settings.flag = "uit";
@@ -3215,6 +3226,7 @@ $("alert").onclick = () => { const p = $("alert")._p; if (p >= 0) { focusProv(p,
 
 // ---------- gebeurtenissen ----------
 function onEvents(evs) {
+  doelEvents(evs);
   for (const e of evs) {
     if (e.type === "capture") { dirty.add(e.q); labelT = -9; if (e.o === s.me && s.t - lastLossToast > 8) { lastLossToast = s.t; toast(`⚠️ ${nm(e.by)} verovert een provincie van je!`); } }
     else if (e.type === "dead") { if (e.id === s.me || e.quiet) { } else if (e.by === s.me) toast(`💀 Je hebt ${s.nations[e.id].name} verslagen!`); }
@@ -3260,7 +3272,7 @@ function loop(ts) {
   }
   if (dirty.size) { paintProvs(dirty); dirty.clear(); }
   if (s && ts - siegeT > 120) { siegeT = ts; paintSieges(); }
-  if (s && !picking && ts - lastHud > 250) { leaderPick(); maybeHist(); maybeReq(); maybeEvent(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
+  if (s && !picking && ts - lastHud > 250) { leaderPick(); maybeHist(); maybeReq(); maybeEvent(); doelTick(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
   // tekenvlak moet precies even groot zijn als het scherm, anders wordt de kaart uitgerekt (iPad na draaien)
   if (cv.clientWidth && (cv.clientWidth !== VW || cv.clientHeight !== VH)) resize();
   render();
@@ -3285,9 +3297,12 @@ function menu(resumeData) {
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
     <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 De hele wereld in groot formaat · ~3600 provincies en 225 landen · heel lange potjes</div>
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
+    <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
     <button class="big ${resumeData ? "" : "red"}" id="mGo" type="button">${settings.mode === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"}</button>
     <button class="big" id="mWorld" type="button" style="min-height:48px">🛠️ Wereldmaker · eigen kaart, landen en simulatie</button>
+    <button class="big" id="mAchB" type="button" style="min-height:44px;font-size:14px">🏅 Prestaties en records</button>
     <button class="big" id="mHelp" type="button" style="min-height:44px;font-size:14px">❔ Hoe speel je?</button>`);
+  bindOpts("oChal", v => { settings.chal = v; keepSet(); $("chalInfo").textContent = CHAL[v].info; }); $("mAchB").onclick = () => achPanel(() => menu(resumeData));
   lastResume = resumeData; watchBar();
   $("mWorld").onclick = () => worldsPanel();
   bindOpts("oMode", v => { settings.mode = v; keepSet(); $("botsBox").classList.toggle("hidden", v !== "spawn"); $("yearBox").classList.toggle("hidden", v === "spawn"); $("histBox").classList.toggle("hidden", v === "spawn" || !(settings.year === "1914" || settings.year === "1936")); $("mGo").textContent = v === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"; });
@@ -3594,7 +3609,7 @@ function flagMaker() {
 function startAs(id, spawned) {
   nextEv = (s ? s.t : 0) + 70 + Math.random() * 40;
   picking = false; $("pickHint").classList.add("hidden"); $("bar").classList.remove("hidden"); $("pctLbl").classList.remove("hidden");
-  if (!spawned) WZ.choose(w, s, id); hideCard();
+  if (!spawned) WZ.choose(w, s, id); hideCard(); doelInit();
   setMyName(s.nations[id].name); setHudFlag();
   $("hud").classList.remove("hidden"); speed = 1; paused = false; $("bPause").textContent = "⏸";
   focusProv(s.nations[id].capital, Math.max(minScale() * 2.2, 3 / w.L)); paintAll(); save();
@@ -3606,13 +3621,14 @@ function pauseMenu() {
   ov(`<h2>⏸ Gepauzeerd</h2><p>${(WZ.share(w, s, s.me) * 100).toFixed(1)}% veroverd · ${Math.floor(s.t / 60)} min gespeeld</p>
     <button class="big red" id="pC" type="button">▶ Verder spelen</button>
     <div class="lab">Snelheid</div>${opts("pS", [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(speed))}
+    <button class="big" id="pM" type="button">📋 Missies en prestaties</button>
     <button class="big" id="pA" type="button">🧑‍💼 Adviseur en strategie</button>
     <button class="big" id="pE" type="button">📊 Economie en leger</button>
     <button class="big" id="pT" type="button">🔬 Onderzoek</button>
     <button class="big" id="pH" type="button">❔ Hoe speel je?</button>
     <button class="big" id="pQ" type="button">🏳️ Stoppen en nieuw spel</button>`);
   bindOpts("pS", v => speed = +v);
-  $("pC").onclick = resumePlay; $("pH").onclick = () => help(pauseMenu); $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel; $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel;
+  $("pC").onclick = resumePlay; $("pM").onclick = () => { if (s.doel) misPanel(pauseMenu); else achPanel(pauseMenu); }; $("pH").onclick = () => help(pauseMenu); $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel; $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel;
   $("pQ").onclick = () => { if ($("pQ").dataset.sure) { clearSave(); menu(null); } else { $("pQ").dataset.sure = 1; $("pQ").textContent = "Zeker? Je spel wordt gewist"; } };
 }
 function resumePlay() { closeOv(); paused = false; $("bPause").textContent = "⏸"; }
@@ -3638,6 +3654,8 @@ function facPanel() {
   if ($("fLeave")) $("fLeave").onclick = () => { if ($("fLeave").dataset.sure) { WZ.leaveFac(s, s.me); facPanel(); } else { $("fLeave").dataset.sure = 1; $("fLeave").textContent = "Zeker?"; } };
   $("ovc").querySelectorAll("[data-f]").forEach(b => b.onclick = () => { const f = WZ.facOf(s, +b.dataset.f); const r = WZ.askAlliance(s, s.me, f.leider); toast(r.ok ? `🤝 Je zit nu in ${f.naam}!` : `❌ ${f.naam}: ${r.err}`); facPanel(); });
 }
+let endHTML = "";
+function end2() { ov(endHTML); $("eN").onclick = () => menu(null); if ($("eAch")) $("eAch").onclick = () => achPanel(end2); }
 function end() {
   save(); clearSave(); hideCard(); sel = null; $("alert").classList.add("hidden");
   const me = s.nations[s.me], t = Math.round(s.t), dur = t < 60 ? t + " seconden" : Math.floor(t / 60) + " minuten";
@@ -3646,10 +3664,11 @@ function end() {
   if (s.over === "won") ov(`<h2 class="big">🏆 OVERWINNING!</h2><p>${E(me.name)} beheerst ${(WZ.share(w, s, s.me) * 100).toFixed(1)}% van de kaart na ${dur}.</p><p>${s.diff === "relaxed" ? "Klaar voor Standaard?" : s.diff === "standaard" ? "Durf je Brutaal?" : "Respect. Dit is het zwaarste niveau."}</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
   else if (!me.alive) ov(`<h2 class="big">☠️ JE BENT GEËLIMINEERD</h2><p>${me.killedBy ? E(nm(me.killedBy)) + " heeft je laatste provincie veroverd." : "Je laatste provincie is gevallen."}</p><p>Je hield het ${dur} vol.</p><p>Tip: zet aan het begin je legers aan de grens, en verdedig je hoofdstad.</p><button class="big red" id="eN" type="button">Revanche</button>`);
   else ov(`<h2 class="big">💀 VERLOREN</h2><p>${E(nm(s.winner))} heeft ${(WZ.share(w, s, s.winner) * 100).toFixed(0)}% van de kaart veroverd.</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
+  $("eN").insertAdjacentHTML("beforebegin", doelEnd()); if ($("eAch")) $("eAch").onclick = () => achPanel(end2); endHTML = $("ovc").innerHTML;
   $("eN").onclick = () => menu(null);
 }
 $("bPause").onclick = () => { if (!s || s.over) return; paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; toast(paused ? "⏸ Gepauzeerd" : "▶ Verder"); };
-$("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel; $("resRow").onclick = e => { const t = e.target.closest("[data-r]"); const k = t ? t.dataset.r : "res"; if (k === "tech") techPanel(); else if (k === "adv") advPanel(); else ecoPanel("res"); };
+$("misPill").onclick = () => misPanel(); $("bMenu").onclick = pauseMenu; $("bRank").onclick = ranking; $("bFac").onclick = facPanel; $("bFocus").onclick = focusPanel; $("bForm").onclick = formPanel; $("bInt").onclick = intPanel; $("resRow").onclick = e => { const t = e.target.closest("[data-r]"); const k = t ? t.dataset.r : "res"; if (k === "tech") techPanel(); else if (k === "adv") advPanel(); else ecoPanel("res"); };
 let focusTab = "nat", focusSnooze = -1;
 const FTABS = [["nat", "🏳️ Nationaal"], ["reg", "🗺️ Regio"], ["pol", "🏛️ Politiek"], ["ind", "🏭 Industrie"], ["eco", "💰 Economie"], ["tech", "🔬 Onderzoek"], ["leger", "🪖 Leger"], ["lucht", "✈️ Lucht"], ["vloot", "⚓ Vloot"], ["log", "🚂 Logistiek"], ["fut", "🚀 Toekomst"], ["dipl", "🌐 Diplomatie"]];
 function focusPanel() {
@@ -4115,6 +4134,141 @@ async function resume(d) {
   focusProv(s.nations[s.me].capital, Math.max(minScale() * 2.2, 3 / w.L)); paused = false; $("bPause").textContent = "⏸";
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
+
+// ---------- doelen: missies, uitdagingen, verhaal, prestaties, records ----------
+const CHAL = {
+  geen: { naam: "Geen", icon: "⚪", info: "Gewoon spelen." },
+  wereld: { naam: "De wereld tegen jou", icon: "🌍", info: "Alle andere landen vallen 15% harder aan en groeien 15% sneller." },
+  arm: { naam: "Arm landje", icon: "🐜", info: "Jouw reserve groeit 30% trager en is 30% kleiner." },
+  klok: { naam: "Tegen de klok", icon: "⏱️", info: "Beheers 50% van de kaart binnen 30 minuten, anders verlies je." },
+};
+const ACH = [
+  ["eersteProv", "🚩", "Eerste stap", "Verover je eerste provincie"],
+  ["eersteKill", "💀", "Eerste val", "Versla een land"],
+  ["kills10", "⚔️", "Landenverslinder", "Versla 10 landen (alle spellen samen)"],
+  ["kills50", "🐉", "Wereldschrik", "Versla 50 landen (alle spellen samen)"],
+  ["kwart", "🗺️", "Grootmacht", "Beheers 25% van de kaart"],
+  ["helft", "🌐", "Supermacht", "Beheers 50% van de kaart"],
+  ["vazal", "👑", "Heerser", "Maak een land jouw vazal"],
+  ["unie", "🫱🏻‍🫲🏽", "Samen sterk", "Laat een land zich bij je aansluiten"],
+  ["rijk", "🏰", "Rijksbouwer", "Vorm een nieuw rijk"],
+  ["bond", "🤝", "Diplomaat", "Sluit een bondgenootschap"],
+  ["missie1", "📋", "Opdracht volbracht", "Voltooi een missie"],
+  ["missie25", "🎖️", "Veteraan", "Voltooi 25 missies (alle spellen samen)"],
+  ["verhaal", "📖", "Hele verhaal", "Beleef alle 3 verhaalmomenten in één spel"],
+  ["winst", "🏆", "Wereldheerser", "Win een spel"],
+  ["winstBrut", "🔥", "Brutaal goed", "Win op Brutaal"],
+  ["winstSnel", "⚡", "Bliksemoorlog", "Win binnen 30 minuten"],
+  ["comeback", "🔄", "Comeback", "Win nadat je hoofdstad is gevallen"],
+  ["chWereld", "🌍", "Eén tegen allen", "Win met de uitdaging De wereld tegen jou"],
+  ["chArm", "🐜", "Van niks naar alles", "Win met de uitdaging Arm landje"],
+  ["chKlok", "⏱️", "Op tijd", "Haal de uitdaging Tegen de klok"],
+];
+const STORY = [
+  [0.10, "📯 Een naam die telt", "Je land is niet meer klein. Buurlanden sturen gezanten en kijken nerveus naar je grenzen.",
+    ["Toon je kracht", { atk: 0.05, stab: -4 }, "blijvend +5% aanval, −4 stabiliteit"], ["Stel ze gerust", { stab: 10, pool: 0.15 }, "+10 stabiliteit, +15% reserve"]],
+  [0.25, "🏛️ Het rijk groeit", "Een kwart van de kaart is van jou. Je generaals willen sneller door, je ministers willen eerst orde op zaken.",
+    ["Luister naar de generaals", { speed: 0.08, rate: 0.04 }, "blijvend +8% snelheid, +4% groei"], ["Luister naar de ministers", { def: 0.08, stab: 12 }, "blijvend +8% verdediging, +12 stabiliteit"]],
+  [0.50, "⚖️ Het laatste uur", "De halve wereld is van jou. De rest sluit zich aaneen. Nu beslist het zich.",
+    ["Alles op de aanval", { atk: 0.1, cap: 0.1 }, "blijvend +10% aanval en +10% reserve-max"], ["Een onneembaar bolwerk", { def: 0.12, stab: 15, pool: 0.3 }, "blijvend +12% verdediging, +15 stabiliteit, +30% reserve"]],
+];
+const MIS = {
+  caps: (d, k) => { const n = [4, 6, 10, 15][Math.min(3, k)]; return { naam: `Verover ${n} provincies`, icon: "🚩", stat: "caps", need: n }; },
+  kill: (d, k) => { const n = k > 2 ? 2 : 1; return { naam: n > 1 ? "Versla 2 landen" : "Versla een land", icon: "💀", stat: "kills", need: n }; },
+  share: (d) => { const cur = WZ.share(w, s, s.me) * 100, goal = Math.min(95, Math.ceil((cur + 4) / 5) * 5); return { naam: `Beheers ${goal}% van de kaart`, icon: "🗺️", stat: "share", need: goal, abs: 1 }; },
+  tech: () => ({ naam: "Rond 2 onderzoeken af", icon: "🔬", stat: "techs", need: 2 }),
+  focus: () => ({ naam: "Rond een focus af", icon: "🎯", stat: "focus", need: 1 }),
+  stab: () => ({ naam: "Bereik 75 stabiliteit", icon: "🏛️", stat: "stab", need: 75, abs: 1 }),
+  diplo: () => ({ naam: "Krijg een bondgenoot, vazal of unie", icon: "🤝", stat: "diplo", need: 1 }),
+};
+const REW = [[{ pool: 0.3 }, "+30% reserve"], [{ atk: 0.03 }, "blijvend +3% aanval"], [{ rate: 0.03 }, "blijvend +3% groei"], [{ def: 0.04 }, "blijvend +4% verdediging"], [{ stab: 10, pool: 0.15 }, "+10 stabiliteit, +15% reserve"], [{ speed: 0.04 }, "blijvend +4% snelheid"]];
+let achD = null;
+function achLoad() { if (achD) return achD; try { achD = JSON.parse(localStorage.getItem("wwz2ach") || "null"); } catch (e) { } achD = achD || {}; achD.got = achD.got || {}; achD.rec = achD.rec || {}; achD.kills = achD.kills || 0; achD.mis = achD.mis || 0; achD.games = achD.games || 0; achD.wins = achD.wins || 0; return achD; }
+function achSave() { try { localStorage.setItem("wwz2ach", JSON.stringify(achD)); } catch (e) { } }
+function achGive(k) { const a = achLoad(); if (a.got[k]) return; const A = ACH.find(x => x[0] === k); if (!A) return; a.got[k] = Date.now(); achSave(); goldToast(`🏅 Prestatie: ${A[1]} ${A[2]}`); }
+function goldToast(msg) { toast(msg); const t = $("toasts").lastChild; if (t) t.classList.add("gold"); }
+function doelOk() { return s && s.doel && !s.watch && s.nations[s.me] && s.nations[s.me].alive; }
+function doelInit() {
+  const ch = CHAL[settings.chal] ? settings.chal : "geen";
+  s.doel = { ch, caps: 0, kills: 0, techs: 0, focus: 0, diplo: 0, done: 0, story: [], mis: [], misK: 0, maxShare: 0, capLost: 0 };
+  if (ch === "wereld") for (const n of s.nations) if (n && n.id !== s.me) WZ.applyChoice(w, s, n.id, { atk: 0.15, rate: 0.15 });
+  if (ch === "arm") WZ.applyChoice(w, s, s.me, { rate: -0.3, cap: -0.3 });
+  achLoad(); achD.games++; achSave();
+  for (let i = 0; i < 3; i++) newMission();
+  misPill();
+  if (ch !== "geen") setTimeout(() => toast(`${CHAL[ch].icon} Uitdaging: ${CHAL[ch].info}`), 3800);
+}
+function statVal(m) { const d = s.doel, me = s.nations[s.me]; if (m.stat === "share") return Math.floor(WZ.share(w, s, s.me) * 100); if (m.stat === "stab") return Math.round(me.stab ?? 60); return d[m.stat] - m.from; }
+function newMission() {
+  const d = s.doel, have = d.mis.map(m => m.key);
+  const keys = Object.keys(MIS).filter(k => !have.includes(k) && !(k === "share" && WZ.share(w, s, s.me) > 0.9) && !(k === "stab" && (s.nations[s.me].stab ?? 60) >= 75));
+  const key = keys[(Math.random() * keys.length) | 0]; if (!key) return;
+  const m = MIS[key](d, d.misK); const r = REW[(Math.random() * REW.length) | 0];
+  d.mis.push({ key, naam: m.naam, icon: m.icon, stat: m.stat, need: m.need, abs: m.abs, from: m.abs ? 0 : d[m.stat], fx: r[0], rew: r[1] });
+}
+function misPill() { const el = $("misPill"); if (!el) return; if (!doelOk()) { el.classList.add("hidden"); return; } el.classList.remove("hidden"); const d = s.doel; const best = d.mis.map(m => Math.min(1, statVal(m) / m.need)); el.textContent = `📋 Missies ${d.mis.length ? Math.round(Math.max(...best) * 100) + "%" : "✓"}${d.ch === "klok" ? " · ⏱️ " + Math.max(0, Math.ceil((1800 - s.t) / 60)) + " min" : ""}`; }
+function doelEvents(evs) {
+  if (!doelOk()) return; const d = s.doel, me = s.me;
+  for (const e of evs) {
+    if (e.type === "capture" && e.by === me) { d.caps++; achGive("eersteProv"); }
+    else if (e.type === "dead" && e.by === me && e.id !== me) { d.kills++; achLoad().kills++; achSave(); achGive("eersteKill"); if (achD.kills >= 10) achGive("kills10"); if (achD.kills >= 50) achGive("kills50"); }
+    else if (e.type === "capital" && e.o === me) d.capLost = 1;
+    else if (e.type === "tech") d.techs++;
+    else if (e.type === "focus" && e.id === me) d.focus++;
+    else if (e.type === "pact" && (e.id === me || e.with === me)) { d.diplo++; achGive("bond"); }
+    else if (e.type === "vassal" && e.id === me) { d.diplo++; achGive("vazal"); }
+    else if (e.type === "union" && e.id === me) { d.diplo++; achGive("unie"); }
+    else if (e.type === "formed" && e.id === me) achGive("rijk");
+  }
+}
+let storyOpen = false;
+function doelTick() {
+  if (!doelOk() || s.over) { misPill(); return; }
+  const d = s.doel, sh = WZ.share(w, s, s.me); d.maxShare = Math.max(d.maxShare, sh);
+  if (sh >= 0.25) achGive("kwart"); if (sh >= 0.5) achGive("helft");
+  for (let i = d.mis.length - 1; i >= 0; i--) { const m = d.mis[i]; if (statVal(m) >= m.need) {
+    d.mis.splice(i, 1); d.done++; d.misK++; WZ.applyChoice(w, s, s.me, m.fx); onEvents(s.ev.splice(0));
+    achLoad().mis++; achSave(); goldToast(`✅ Missie: ${m.naam}! Beloning: ${m.rew}`); achGive("missie1"); if (achD.mis >= 25) achGive("missie25");
+    newMission(); } }
+  if (d.ch === "klok") { if (sh >= 0.5 && !d.klokOk) { d.klokOk = 1; achGive("chKlok"); goldToast("⏱️ Uitdaging gehaald! 50% op tijd. Speel door voor de hele wereld."); } else if (!d.klokOk && s.t >= 1800) { d.klokFail = 1; let b = -1, bs = -1; for (const n of s.nations) if (n && n.alive && n.id !== s.me) { const v = WZ.share(w, s, n.id); if (v > bs) { bs = v; b = n.id; } } s.winner = b; s.over = "lost"; end(); return; } }
+  maybeStory(sh); misPill();
+}
+function maybeStory(sh) {
+  const d = s.doel; if (storyOpen || paused || picking || !$("ov").classList.contains("hidden")) return;
+  const i = STORY.findIndex((st, k) => !d.story.includes(k) && sh >= st[0]); if (i < 0) return;
+  const st = STORY[i]; d.story.push(i); storyOpen = true; paused = true; hideCard();
+  ov(`<div style="font-size:11px;font-weight:900;letter-spacing:.12em;color:#f5c542">HOOFDSTUK ${i + 1} VAN 3</div><h2>${st[1]}</h2><p>${st[2]}</p>
+    ${[st[3], st[4]].map((c, j) => `<button class="big ${j ? "" : "red"}" data-ch="${j}" type="button" style="min-height:54px">${E(c[0])}<br><small style="font-size:12px;font-weight:700;opacity:.85">${E(c[2])}</small></button>`).join("")}`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-ch]"); if (!b) return; const c = b.dataset.ch === "0" ? st[3] : st[4]; WZ.applyChoice(w, s, s.me, c[1]); onEvents(s.ev.splice(0)); toast(`📖 ${c[0]}`); $("ovc").onclick = null; storyOpen = false; if (d.story.length === 3) achGive("verhaal"); resumePlay(); };
+}
+function misPanel(back) {
+  if (!doelOk()) return; paused = true; $("bPause").textContent = "▶"; hideCard(); const d = s.doel;
+  const row = m => { const v = Math.max(0, Math.min(m.need, statVal(m))), p = Math.round(v / m.need * 100); return `<div class="mis"><div><b>${m.icon} ${E(m.naam)}</b><small>${v} / ${m.need}${m.stat === "share" ? "%" : ""} · 🎁 ${E(m.rew)}</small></div><div class="mbar"><i style="width:${p}%"></i></div></div>`; };
+  ov(`<h2>📋 Missies</h2><p>Haal een missie en je krijgt meteen de beloning. Daarna komt er een nieuwe.</p>${d.mis.map(row).join("") || "<p>Alles klaar!</p>"}
+    <p style="font-size:13px">Dit spel: ✅ ${d.done} missies · 🚩 ${d.caps} provincies veroverd · 💀 ${d.kills} landen verslagen · 📖 hoofdstuk ${d.story.length}/3${d.ch !== "geen" ? ` · ${CHAL[d.ch].icon} ${E(CHAL[d.ch].naam)}` : ""}</p>
+    <button class="big" id="mAch" type="button">🏅 Prestaties</button><button class="big red" id="mB" type="button">${back ? "Terug" : "▶ Verder spelen"}</button>`);
+  $("mAch").onclick = () => achPanel(() => misPanel(back)); $("mB").onclick = back || resumePlay;
+}
+const fmtT = t => t < 60 ? Math.round(t) + " s" : Math.floor(t / 60) + " min " + String(Math.round(t % 60)).padStart(2, "0") + " s";
+function achPanel(back) {
+  const a = achLoad(), n = ACH.filter(x => a.got[x[0]]).length, DN = { relaxed: "😌 Relaxed", standaard: "⚔️ Standaard", brutaal: "💀 Brutaal" };
+  const recs = Object.entries(DN).map(([k, l]) => { const r = a.rec[k]; return r ? `<div class="mis"><div><b>${l}</b><small>${r.win ? "🏆 snelste winst " + fmtT(r.win) + " · " : ""}🗺️ grootste rijk ${r.share || 0}% · 💀 meeste landen ${r.kills || 0} · 🚩 meeste provincies ${r.caps || 0}</small></div></div>` : ""; }).join("");
+  ov(`<h2>🏅 Prestaties</h2><p>${n} van ${ACH.length} gehaald · ${a.games} spellen · ${a.wins} gewonnen · ${a.kills} landen verslagen</p>
+    <div class="achs">${ACH.map(x => `<div class="ach ${a.got[x[0]] ? "on" : ""}"><i>${a.got[x[0]] ? x[1] : "🔒"}</i><div><b>${E(x[2])}</b><small>${E(x[3])}</small></div></div>`).join("")}</div>
+    ${recs ? `<div class="lab">Jouw records</div>${recs}` : ""}<button class="big red" id="aB" type="button">Terug</button>`);
+  $("aB").onclick = back;
+}
+function doelEnd() {
+  if (!s.doel || s.watch) return ""; const d = s.doel, a = achLoad(), won = s.over === "won", t = Math.round(s.t);
+  const share = Math.round(Math.max(d.maxShare, WZ.share(w, s, s.me)) * 100), r = a.rec[s.diff] = a.rec[s.diff] || {}, nw = [];
+  if (won) { a.wins++; achGive("winst"); if (s.diff === "brutaal") achGive("winstBrut"); if (t <= 1800) achGive("winstSnel"); if (d.capLost) achGive("comeback"); if (d.ch === "wereld") achGive("chWereld"); if (d.ch === "arm") achGive("chArm"); if (!r.win || t < r.win) { if (r.win) nw.push("snelste winst"); r.win = t; } }
+  if (share > (r.share || 0)) { if (r.share) nw.push("grootste rijk"); r.share = share; }
+  if (d.kills > (r.kills || 0)) { if (r.kills) nw.push("meeste landen verslagen"); r.kills = d.kills; }
+  if (d.caps > (r.caps || 0)) { if (r.caps) nw.push("meeste provincies"); r.caps = d.caps; }
+  achSave();
+  return `${d.klokFail ? `<p><b>⏱️ De tijd is op.</b> Je haalde ${share}% van de 50%.</p>` : ""}<div class="stats"><div><b>${fmtT(t)}</b><small>speeltijd</small></div><div><b>${share}%</b><small>grootste rijk</small></div><div><b>${d.caps}</b><small>provincies veroverd</small></div><div><b>${d.kills}</b><small>landen verslagen</small></div><div><b>${d.done}</b><small>missies</small></div><div><b>${d.story.length}/3</b><small>hoofdstukken</small></div></div>
+    ${nw.length ? `<p class="rec">🎉 Nieuw record: ${nw.join(", ")}!</p>` : ""}<button class="big" id="eAch" type="button">🏅 Prestaties en records</button>`;
+}
 
 // ---------- start ----------
 window.__wwz = () => ({ s, w, WZ, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
