@@ -1634,6 +1634,99 @@ function animBolt(c, t, st, w) {
   const alarm = W.attack > 0.5; R.ant.material.color.set(alarm ? ((t * 6 | 0) % 2 ? "#ff3030" : "#600") : "#3dff7a"); R.ant.material.emissive.copy(R.ant.material.color);
 }
 
+
+/* ======================= FRANK DE TANDENFEE: een zwerm van 32 rotte kiezen met vleugels (ontwerp van de zoon) ======================= */
+function mergeNI(parts) { // [geo, matrix] -> één geometrie
+  const P = [], N = [], U = [];
+  for (const [g0, m] of parts) { const g = (g0.index ? g0.toNonIndexed() : g0.clone()).applyMatrix4(m); P.push(g.attributes.position.array); N.push(g.attributes.normal.array); U.push(g.attributes.uv ? g.attributes.uv.array : new Float32Array(g.attributes.position.count * 2)); }
+  const cat = (L) => { const n = L.reduce((a, b) => a + b.length, 0), o = new Float32Array(n); let k = 0; for (const a of L) { o.set(a, k); k += a.length; } return o; };
+  const out = new THREE.BufferGeometry(); out.setAttribute("position", new THREE.BufferAttribute(cat(P), 3)); out.setAttribute("normal", new THREE.BufferAttribute(cat(N), 3)); out.setAttribute("uv", new THREE.BufferAttribute(cat(U), 2)); return out;
+}
+const MAT4 = (x, y, z, sx = 1, sy = 1, sz = 1, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
+function toothWingTex(fore) { return canvasTex(256, 256, (g, w, h) => {
+  g.clearRect(0, 0, w, h); const P = new Path2D();
+  if (fore) { P.moveTo(6, 150); P.bezierCurveTo(40, 40, 170, 6, 250, 30); P.bezierCurveTo(250, 90, 200, 150, 120, 175); P.lineTo(100, 168); P.lineTo(92, 182); P.bezierCurveTo(50, 186, 20, 176, 6, 160); }
+  else { P.moveTo(6, 110); P.bezierCurveTo(70, 100, 180, 140, 215, 205); P.bezierCurveTo(200, 245, 130, 252, 80, 230); P.lineTo(70, 214); P.lineTo(58, 222); P.bezierCurveTo(25, 190, 8, 150, 6, 120); }
+  g.save(); g.clip(P);
+  const gr = g.createLinearGradient(0, 0, w, 0); gr.addColorStop(0, "rgba(40,30,26,.92)"); gr.addColorStop(0.35, "rgba(70,60,52,.55)"); gr.addColorStop(1, "rgba(120,112,100,.35)"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(20,14,10,${rnd(0.05, 0.25)})`; g.fillRect(Math.random() * w, Math.random() * h, rnd(1, 4), rnd(1, 3)); }
+  // aderen
+  g.strokeStyle = "rgba(18,12,8,.9)"; g.lineCap = "round";
+  for (let i = 0; i < 7; i++) { const a = (fore ? -0.55 : 0.15) + i * 0.13; g.lineWidth = 3 - i * 0.25; g.beginPath(); g.moveTo(6, fore ? 150 : 115); let x = 6, y = fore ? 150 : 115; for (let k = 0; k < 9; k++) { x += Math.cos(a) * 30 + rnd(-4, 4); y += Math.sin(a) * 30 + rnd(-4, 4); g.lineTo(x, y); } g.stroke(); }
+  g.lineWidth = 1; for (let i = 0; i < 60; i++) { const x = rnd(30, 240), y = rnd(10, 240); g.beginPath(); g.moveTo(x, y); g.lineTo(x + rnd(-14, 14), y + rnd(-14, 14)); g.stroke(); }
+  // gaatjes
+  for (let i = 0; i < 6; i++) { g.globalCompositeOperation = "destination-out"; g.beginPath(); g.arc(rnd(80, 230), rnd(30, 220), rnd(3, 9), 0, 7); g.fill(); g.globalCompositeOperation = "source-over"; }
+  g.restore(); g.strokeStyle = "rgba(15,10,8,.95)"; g.lineWidth = 3; g.stroke(P);
+}); }
+function buildFrank() {
+  const root = new THREE.Group(), R = {};
+  const n1 = fbm(256, 4, 5), n2 = fbm(256, 14, 3), ce = cellEdges(256, 40);
+  const ts = pbrSet("rottooth", 256, 1, (x, y, i, o) => { const top = 1 - y / 256, en = Math.max(0, Math.min(1, (n1[i] - 0.45) * 3 + top * 0.6)), hole = n2[i] > 0.72 ? 1 : 0, crack = ce[i] < 0.02 ? 1 : 0;
+    const r = lerp(38, 150, en), gg = lerp(30, 132, en), b = lerp(26, 100, en), k = (1 - hole * 0.75) * (1 - crack * 0.6) * (0.85 + n2[i] * 0.3);
+    o[0] = r * k; o[1] = gg * k; o[2] = b * k; o[3] = n1[i] * 0.6 - hole * 0.5 - crack * 0.4; o[4] = 0.25 + (1 - en) * 0.5 + hole * 0.2; o[5] = 0; }, 5);
+  const TOOTH = new THREE.MeshPhysicalMaterial({ map: ts.map, normalMap: ts.normal, normalScale: new THREE.Vector2(0.9, 0.9), roughnessMap: ts.rough, roughness: 1, clearcoat: 0.7, clearcoatRoughness: 0.15 });
+  const EYE = new THREE.MeshPhysicalMaterial({ color: "#040304", roughness: 0.05, clearcoat: 1, clearcoatRoughness: 0.02 });
+  const RIM = new THREE.MeshPhysicalMaterial({ color: "#6f6150", roughness: 0.45, clearcoat: 0.6 }), SPARK = glow("#fff4c8", 2.2);
+  const GUM = new THREE.MeshPhysicalMaterial({ color: "#2a0507", roughness: 0.35, clearcoat: 0.9, sheen: 0.5, sheenColor: new THREE.Color("#ff4040") }), MINI = new THREE.MeshPhysicalMaterial({ color: "#e8e0c8", roughness: 0.25, clearcoat: 1 });
+  const WF = new THREE.MeshStandardMaterial({ map: toothWingTex(true), transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6 }), WH = new THREE.MeshStandardMaterial({ map: toothWingTex(false), transparent: true, side: THREE.DoubleSide, depthWrite: false, roughness: 0.6 });
+  // één kies: kroon met vier knobbels, twee wortels als pootjes
+  const body = mergeNI([[SPH(0.13, 36), MAT4(0, 0, 0, 1.12, 0.86, 0.98)],
+    ...[[-1, -1], [1, -1], [-1, 1], [1, 1]].map(([a, b]) => [SPH(0.058, 20), MAT4(a * 0.055, 0.075, b * 0.045, 1, 0.8, 1)]),
+    ...[-1, 1].map(s => [new THREE.CylinderGeometry(0.05, 0.014, 0.21, 18, 4), MAT4(s * 0.058, -0.155, -0.005, 1, 1, 0.85, 0, 0, s * 0.22)]),
+    ...[-1, 1].map(s => [SPH(0.016, 10), MAT4(s * 0.083, -0.255, -0.005)])]);
+  const eyes = mergeNI([-1, 1].map(s => [SPH(0.05, 28), MAT4(s * 0.056, 0.045, 0.098, 1, 1.05, 0.8)]));
+  const rims = mergeNI([-1, 1].map(s => [new THREE.TorusGeometry(0.054, 0.009, 8, 28), MAT4(s * 0.056, 0.045, 0.11, 1, 1.05, 1, -0.15, s * 0.35, 0)]));
+  const sparks = mergeNI([-1, 1].map(s => [SPH(0.009, 8), MAT4(s * 0.05, 0.063, 0.14)]));
+  const ARC = Math.PI * 0.86, MY = 0.01, mouth = mergeNI([[new THREE.TorusGeometry(0.105, 0.021, 10, 36, ARC), MAT4(0, MY, 0.1, 1.08, 0.62, 0.55, 0.32, 0, -Math.PI / 2 - ARC / 2)]]);
+  const minis = []; for (let k = 0; k < 11; k++) { const a = -Math.PI / 2 - ARC / 2 + 0.22 + (ARC - 0.44) * k / 10; minis.push([new THREE.ConeGeometry(0.011, 0.026, 5), MAT4(Math.cos(a) * 0.113, MY + Math.sin(a) * 0.065 + 0.014, 0.125 - Math.abs(Math.cos(a)) * 0.035, 1, 1, 1, 0, 0, Math.PI)]); }
+  const miniG = mergeNI(minis);
+  const fwG = new THREE.PlaneGeometry(0.34, 0.34); fwG.translate(0.17, 0.09, 0); const hwG = new THREE.PlaneGeometry(0.28, 0.28); hwG.translate(0.14, -0.06, 0);
+  R.f = [];
+  for (let i = 0; i < 32; i++) {
+    const g = pivot(root, 0, 1.2, 0), inner = pivot(g); const sc = rnd(0.85, 1.15); g.scale.setScalar(sc);
+    inner.add(M(body, TOOTH), M(eyes, EYE), M(rims, RIM), M(sparks, SPARK), M(mouth, GUM), M(miniG, MINI));
+    const wings = [];
+    for (const s of [-1, 1]) { const wp = pivot(inner, s * 0.07, 0.06, -0.07); const a = M(fwG, WF), b = M(hwG, WH); a.castShadow = b.castShadow = false; if (s < 0) { a.scale.x = -1; b.scale.x = -1; } wp.add(a, b); wings.push({ wp, s, a, b }); }
+    const gold = (i * 2.39996) % (Math.PI * 2), h = (i + 0.5) / 32;
+    R.f.push({ g, inner, wings, i, ph: rnd(0, 6.28), fr: rnd(0.9, 1.15), gold, h, r: rnd(0.55, 1), p: new THREE.Vector3((Math.random() - 0.5) * 2, 0.8 + Math.random(), (Math.random() - 0.5)), v: new THREE.Vector3(), yaw: 0, sp: {} });
+  }
+  return { root, R, height: 2.1, labels: { idle: "🦷 Zwermen", look: "👀 Allemaal staren", walk: "🪽 Zwerm vliegt", sneak: "🦶 Lopen op wortels", run: "🌪️ Tandentornado", attack: "😬 Het Gebit (32 tanden)" } };
+}
+function animFrank(c, t, st, W) {
+  const R = c.R, dt = Math.min(0.05, c.dt), mix = MIX(W), T = new THREE.Vector3(), tmp = new THREE.Vector3();
+  const ap = (t % 1.6) / 1.6, open = ap < 0.55 ? ease(ap / 0.55) : ap < 0.68 ? 1 - ease((ap - 0.55) / 0.13) : 0, lunge = ap > 0.55 && ap < 0.8 ? Math.sin((ap - 0.55) / 0.25 * Math.PI) : 0;
+  const sync = snapper(c, "tilt", t, 1.4, 3.2, () => rnd(-0.5, 0.5)); // alle koppen kantelen tegelijk bij staren
+  for (const F of R.f) {
+    const i = F.i;
+    // ---- doelposities per animatie ----
+    const a0 = F.gold + t * 0.35 * (i % 2 ? 1 : -1);
+    const idle = [Math.cos(a0) * 0.95 * F.r, 1.25 + Math.sin(F.gold * 3 + t * 0.8) * 0.35 * F.r + noise1(t * 0.6 + i) * 0.08, Math.sin(a0) * 0.55 * F.r];
+    const col = i % 8, row = (i / 8) | 0, look = [(col - 3.5) * 0.27 + Math.sin(t * 0.7 + row) * 0.02, 1.85 - row * 0.3 + Math.sin(t * 1.1 + col) * 0.015, 0.25 - Math.abs(col - 3.5) * 0.04];
+    const u = (i / 32 + t * 0.12) % 1, walk = [Math.sin(u * 6.283) * 1.25, 1.25 + Math.sin(u * 18.85) * 0.22, Math.sin(u * 12.566) * 0.55];
+    const sx = (i % 6) - 2.5, sz = ((i / 6) | 0) - 2.5, march = ((t * 0.25 + 3) % 6) - 3, sneak = [sx * 0.3 + Math.sin(t + i) * 0.03, 0.24 * F.g.scale.x + Math.abs(Math.sin(t * 5 + i * 1.7)) * 0.05, sz * 0.26 + march * 0.15];
+    const ra = F.gold + t * 4.5, rh = F.h, run = [Math.cos(ra) * (0.18 + rh * 0.75), 0.25 + rh * 2.0, Math.sin(ra) * (0.18 + rh * 0.75)];
+    const up = i < 16, k = up ? i : i - 16, aa = -1.25 + 2.5 * (k / 15), att = [Math.sin(aa) * 0.95, up ? 1.55 + open * 0.42 : 1.05 - open * 0.42, Math.cos(aa) * 0.55 - 0.15 + lunge * 0.9];
+    for (let d = 0; d < 3; d++) T.setComponent(d, W.idle * idle[d] + W.look * look[d] + W.walk * walk[d] + W.sneak * sneak[d] + W.run * run[d] + W.attack * att[d]);
+    // ---- veer-demper naar het doel (in kleine stapjes, stabiel bij lage framerate) ----
+    const kk = mix({ idle: 30, look: 60, walk: 45, sneak: 70, run: 55, attack: 160 }), dd = Math.sqrt(kk) * 1.6, n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
+    for (let s = 0; s < n; s++) { tmp.copy(T).sub(F.p).multiplyScalar(kk).addScaledVector(F.v, -dd); F.v.addScaledVector(tmp, h); F.p.addScaledVector(F.v, h); }
+    // trillen in de lucht
+    const jit = mix({ idle: 0.02, look: 0.006, walk: 0.015, sneak: 0, run: 0.03, attack: 0.01 });
+    F.g.position.set(F.p.x + noise1(t * 7 + i) * jit, F.p.y + noise1(t * 6 + i * 3) * jit, F.p.z + noise1(t * 5 + i * 2) * jit);
+    // ---- draaien: in de vlucht naar de bewegingsrichting, anders naar jou ----
+    const spd = Math.hypot(F.v.x, F.v.z), fly = Math.min(1, spd / 0.8) * (W.walk + W.run + W.idle * 0.6), wantYaw = Math.atan2(F.v.x, F.v.z);
+    let dy = wantYaw * fly + 0 * (1 - fly) - F.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); F.yaw += dy * Math.min(1, dt * 8);
+    F.g.rotation.y = F.yaw * (1 - W.look - W.attack) + W.attack * (-Math.sin(aa) * 0.6);
+    F.g.rotation.z = W.attack * (up ? Math.PI : 0) + W.look * sync * (0.6 + 0.4 * Math.sin(i)) - F.v.x * 0.15 * (W.walk + W.run) + W.sneak * Math.sin(t * 5 + i * 1.7) * 0.25;
+    F.g.rotation.x = spring(F.sp, "rx", F.v.z * 0.25 * (W.walk + W.run + W.idle) + W.attack * (up ? -0.25 : 0.25) * open, 200, 16, dt);
+    F.inner.position.y = W.sneak * Math.abs(Math.sin(t * 5 + i * 1.7)) * 0.02;
+    // ---- vleugels: snel zoemend, ingevouwen bij lopen ----
+    const freq = mix({ idle: 7, look: 5, walk: 9, sneak: 0.6, run: 12, attack: 10 }) * F.fr; F.ph += dt * freq * 6.283;
+    const amp = mix({ idle: 0.75, look: 0.45, walk: 0.85, sneak: 0.08, run: 0.95, attack: 0.8 }), fold = W.sneak * 1.1;
+    for (const wg of F.wings) { wg.wp.rotation.y = -wg.s * (0.35 + fold + Math.sin(F.ph) * amp); wg.wp.rotation.z = wg.s * (0.15 + Math.cos(F.ph) * 0.12 * amp - W.sneak * 0.3); wg.b.rotation.y = wg.s * Math.sin(F.ph - 0.7) * 0.25 * amp; }
+  }
+}
+
 // ---------- register ----------
 export const CHARS3D = {
   muis: { naam: "Meneer Muizel", build: buildMuis, anim: animMuis },
@@ -1649,7 +1742,8 @@ export const CHARS3D = {
   tin: { naam: "Tikkie", build: buildTin, anim: animTin },
   veer: { naam: "Springveer", build: buildVeer, anim: animVeer },
   knuf: { naam: "Knuf", build: buildKnuf, anim: animKnuf },
-  bolt: { naam: "Bolt", build: buildBolt, anim: animBolt }
+  bolt: { naam: "Bolt", build: buildBolt, anim: animBolt },
+  frank: { naam: "Frank de Tandenfee", build: buildFrank, anim: animFrank }
 };
 export const ANIMS = ["idle", "look", "walk", "sneak", "run", "attack"];
 // maak een personage met vloeiende overgangen tussen animaties
