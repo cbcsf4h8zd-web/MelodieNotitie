@@ -84,6 +84,7 @@ h1 small{display:block;font-size:13px;letter-spacing:6px;color:#d7263d;text-shad
   <p>Your first night shift at Toylife.CO. The building has been closed for years. Yet the lights are still on.</p>
   <button class="btn" id="go" type="button" disabled>Loading…</button>
   <button class="btn alt" id="go2" type="button" disabled>▶ Chapter 2: Teeth &amp; Ashes</button>
+  <button class="btn alt" id="sndTest" type="button">🔊 Sound test</button><div id="sndRes" style="font:12px monospace;color:#9cf;max-width:330px;white-space:pre-wrap"></div>
   <button class="btn alt" id="voices" type="button">🔊 Voices: on</button>
   <a class="btn alt" href="klassiek.html" style="text-decoration:none;display:inline-block">Play old version</a>
 </div>
@@ -1017,6 +1018,10 @@ async function startChapter(n) { audioInit(); try { if (voicesOn && window.speec
   CHN = n; CHAP = n === 2 ? CH2 : CH1; $("go").disabled = $("go2").disabled = true; $("go").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
   $("start").classList.add("hidden"); S.playing = true; hud(true); $("joyHint").classList.remove("hidden"); await CHAP.start(); }
 $("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); };
+$("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textContent = out.join("\n"); audioInit(); out.push("webaudio: " + (AC ? AC.state : "none")); tone("triangle", 660, 660, 0.3, 0.2); show();
+  const id = VLIST && VLIST.ch1 && VLIST.ch1[0]; out.push("voices list: " + (VLIST ? (VLIST.all || []).length : "not loaded")); show(); if (!id) return;
+  const a = new Audio("voices/" + id + ".mp3"); a.play().then(() => { out.push("voice file: playing ✓"); show(); }).catch(e => { out.push("voice file: " + e.name + " " + e.message); show(); });
+  VEL.src = "voices/" + id + ".mp3"; VEL.play().then(() => { out.push("voice element: ✓"); show(); }).catch(e => { out.push("voice element: " + e.name); show(); }); };
 $("go").onclick = () => startChapter(1); $("go2").onclick = () => startChapter(2);
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
