@@ -343,13 +343,14 @@ function vhash(s) { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointA
 let VLIST = null; const VBUF = new Map(); let curVoice = null;
 fetch("voices/index.json").then(r => r.json()).then(j => { VLIST = j; }).catch(() => { VLIST = {}; });
 function voiceBuf(id) { if (VBUF.has(id)) return VBUF.get(id); const p = fetch("voices/" + id + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).catch(() => null); VBUF.set(id, p); return p; }
-function prefetchVoices(ch) { if (!AC || !VLIST) return; for (const id of (VLIST["ch" + ch] || [])) voiceBuf(id); }
-function playVoiceEl(id) { return new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
-    VEL.onloadedmetadata = () => { VEL.play().then(() => fin(isFinite(VEL.duration) ? VEL.duration : 3)).catch(() => fin(0)); }; VEL.onerror = () => fin(0);
-    VEL.src = "voices/" + id + ".mp3"; VEL.volume = 1; VEL.load(); setTimeout(() => fin(0), 3000); }); }
+async function prefetchVoices(ch) { if (!VLIST) return; const ids = [...(VLIST["ch" + ch] || [])]; for (let k = 0; k < 2; k++) (async () => { while (ids.length) { const id = ids.shift(); try { await fetch("voices/" + id + ".mp3"); } catch (e) { } } })(); }
+function playVoiceEl(id, txt) { return new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    VEL.onerror = () => fin(0); VEL.src = "voices/" + id + ".mp3"; VEL.volume = 1;
+    VEL.play().then(() => { const est = Math.max(1.5, txt.length * 0.065); if (isFinite(VEL.duration) && VEL.duration > 0) fin(VEL.duration); else { VEL.onloadedmetadata = () => fin(isFinite(VEL.duration) ? VEL.duration : est); setTimeout(() => fin(est), 800); } }).catch(() => fin(0));
+    setTimeout(() => fin(0), 4000); }); }
 async function playVoice(who, txt) { if (!voicesOn || !VLIST || !VLIST.all || !VLIST.all.includes(vhash(who + "|" + txt))) return 0;
   // eerst via een gewoon audio-element (werkt op iPhone ook met de stil-schakelaar aan), anders via Web Audio
-  if (velUnlocked) { try { VEL.pause(); } catch (e) { } const d = await playVoiceEl(vhash(who + "|" + txt)); if (d) return d; }
+  if (velUnlocked) { try { VEL.pause(); } catch (e) { } const d = await playVoiceEl(vhash(who + "|" + txt), txt); if (d) return d; }
   if (!AC) return 0; const buf = await Promise.race([voiceBuf(vhash(who + "|" + txt)), sleep(2500).then(() => null)]); if (!buf) return 0;
   if (curVoice) try { curVoice.stop(); } catch (e) { } const s = AC.createBufferSource(); s.buffer = buf; s.connect(VBUS); s.start(); curVoice = s; return buf.duration; }
 function say(who, txt, ms) { sayQ = sayQ.then(async () => { const id = ++sayId; const [n, c] = NAMES[who] || [who, ""]; if (who === "ell") sfx("radio"); $("sub").innerHTML = `<b class="${c}">${n}:</b> ${txt}`; const dur = await playVoice(who, txt); if (!dur) speak(txt, who);
