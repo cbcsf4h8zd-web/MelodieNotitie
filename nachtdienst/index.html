@@ -246,7 +246,13 @@ function noShadow(m) { m.traverse(o => { if (o.isMesh) o.castShadow = false; });
 
 // ================= audio =================
 let AC = null, master = null, bus = null, OUT = null, voicesOn = true; const loops = {};
-function audioInit() { if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.85; const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
+const SILENT = "data:audio/mpeg;base64,SUQzBAAAAAAAI1RTU0UAAAAPAAADTGF2ZjYwLjE2LjEwMAAAAAAAAAAAAAAA//OEwAAAAAAAAAAAAEluZm8AAAAPAAAACQAABCAARUVFRUVFRUVFRUVdXV1dXV1dXV1dXXR0dHR0dHR0dHR0i4uLi4uLi4uLi4uioqKioqKioqKiorq6urq6urq6urq60dHR0dHR0dHR0dHo6Ojo6Ojo6Ojo6P//////////////AAAAAExhdmM2MC4zMQAAAAAAAAAAAAAAACQD8AAAAAAAAAQgDeb0IwAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA//NExAAAAANIAAAAAExBTUUzLjEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExFMAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKYAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVTEFNRTMu//NExKwAAANIAAAAADEwMFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV//NExKwAAANIAAAAAFVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVVV";
+const VEL = new Audio(); VEL.preload = "auto"; VEL.setAttribute("playsinline", ""); let velUnlocked = false;
+function unlockAudio() { try { if (navigator.audioSession) navigator.audioSession.type = "playback"; } catch (e) { }
+  if (!velUnlocked) { velUnlocked = true; VEL.src = SILENT; VEL.play().catch(() => { velUnlocked = false; }); }
+  if (AC && AC.state !== "running") AC.resume().catch(() => { }); }
+addEventListener("pointerdown", unlockAudio, true); addEventListener("touchend", unlockAudio, true);
+function audioInit() { unlockAudio(); if (AC) return; AC = new (window.AudioContext || window.webkitAudioContext)(); master = AC.createGain(); master.gain.value = 0.85; const comp = AC.createDynamicsCompressor(); master.connect(comp); comp.connect(AC.destination);
   // galm: zelfgemaakte impulsrespons van een grote lege fabriekshal
   const len = AC.sampleRate * 2.6, ir = AC.createBuffer(2, len, AC.sampleRate); for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) { const tt2 = i / AC.sampleRate; d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 2.6) * (tt2 < 0.012 ? 0 : 1) * (1 + (Math.random() < 0.002 ? 3 : 0)); } }
   const conv = AC.createConvolver(); conv.buffer = ir; const wet = AC.createGain(); wet.gain.value = 0.42; bus = AC.createGain(); bus.connect(master); bus.connect(conv); conv.connect(wet); wet.connect(master); loops.wet = wet;
@@ -338,7 +344,13 @@ let VLIST = null; const VBUF = new Map(); let curVoice = null;
 fetch("voices/index.json").then(r => r.json()).then(j => { VLIST = j; }).catch(() => { VLIST = {}; });
 function voiceBuf(id) { if (VBUF.has(id)) return VBUF.get(id); const p = fetch("voices/" + id + ".mp3").then(r => { if (!r.ok) throw 0; return r.arrayBuffer(); }).then(b => new Promise((res, rej) => AC.decodeAudioData(b, res, rej))).catch(() => null); VBUF.set(id, p); return p; }
 function prefetchVoices(ch) { if (!AC || !VLIST) return; for (const id of (VLIST["ch" + ch] || [])) voiceBuf(id); }
-async function playVoice(who, txt) { if (!voicesOn || !AC || !VLIST || !VLIST.all || !VLIST.all.includes(vhash(who + "|" + txt))) return 0; const buf = await Promise.race([voiceBuf(vhash(who + "|" + txt)), sleep(2500).then(() => null)]); if (!buf) return 0;
+function playVoiceEl(id) { return new Promise(res => { let done = false; const fin = v => { if (!done) { done = true; res(v); } };
+    VEL.onloadedmetadata = () => { VEL.play().then(() => fin(isFinite(VEL.duration) ? VEL.duration : 3)).catch(() => fin(0)); }; VEL.onerror = () => fin(0);
+    VEL.src = "voices/" + id + ".mp3"; VEL.volume = 1; VEL.load(); setTimeout(() => fin(0), 3000); }); }
+async function playVoice(who, txt) { if (!voicesOn || !VLIST || !VLIST.all || !VLIST.all.includes(vhash(who + "|" + txt))) return 0;
+  // eerst via een gewoon audio-element (werkt op iPhone ook met de stil-schakelaar aan), anders via Web Audio
+  if (velUnlocked) { try { VEL.pause(); } catch (e) { } const d = await playVoiceEl(vhash(who + "|" + txt)); if (d) return d; }
+  if (!AC) return 0; const buf = await Promise.race([voiceBuf(vhash(who + "|" + txt)), sleep(2500).then(() => null)]); if (!buf) return 0;
   if (curVoice) try { curVoice.stop(); } catch (e) { } const s = AC.createBufferSource(); s.buffer = buf; s.connect(VBUS); s.start(); curVoice = s; return buf.duration; }
 function say(who, txt, ms) { sayQ = sayQ.then(async () => { const id = ++sayId; const [n, c] = NAMES[who] || [who, ""]; if (who === "ell") sfx("radio"); $("sub").innerHTML = `<b class="${c}">${n}:</b> ${txt}`; const dur = await playVoice(who, txt); if (!dur) speak(txt, who);
   await sleep(dur ? Math.max(ms || 0, dur * 1000 + 350) : (ms || Math.max(2200, txt.length * 70))); if (id === sayId) $("sub").innerHTML = ""; }); return sayQ; }
@@ -903,7 +915,7 @@ $("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "�
 $("go").onclick = () => startChapter(1); $("go2").onclick = () => startChapter(2);
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
-window.__g = { vhash, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
+window.__g = { vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
 boot();
 </script>
 </body>
