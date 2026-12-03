@@ -84,6 +84,7 @@ h1 small{display:block;font-size:13px;letter-spacing:6px;color:#d7263d;text-shad
   <p>Your first night shift at Toylife.CO. The building has been closed for years. Yet the lights are still on.</p>
   <button class="btn" id="go" type="button" disabled>Loading…</button>
   <button class="btn alt" id="go2" type="button" disabled>▶ Chapter 2: Teeth &amp; Ashes</button>
+  <button class="btn alt" id="go3" type="button" disabled>▶ Chapter 3: The Basement</button>
   <button class="btn alt" id="sndTest" type="button">🔊 Sound test</button><div id="sndRes" style="font:12px monospace;color:#9cf;max-width:330px;white-space:pre-wrap"></div>
   <button class="btn alt" id="voices" type="button">🔊 Voices: on</button>
   <a class="btn alt" href="klassiek.html" style="text-decoration:none;display:inline-block">Play old version</a>
@@ -184,7 +185,7 @@ function updDust(dt) { const a = DUST.geometry.attributes.position.array; for (l
     for (let k = 0; k < 3; k++) { const c = [cam.position.x, cam.position.y, cam.position.z][k]; if (a[i + k] < c - 4) a[i + k] += 8; else if (a[i + k] > c + 4) a[i + k] -= 8; } } DUST.geometry.attributes.position.needsUpdate = true; }
 function pipes(x0, x1, z, y, n = 3, alongZ = false) { const pm = std("pipe2", { color: "#3d3a33", roughness: 0.45, metalness: 0.75 }), L = Math.abs(x1 - x0), c = (x0 + x1) / 2;
   for (let i = 0; i < n; i++) { const r = 0.05 + (i % 2) * 0.03, m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 10), pm); m.rotation[alongZ ? "x" : "z"] = Math.PI / 2; if (alongZ) m.position.set(z + i * 0.18, y - i * 0.05, c); else m.position.set(c, y - i * 0.05, z + i * 0.18); scene.add(m); } }
-const POOL = []; for (let i = 0; i < 6; i++) { const l = new THREE.PointLight("#fff", 0, 10, 1.7); scene.add(l); POOL.push(l); }
+const POOL = []; for (let i = 0; i < 7; i++) { const l = new THREE.PointLight("#fff", 0, 10, 1.7); scene.add(l); POOL.push(l); }
 
 // ================= doors =================
 const doors = [];
@@ -231,6 +232,8 @@ function pickupMesh(kind) { const g = new THREE.Group();
   const keyMat = std("brass", { color: "#c9a23a", metalness: 1, roughness: 0.3 });
   if (kind === "key") { const r = new THREE.Mesh(new THREE.TorusGeometry(0.035, 0.012, 8, 16), keyMat); r.rotation.x = Math.PI / 2; g.add(r); const s = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.015, 0.018), keyMat); s.position.x = 0.09; g.add(s); const t = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.015, 0.035), keyMat); t.position.set(0.13, 0, 0.02); g.add(t); g.position.y = 0.01; }
   else if (kind === "knife") { const bl = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.008, 0.04), std("steel", { color: "#d8dde2", metalness: 1, roughness: 0.18 })); bl.position.x = 0.11; const hd = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.025, 0.03), std("hndl", { color: "#2a1a10", roughness: 0.6 })); hd.position.x = -0.06; g.add(bl, hd); }
+  else if (kind === "reel") { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.03, 24), std("reelM", { color: "#8a8f94", metalness: 0.9, roughness: 0.3 })); r.position.y = 0.02; const f = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.032, 20), std("film", { color: "#1a1410", roughness: 0.4 })); f.position.y = 0.02; g.add(r, f); }
+  else if (kind === "shears") { const bm2 = std("steel", { color: "#d8dde2", metalness: 1, roughness: 0.18 }), hm = std("shH", { color: "#2e6b3a", roughness: 0.5 }); for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.32, 0.01), bm2); b.position.set(s * 0.03, 0.1, 0); b.rotation.z = s * 0.25; const h = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.3, 8), hm); h.position.set(s * 0.06, -0.2, 0); h.rotation.z = -s * 0.25; g.add(b, h); } g.rotation.z = Math.PI / 2; }
   else if (kind === "crank") { const mt = std("crank", { color: "#6b6f73", metalness: 0.9, roughness: 0.35 }); const a = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.025), mt); a.position.x = 0.15; const b = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.025, 0.12), mt); b.position.set(0.3, 0, 0.06); const hd = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 0.09, 10), std("hndl", {})); hd.position.set(0.3, 0.04, 0.12); const s = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 0.1), mt); s.position.set(0, 0, -0.05); g.add(a, b, hd, s); g.position.y = 0.02; }
   else if (kind === "gold") { const gm = std("goldT", { color: "#e6b53a", metalness: 1, roughness: 0.22, emissive: "#3a2600" }); const c = new THREE.Mesh(new THREE.SphereGeometry(0.06, 16, 12), gm); c.scale.set(1.1, 0.85, 1); c.position.y = 0.11; g.add(c); for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.09, 8), gm); r.rotation.z = Math.PI + s * 0.2; r.position.set(s * 0.025, 0.05, 0); g.add(r); } const gl2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 10), new THREE.MeshBasicMaterial({ color: "#ffb030", transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); gl2.position.y = 0.1; g.add(gl2); }
   else if (kind === "battery") { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.14, 14), std("batt", { color: "#1d1f22", roughness: 0.4, metalness: 0.4 })); b.position.y = 0.07; const band = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.05, 14), std("battB", { color: "#e8b400", roughness: 0.4, emissive: "#3a2a00" })); band.position.y = 0.1; const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.015, 8), metalMat); tip.position.y = 0.147; g.add(b, band, tip); }
@@ -274,8 +277,9 @@ function stepSfx() { if (!AC) return; const r = roomAt(P.p.x, P.p.z), s = (r && 
   else if (s === "carpet") nz(0.1, 380 * v, 150, 0.06);
   else if (s === "metal") { nz(0.06, 2500 * v, 900, 0.08, "bandpass", 2); tone("triangle", 420 * v, 380, 0.12, 0.05); tone("sine", 655 * v, 640, 0.18, 0.025); }
   else if (s === "ash") { nz(0.14, 1800 * v, 500, 0.08, "bandpass", 0.8); nz(0.05, 5000, 3000, 0.02, "highpass"); }
+  else if (s === "water") { nz(0.2, 1300 * v, 350, 0.13, "bandpass", 1.1); nz(0.09, 4500, 2500, 0.04, "highpass"); }
   else { nz(0.08, 900 * v, 300, 0.09, "bandpass", 0.9); } }
-const AMB = { 1: ["creak", "groan", "drip", "thump", "squeak", "musicnote", "whisper"], 2: ["creak", "groan", "drip", "crackle", "buzzby", "chatter", "whisper", "squeak"] };
+const AMB = { 3: ["drip", "drip", "creak", "groan", "thump", "whisper", "musicnote", "drip"], 1: ["creak", "groan", "drip", "thump", "squeak", "musicnote", "whisper"], 2: ["creak", "groan", "drip", "crackle", "buzzby", "chatter", "whisper", "squeak"] };
 let ambT = 6; function ambient(dt) { if (!AC || !S.playing || S.ending) return; ambT -= dt; if (ambT > 0) return; ambT = rnd(5, 13); const list = AMB[CHN] || AMB[1], k = list[(Math.random() * list.length) | 0], a = Math.random() * 6.28, d = rnd(5, 16); sfxAt(k, { x: P.p.x + Math.cos(a) * d, z: P.p.z + Math.sin(a) * d }, 40); }
 function sfx(k) { if (!AC) return;
   if (k === "creak") { const t = AC.currentTime, o = AC.createOscillator(), f = AC.createBiquadFilter(), g = AC.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(rnd(70, 120), t); o.frequency.linearRampToValueAtTime(rnd(40, 90), t + 1.4); f.type = "bandpass"; f.frequency.value = rnd(600, 1400); f.Q.value = 8; g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.12, t + 0.3); g.gain.linearRampToValueAtTime(0.0001, t + 1.5); o.connect(f); f.connect(g); g.connect(OUT || bus); o.start(t); o.stop(t + 1.6); return; }
@@ -292,6 +296,9 @@ function sfx(k) { if (!AC) return;
   if (k === "crank") { for (let i = 0; i < 4; i++) setTimeout(() => { nz(0.05, 3000, 1500, 0.25, "bandpass", 3); tone("square", 300, 250, 0.04, 0.05); }, i * 90); tone("sawtooth", 160, 120, 0.4, 0.05); return; }
   if (k === "lift") { tone("sawtooth", 40, 38, 6, 0.08); nz(6, 300, 200, 0.12, "lowpass"); return; }
   if (k === "heart") { tone("sine", 60, 40, 0.12, 0.5); tone("sine", 55, 38, 0.12, 0.4, 0.18); return; }
+  if (k === "bell") { tone("sine", 1760, 1750, 1.3, 0.12); tone("sine", 2640, 2630, 0.9, 0.06); tone("sine", 3520, 3500, 0.5, 0.03); return; }
+  if (k === "snip") { nz(0.06, 7000, 3000, 0.4, "highpass"); tone("square", 900, 400, 0.05, 0.08); return; }
+  if (k === "steam") { nz(1.6, 4000, 1500, 0.45, "highpass"); nz(1.2, 900, 300, 0.2, "bandpass", 0.6); return; }
   if (k === "pop") { nz(0.12, 8000, 3000, 0.5, "highpass"); tone("sine", 2200, 300, 0.15, 0.15); return; }
   if (k === "latch") { nz(0.06, 2500, 1200, 0.3, "bandpass", 2); tone("square", 220, 180, 0.05, 0.06); return; }
   if (k === "door") { sfx("latch"); nz(1.1, 900, 200, 0.22); tone("sawtooth", 90, 60, 1.0, 0.03); setTimeout(() => sfx("thump"), 950); }
@@ -340,7 +347,7 @@ function drawBoltScreen() { if (!boltScr) return; const c = boltScr.c, g = c.get
   if (S.boltCracked) { g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 3; const cx = w * 0.72, cy = h * 0.35; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(cx, cy); let x = cx, y = cy; const a = i * 0.9 + 0.3; for (let k = 0; k < 5; k++) { x += Math.cos(a + Math.sin(k * 3 + i) * 0.5) * 34; y += Math.sin(a + Math.cos(k * 2 + i) * 0.5) * 34; g.lineTo(x, y); } g.stroke(); }
     for (let i = 0; i < 5; i++) { g.fillStyle = ["rgba(255,0,80,.35)", "rgba(0,255,200,.3)"][i % 2]; g.fillRect(Math.random() * w, Math.random() * h, rnd(40, 160), rnd(4, 10)); } }
   boltScr.tex.needsUpdate = true; }
-const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], fr: ["???", "dol"], jij: ["You", ""] };
+const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], fr: ["???", "dol"], ellT: ["Ellien Brandt (tape) 📼", "ell"], dra: ["Meester Draad", "dol"], jij: ["You", ""] };
 let sayQ = Promise.resolve(), sayId = 0;
 function vhash(s) { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
 let VLIST = null; const VBUF = new Map(); let curVoice = null;
@@ -358,7 +365,7 @@ async function playVoice(who, txt) { if (!voicesOn || !VLIST || !VLIST.all || !V
   if (curVoice) try { curVoice.stop(); } catch (e) { } const s = AC.createBufferSource(); s.buffer = buf; s.connect(VBUS); s.start(); curVoice = s; return buf.duration; }
 function say(who, txt, ms) { sayQ = sayQ.then(async () => { const id = ++sayId; const [n, c] = NAMES[who] || [who, ""]; if (who === "ell") sfx("radio"); $("sub").innerHTML = `<b class="${c}">${n}:</b> ${txt}`; const dur = await playVoice(who, txt); if (!dur) speak(txt, who);
   await sleep(dur ? Math.max(ms || 0, dur * 1000 + 350) : (ms || Math.max(2200, txt.length * 70))); if (id === sayId) $("sub").innerHTML = ""; }); return sayQ; }
-const inv = new Set(); function give(k, icon) { inv.add(k); renderInv(); } function renderInv() { const I = { batt: "🔋", crank: "🔧", gold1: "🦷", gold2: "🦷", gold3: "🦷", key1: "🔑", key2: "🔑", key3: "🔑", knife: "🔪", walkie: "📻", kBolt: "🤖", kDolly: "👧", kMuis: "🐭", kWalkie: "📟" }; $("inv").innerHTML = [...inv].map(k => `<span>${I[k] || "•"}</span>`).join(""); }
+const inv = new Set(); function give(k, icon) { inv.add(k); renderInv(); } function renderInv() { const I = { reel1: "🎞️", reel2: "🎞️", reel3: "🎞️", shears: "✂️", batt: "🔋", crank: "🔧", gold1: "🦷", gold2: "🦷", gold3: "🦷", key1: "🔑", key2: "🔑", key3: "🔑", knife: "🔪", walkie: "📻", kBolt: "🤖", kDolly: "👧", kMuis: "🐭", kWalkie: "📟" }; $("inv").innerHTML = [...inv].map(k => `<span>${I[k] || "•"}</span>`).join(""); }
 function ovl(html) { $("ovc").innerHTML = html; $("ovl").classList.remove("hidden"); S.ui = true; } function closeOvl() { $("ovl").classList.add("hidden"); S.ui = false; }
 const fade = (v) => { $("fade").style.opacity = v; };
 function whiteFlash() { const f = $("flashW"); f.style.transition = "none"; f.style.opacity = 1; requestAnimationFrame(() => { f.style.transition = "opacity 1.2s"; f.style.opacity = 0; }); }
@@ -522,7 +529,7 @@ tapBtn("act", () => { if (S.forceAct) S.forceAct(); else doAct(); });
 const CODE = "1962";
 const pickups = [];
 function pickup(kind, x, y, z, cond, after, label) { const m = pickupMesh(kind); m.position.set(x, y, z); m.rotation.y = rnd(0, 6); scene.add(m); pickups.push(m);
-  const a = act(x, y, z, 2.2, label || "Pick up", ({ knife: "🔪", walkie: "📻", crank: "🔧", gold: "🦷", battery: "🔋" })[kind] || "🔑", cond, (a) => { a.done = true; scene.remove(m); sfx("pick"); after(); }); return a; }
+  const a = act(x, y, z, 2.2, label || "Pick up", ({ knife: "🔪", walkie: "📻", crank: "🔧", gold: "🦷", battery: "🔋", reel: "🎞️", shears: "✂️" })[kind] || "🔑", cond, (a) => { a.done = true; scene.remove(m); sfx("pick"); after(); }); return a; }
 function setupStory() {
   // Bolt oppakken
   act(-7.8, 1.1, -2.2, 2.4, "Pick up Bolt", "🤖", () => S.stage === 0, async (a) => { a.done = true; S.stage = 1; sfx("pick"); S.boltOn = true; CH.bolt.h.position.set(-7.2, 0, -1.4); W.boltBox.visible = false;
@@ -859,7 +866,7 @@ async function liftEnding() { S.stage = 9; chaseOn = false; S.lock = true; W2.ga
   CH.frank.h.visible = false; buzzLevel(0); lookAt(new V3(29, 0.8, -119)); sfx("lift"); S.liftShake = true; await sleep(1200);
   await say("bolt", "We made it... bleep. Going down."); await say("ell", "You made it. Good. Come down to the basement. I'm waiting for you.");
   await say("ell", "It's been so long since I had... a new night shift."); sfx("radio"); await sleep(600); sfx("buzzby"); await say("fr", "Thirty-one... thirty-two...", 2600); fade(1); await sleep(1800); endScreen2(); }
-function endScreen2() { S.playing = false; chaseOn = false; buzzLevel(0); hud(false); $("batt").classList.add("hidden"); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 2<small>TOYLIFE.CO</small></h1><p>Burnerd is still listening in the ashes. Dolly is still watching. The swarm is still counting. And Ellien is waiting in the basement...</p><p style="color:#d7263d;font-weight:800">Chapter 3: The Basement is coming.</p><button class="btn" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
+function endScreen2() { S.playing = false; chaseOn = false; buzzLevel(0); hud(false); $("batt").classList.add("hidden"); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 2<small>TOYLIFE.CO</small></h1><p>Burnerd is still listening in the ashes. Dolly is still watching. The swarm is still counting. And Ellien is waiting in the basement...</p><p style="color:#d7263d;font-weight:800">Chapter 3: The Basement is next.</p><button class="btn" type="button" onclick="location.href='?ch=3'">▶ Chapter 3</button><button class="btn alt" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
 let scareCd = 0;
 function tick2(dt) { const rm = roomAt(P.p.x, P.p.z), rn = rm && rm.name;
   if (S.playing) {
@@ -940,6 +947,224 @@ const CH2 = { build() { buildWorld2(); buildChars2(); setupStory2(); }, tick: ti
 /*CH2-END*/
 
 
+/*CH3-START*/
+// ================= HOOFDSTUK 3: THE BASEMENT =================
+const W3 = {};
+function water(x0, x1, z0, z1) { const m = new THREE.Mesh(new THREE.PlaneGeometry(x1 - x0, z1 - z0), std("water", { color: "#0a1214", roughness: 0.03, metalness: 0.35, transparent: true, opacity: 0.82 })); m.rotation.x = -Math.PI / 2; m.position.set((x0 + x1) / 2, 0.03, (z0 + z1) / 2); m.receiveShadow = true; scene.add(m); }
+function filmFrame(i) { return T(1024, 576, (g, w, h) => { g.fillStyle = "#2a2118"; g.fillRect(0, 0, w, h); const gr = g.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w * 0.7); gr.addColorStop(0, "#d9c6a0"); gr.addColorStop(1, "#5a4a35"); g.fillStyle = gr; g.fillRect(20, 20, w - 40, h - 40);
+  g.fillStyle = "#2a1e12"; g.strokeStyle = "#2a1e12"; g.lineWidth = 6; g.textAlign = "center"; g.font = "bold 54px Georgia";
+  const T2 = ["TOYLIFE.CO · 1962", "THE LIVING TOYS PROJECT", "MEESTER DRAAD · THE CONDUCTOR", "HE LEARNED TO COPY VOICES", "ELLIEN BRANDT · NIGHT CREW CHIEF", "CUT HIS THREE STRINGS"][i];
+  g.fillText(T2, w / 2, 90);
+  if (i === 0) { g.fillRect(260, 300, 500, 180); for (let k = 0; k < 5; k++) g.fillRect(290 + k * 95, 230, 40, 70); g.fillRect(640, 160, 50, 140); g.font = "40px Georgia"; g.fillText("☺  ☺  ☺", w / 2, 400); }
+  if (i === 1) { g.beginPath(); g.arc(512, 230, 50, 0, 7); g.stroke(); g.beginPath(); g.moveTo(512, 280); g.lineTo(512, 400); g.moveTo(512, 310); g.lineTo(440, 360); g.moveTo(512, 310); g.lineTo(584, 360); g.moveTo(512, 400); g.lineTo(470, 480); g.moveTo(512, 400); g.lineTo(554, 480); g.stroke(); g.lineWidth = 2; for (const x of [440, 512, 584, 470, 554]) { g.beginPath(); g.moveTo(x, 130); g.lineTo(x, 200); g.stroke(); } }
+  if (i === 2) { g.beginPath(); g.arc(512, 170, 40, 0, 7); g.stroke(); g.fillRect(492, 210, 40, 160); g.lineWidth = 2; for (let k = 0; k < 6; k++) { const x = 180 + k * 130; g.beginPath(); g.moveTo(512, 260); g.lineTo(x, 430); g.stroke(); g.beginPath(); g.arc(x, 455, 22, 0, 7); g.stroke(); } }
+  if (i === 3) { g.beginPath(); g.arc(380, 300, 90, -1, 1); g.stroke(); for (let k = 0; k < 4; k++) { g.beginPath(); g.arc(470, 300, 40 + k * 40, -0.7, 0.7); g.stroke(); } g.font = "italic 40px Georgia"; g.fillText('"hello, night shift..."', 700, 470); }
+  if (i === 4) { g.beginPath(); g.arc(512, 230, 70, 0, 7); g.fill(); g.beginPath(); g.ellipse(512, 430, 140, 110, 0, Math.PI, 0); g.fill(); g.font = "italic 34px Georgia"; g.fillText("the last photo · 1986", w / 2, 520); }
+  if (i === 5) { for (const x of [380, 512, 644]) { g.beginPath(); g.moveTo(x, 130); g.lineTo(x, 330); g.stroke(); g.beginPath(); g.moveTo(x - 30, 330); g.lineTo(x + 30, 360); g.stroke(); } g.font = "100px Georgia"; g.fillText("✂", w / 2, 470); }
+  for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(30,20,10,${rnd(0.2, 0.6)})`; g.lineWidth = 1; const x = Math.random() * w; g.beginPath(); g.moveTo(x, 0); g.lineTo(x + rnd(-8, 8), h); g.stroke(); } grain(g, w, h, 50); stains(g, w, h, 12, 0.3); }); }
+function buildWorld3() {
+  const M = (t, r = 0.9) => new THREE.MeshStandardMaterial({ map: t, roughness: r }); W3.L = {};
+  const slimy = concrete("#3b4038"), brick = T(512, 512, (g, w, h) => { for (let y = 0; y < h; y += 32) for (let x = (y / 32 % 2) * 32 - 32; x < w; x += 64) { g.fillStyle = `hsl(${rnd(8, 18)},${rnd(25, 40)}%,${rnd(16, 26)}%)`; g.fillRect(x + 2, y + 2, 60, 28); } grain(g, w, h, 30); stains(g, w, h, 30, 0.5, "10,20,10"); drips(g, w, h, 20); });
+  // ---- liftput ----
+  room("LiftPit", -3, 3, -6, 0, 3.2, { floor: M(slimy), wall: M(brick), surf: "water", doors: { n: [{ at: 0, w: 1.6 }] } }); water(-3, 3, -6, 0);
+  W3.L.pit = lamp(0, 3.2, -3, "#ffd0a0", 3, 6, { flick: 1 });
+  const cage = new THREE.Group(); scene.add(cage); for (let i = 0; i <= 10; i++) { box(0.04, 3, 0.04, metalMat, -1.4 + i * 0.28, 1.5, -0.25, cage, false); box(0.04, 3, 0.04, metalMat, -1.4 + i * 0.28, 1.5, -2.85, cage, false); } box(2.9, 0.06, 2.7, metalMat, 0, 0.05, -1.55, cage, false); cage.rotation.z = 0.04; cage.rotation.x = -0.03;
+  W3.gate = box(2.8, 2.6, 0.05, std("gateM", { color: "#4a4d52", roughness: 0.4, metalness: 0.9, transparent: true, opacity: 0.85 }), 0, 1.3, -2.95, scene, false); W3.gateSol = addSolid(-1.5, 1.5, -3.05, -2.85);
+  addSolid(-1.5, -1.4, -2.9, -0.2); addSolid(1.4, 1.5, -2.9, -0.2);
+  // ---- ondergelopen gang ----
+  room("Flood", -1.5, 1.5, -24, -6, 3, { floor: M(slimy), wall: M(brick), surf: "water", doors: { s: [{ at: 0, w: 1.6 }], n: [{ at: 0, w: 1.6 }] } }); water(-1.5, 1.5, -24, -6);
+  W3.L.f1 = lamp(0, 3, -10, "#ffd0a0", 4, 7, { flick: 1 }); W3.L.f2 = lamp(0, 3, -19, "#ffd0a0", 4, 7, { flick: 1 }); lamp(0, 2.6, -14.5, "#ff2010", 2, 5, { red: true, circuit: "nood" }); pipes(-24, -6, -1.25, 2.7, 3, true); pipes(-24, -6, 1.0, 2.8, 2, true); wires(1.1, -12, 3, 1.2);
+  addSolid(0.5, 1.5, -15.65, -14.75);
+  // ---- ketelruimte ----
+  room("Boiler", -12, 12, -44, -24, 6, { floor: M(slimy), wall: M(brick), surf: "water", beams: 3, doors: { s: [{ at: 0, w: 1.6 }], w: [{ at: -34, w: 1.6 }] } }); water(-12, 12, -44, -24);
+  W3.boilLamps = [lamp(-6, 6, -32, "#ffc890", 10, 14), lamp(6, 6, -32, "#ffc890", 10, 14), lamp(0, 6, -40, "#ffc890", 10, 14)]; lamp(-11.5, 3, -26, "#ff2010", 3, 7, { red: true, circuit: "nood" }); lamp(11.5, 3, -42, "#ff2010", 3, 7, { red: true, circuit: "nood" });
+  const bm = std("boiler", { color: "#5c4a36", roughness: 0.55, metalness: 0.7 }); W3.valves = [];
+  for (const [x, z] of [[-7, -31], [7, -31], [0, -40.5]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 4.2, 24), bm); b.position.set(x, 2.1, z); b.castShadow = b.receiveShadow = true; scene.add(b); addSolid(x - 1.3, x + 1.3, z - 1.3, z + 1.3);
+    const vw = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.04, 8, 20), std("valveR", { color: "#a3261d", roughness: 0.4, metalness: 0.6 })); vw.position.set(x, 1.3, z + 1.45); scene.add(vw);
+    const gauge = new THREE.Mesh(new THREE.CircleGeometry(0.18, 20), std("gauge", { color: "#e8e2d0", roughness: 0.4 })); gauge.position.set(x + 0.5, 1.7, z + 1.42); scene.add(gauge); W3.valves.push({ x, z: z + 1.45, w: vw, done: false });
+    pipes(z - 8, z, x + 0.3, 4.6, 2, true); }
+  W3.archDoor = door(-12, -34, "z", 1.6, "#3a3328", { locked: true, label: "ARCHIVE", metal: true });
+  sign(drawingTex((g, w, h) => { g.fillStyle = "#222"; g.font = "bold 34px serif"; g.fillText("BOILER START", 30, 50); g.font = "26px serif"; ["1. Turn each valve until the needle", "    is in the GREEN.", "2. Lock it. Not too much!", "3. Too much pressure = STEAM."].forEach((s, i) => g.fillText(s, 30, 110 + i * 44)); }), 1.1, 0.8, 11.95, 1.6, -30, -Math.PI / 2);
+  // ---- archief (doolhof) ----
+  room("Archive", -40, -12, -56, -24, 4, { floor: M(concrete("#3a3834")), wall: M(concrete("#4a4640")), surf: "concrete", doors: { e: [{ at: -34, w: 1.6 }], n: [{ at: -35, w: 1.6 }] } });
+  for (const [x, z] of [[-17, -27], [-30, -32.5], [-22, -38.5], [-34, -44.5], [-20, -51.5]]) lamp(x, 4, z, "#d0d8ff", 3.5, 7, { flick: 1, nocone: true });
+  const arch = (x0, x1, z) => { const len = x1 - x0, cx = (x0 + x1) / 2; for (let i = 0; i < 5; i++) box(len, 0.04, 0.8, metalMat, cx, 0.15 + i * 0.6, z, scene, false); for (let k = 0; k <= len; k += 2) { box(0.05, 2.75, 0.05, metalMat, x0 + k, 1.37, z - 0.37, scene, false); box(0.05, 2.75, 0.05, metalMat, x0 + k, 1.37, z + 0.37, scene, false); }
+    for (let k = 0.5; k < len; k += 1.1) for (let lv = 0; lv < 4; lv++) if (Math.random() < 0.7) { const s = rnd(0.35, 0.5); const c = box(rnd(0.5, 0.9), s, 0.6, Math.random() < 0.5 ? crateMat : TOYBOX[(Math.random() * 8) | 0], x0 + k, 0.17 + lv * 0.6 + s / 2, z, scene, false); c.rotation.y = rnd(-0.1, 0.1); }
+    addSolid(x0, x1, z - 0.42, z + 0.42); };
+  arch(-34, -12, -29.5); arch(-40, -18, -35.5); arch(-34, -12, -41.5); arch(-40, -18, -47.5);
+  sign(textTex([{ t: "TOYLIFE ARCHIVE", f: "bold 90px Georgia" }, { t: "1962 – 1986", f: "italic 50px Georgia", c: "#caa45a" }], { bg: "#1a1410", border: "#caa45a" }), 2.4, 0.6, -12.05, 3, -38, -Math.PI / 2);
+  W3.reelSpots = [[-38.5, 1.0, -26.5], [-26, 0.77, -38.5], [-13.8, 1.0, -52]];
+  table(-38.5, -26.5, 0.8, 0.6, "#3a2a1c"); table(-26, -38.5, 1, 0.6, "#3a2a1c"); table(-13.8, -52, 0.8, 0.6, "#3a2a1c");
+  // ---- filmzaal ----
+  room("Projector", -40, -30, -66, -56, 3.5, { floor: M(carpet("#3a1018", "#4a1620")), wall: M(wallpaper("#2a1418", "#30171c", "#150a0c", "★")), surf: "carpet", doors: { s: [{ at: -35, w: 1.6 }], e: [{ at: -62, w: 1.4 }] } });
+  W3.L.pr = lamp(-35, 3.5, -61, "#ffd8a0", 5, 8);
+  table(-35, -58.2, 1.2, 0.7, "#2a1a10"); const proj = box(0.5, 0.35, 0.6, std("proj", { color: "#2a2c2e", roughness: 0.4, metalness: 0.7 }), -35, 0.95, -58.2); W3.proj = proj;
+  for (const s of [-1, 1]) { const r = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.04, 20), metalMat); r.rotation.x = Math.PI / 2; r.position.set(-35 + s * 0.18, 1.35, -58.2); scene.add(r); }
+  W3.screenTex = filmFrame(0); W3.screen = new THREE.Mesh(new THREE.PlaneGeometry(6, 3.375), new THREE.MeshBasicMaterial({ map: W3.screenTex, toneMapped: false, color: "#444" })); W3.screen.position.set(-35, 1.9, -65.9); scene.add(W3.screen);
+  for (let r = 0; r < 3; r++) for (let k = 0; k < 4; k++) { box(0.7, 0.45, 0.6, std("seat", { color: "#6a1a22", roughness: 0.8 }), -37.6 + k * 1.75, 0.23, -60.5 - r * 1.3); }
+  addSolid(-38, -32.2, -63.4, -60.2);
+  W3.offDoor = door(-30, -62, "z", 1.4, "#3a2a20", { locked: true, label: "E. BRANDT", msg: "Locked." });
+  // ---- kantoor van Ellien ----
+  room("Office3", -30, -20, -66, -58, 3, { floor: M(planks(), 0.7), wall: M(wallpaper("#3a3424", "#403a28", "#1d1a12", "✦")), surf: "wood", doors: { w: [{ at: -62, w: 1.4 }], n: [{ at: -25, w: 1.6 }] } });
+  W3.L.of = lamp(-25, 3, -62, "#ffcf90", 4, 7, { flick: 1 });
+  box(1.8, 0.8, 0.9, std("desk3", { color: "#3a2416", roughness: 0.6 }), -22, 0.4, -59); addSolid(-22.9, -21.1, -59.45, -58.55);
+  sign(textTex([{ t: "E. BRANDT", f: "bold 90px Georgia" }, { t: "night crew chief", f: "italic 50px Georgia", c: "#caa45a" }], { bg: "#1a1410" }), 0.5, 0.13, -22, 0.86, -58.52, 0).rotation.x = -0.5;
+  box(0.3, 0.12, 0.2, std("tape", { color: "#222", roughness: 0.5 }), -21.4, 0.86, -59);
+  box(0.06, 0.5, 0.35, std("shearsBoard", { color: "#3a2a1c" }), -20.05, 1.5, -63.5, scene, false); W3.shearSpot = new V3(-20.2, 1.5, -63.5);
+  const strM = std("string", { color: "#e8e0d0", roughness: 0.6 });
+  for (let i = 0; i < 8; i++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 2.2), strM); s.position.set(rnd(-29, -21), 1.9, rnd(-65, -60)); scene.add(s); }
+  W3.hallDoor = door(-25, -66, "x", 1.6, "#2a2420", { locked: true, label: "THEATRE" });
+  // ---- gang met draden ----
+  room("Strings", -27.5, -22.5, -90, -66, 5, { floor: M(planks(), 0.75), wall: M(wallpaper("#1e1416", "#24181a", "#100a0b", "♪")), surf: "wood", doors: { s: [{ at: -25, w: 1.6 }], n: [{ at: -25, w: 1.6 }] } });
+  lamp(-25, 5, -72, "#c0b0ff", 4, 8, { flick: 1, nocone: true }); lamp(-25, 5, -84, "#c0b0ff", 4, 8, { flick: 1, nocone: true });
+  W3.strings = []; const bellM = std("bell", { color: "#c9a23a", metalness: 1, roughness: 0.3 });
+  const pathX = z => -25 + Math.sin((z + 66) * 0.32) * 1.3;
+  for (let z = -68; z > -89; z -= 0.75) for (let x = -27.2; x <= -22.8; x += 0.55) { if (Math.abs(x - pathX(z)) < 0.55 || Math.random() < 0.25) continue; const g = new THREE.Group(); const s = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.006, 4.6), strM); s.position.y = 2.6; const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), bellM); b.position.y = 0.3; g.add(s, b); g.position.set(x + rnd(-0.08, 0.08), 0, z + rnd(-0.1, 0.1)); scene.add(g); W3.strings.push({ g, p: g.position, ph: rnd(0, 6), cd: 0 }); }
+  W3.thDoor = door(-25, -90, "x", 1.6, "#4a1a22", { label: "STAGE" }); W3.thDoor.open(false); W3.thDoor.t = 1;
+  // ---- theater ----
+  room("Theatre", -42, -8, -124, -90, 10, { floor: M(planks(), 0.6), wall: M(wallpaper("#3a0c14", "#420e18", "#1c0609", "♛")), surf: "wood", beams: 5, doors: { s: [{ at: -25, w: 1.6 }], n: [{ at: -25, w: 1.6 }] } });
+  lamp(-34, 10, -100, "#ffc0a0", 7, 16, { nocone: true }); lamp(-16, 10, -100, "#ffc0a0", 7, 16, { nocone: true }); lamp(-25, 6.5, -113, "#ff9070", 16, 20, { nocone: true }); lamp(-25, 9.5, -105, "#ffd0b0", 8, 16); lamp(-41.5, 4, -112, "#ff2010", 3, 8, { red: true, circuit: "nood" });
+  for (let r = 0; r < 4; r++) for (const sx of [-1, 1]) { const x = -25 + sx * 7.5, z = -96 - r * 2.2; box(9, 0.9, 0.7, std("seat", {}), x, 0.45, z); addSolid(x - 4.5, x + 4.5, z - 0.35, z + 0.35); }
+  box(32, 0.5, 12, std("stage", { color: "#2a1a12", roughness: 0.7 }), -25, 0.25 - 0.45, -118);
+  const cur = std("curtain", { color: "#7a0f1c", roughness: 0.9, side: THREE.DoubleSide }); for (const sx of [-1, 1]) { const c = new THREE.Mesh(new THREE.PlaneGeometry(6, 9.5), cur); c.position.set(-25 + sx * 13, 4.75, -112); scene.add(c); }
+  const top = new THREE.Mesh(new THREE.PlaneGeometry(34, 2), cur); top.position.set(-25, 9, -112); scene.add(top);
+  W3.winches = []; for (const [x, z] of [[-39, -108], [-11, -108], [-31, -122.5]]) { const g = new THREE.Group(); const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.9, 16), std("winch", { color: "#6b4a2a", roughness: 0.6 })); dr.rotation.z = Math.PI / 2; dr.position.y = 0.7; const st = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.1, 0.5), metalMat); st.position.y = 0.2; g.add(dr, st);
+    const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 1, 6), std("rope", { color: "#d8c8a0", roughness: 0.8 })); scene.add(rope); g.position.set(x, 0, z); scene.add(g); addSolid(x - 0.6, x + 0.6, z - 0.3, z + 0.3); W3.winches.push({ x, z, g, rope, hp: 3 }); }
+  W3.exitDoor = door(-25, -124, "x", 1.6, "#2a2420", { locked: true, label: "DELIVERIES" });
+  // ---- tunnel en laadperron ----
+  room("Tunnel", -27, -23, -150, -124, 3.5, { floor: M(concrete("#3a3834")), wall: M(brick), surf: "concrete", doors: { s: [{ at: -25, w: 1.6 }], n: [{ at: -25, w: 1.6 }] } });
+  lamp(-25, 3.5, -130, "#ffe0b0", 5, 8, { flick: 1 }); lamp(-25, 3.5, -140, "#ffe0b0", 5, 8); lamp(-25, 3.5, -147, "#ffe0b0", 5, 8, { flick: 1 });
+  box(1.0, 0.7, 24, std("belt", {}), -26.3, 0.35, -137); addSolid(-26.8, -25.8, -149, -125); for (let i = 0; i < 10; i++) toy(-26.3, 0.7, -148 + i * 2.4);
+  room("Dock", -37, -13, -166, -150, 7, { floor: M(concrete("#45433e")), wall: M(brick), surf: "concrete", beams: 4, doors: { s: [{ at: -25, w: 1.6 }], n: [{ at: -25, w: 6, h: 4.2 }] } }); addSolid(-28, -22, -166.3, -165.8);
+  lamp(-30, 7, -156, "#ffe0b0", 7, 13, { flick: 1 }); lamp(-20, 7, -160, "#ffe0b0", 7, 13);
+  W3.sun = lamp(-25, 3, -168, "#ffd9a0", 40, 30, { circuit: "sun", nocone: true });
+  W3.roll = box(6, 4.2, 0.15, std("roll", { color: "#5a5f63", roughness: 0.5, metalness: 0.7 }), -25, 2.1, -165.95); for (let i = 0; i < 14; i++) box(6, 0.03, 0.18, std("rollR", { color: "#3a3e42", metalness: 0.7, roughness: 0.4 }), -25, 0.2 + i * 0.29, -165.88, W3.roll, false);
+  W3.sky = new THREE.Mesh(new THREE.PlaneGeometry(6, 4.2), new THREE.MeshBasicMaterial({ color: "#ffe6b8", toneMapped: false })); W3.sky.position.set(-25, 2.1, -166.1); scene.add(W3.sky);
+  // vrachtwagen
+  const trk = std("truck", { color: "#8a2a22", roughness: 0.6, metalness: 0.3 }); box(2.6, 3, 9, trk, -33, 1.9, -158); addSolid(-34.3, -31.7, -162.5, -153.5); sign(textTex([{ t: "TOYLIFE.CO", f: "bold 120px Georgia" }, { t: "deliveries every morning", f: "italic 50px Georgia" }], { bg: "#8a2a22" }), 7, 1.8, -31.68, 2.4, -158, Math.PI / 2);
+  for (let i = 0; i < 6; i++) { box(1, 1, 1, crateMat, -29.5, 0.5 + (i % 2), -153 - (i >> 1) * 1.2); } addSolid(-30, -29, -156, -152.4);
+  W3.crate = box(1, 1, 1, crateMat, -28.4, 0.5, -152.4); W3.lid = box(1.04, 0.08, 1.04, crateMat, -28.4, 1.04, -152.4);
+}
+function buildChars3() { CH.bolt = wrapC(makeChar("bolt")); CH.bolt.h.scale.setScalar(1.25);
+  { const c = document.createElement("canvas"); c.width = 512; c.height = 320; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; boltScr = { c, tex };
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.23, 0.03), new THREE.MeshStandardMaterial({ color: "#2b3338", metalness: 0.7, roughness: 0.35 })); fr.position.set(0, 0.25, 0.215);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1875), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); sc.position.set(0, 0.25, 0.232); CH.bolt.R.body.add(fr, sc); }
+  CH.bolt.h.position.set(0.8, 0, -1.2); S.boltOn = true; S.boltCracked = true;
+  CH.veer = wrapC(makeChar("veer")); CH.veer.h.position.set(0.95, 0.05, -15.2); CH.veer.h.rotation.y = -Math.PI / 2; CH.veer.h.scale.setScalar(0.8); CH.veer.state = "idle";
+  CH.spin = wrapC(makeChar("spin")); CH.spin.h.position.set(-30, 3.95, -44.5); CH.spin.h.rotation.z = Math.PI; CH.spin.h.scale.setScalar(1.3); CH.spin.state = "walk";
+  W3.eye = new THREE.Mesh(new THREE.CircleGeometry(1.3, 28), new THREE.MeshBasicMaterial({ color: "#ff2020", transparent: true, opacity: 0.18, blending: THREE.AdditiveBlending, depthWrite: false })); W3.eye.rotation.x = -Math.PI / 2; W3.eye.position.y = 0.06; scene.add(W3.eye);
+  CH.draad = wrapC(makeChar("draad")); CH.draad.h.position.set(-25, 0.6, -118); CH.draad.h.scale.setScalar(1.9); CH.draad.state = "idle";
+  CH.muis = wrapC(makeChar("muis")); CH.muis.h.visible = false;
+  W3.spots = [0, 1, 2].map(() => { const m = new THREE.Mesh(new THREE.CircleGeometry(1.7, 32), new THREE.MeshBasicMaterial({ color: "#fff2c0", transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.set(-25, 0.07, -105); m.visible = false; scene.add(m);
+    const cone = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 1.7, 9.8, 20, 1, true), new THREE.MeshBasicMaterial({ color: "#fff2c0", transparent: true, opacity: 0.06, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); cone.visible = false; scene.add(cone); return { m, cone }; });
+  drawBoltScreen(); }
+function setupStory3() {
+  act(0, 1.3, -2.6, 2.2, "Lift gate", "🚪", () => S.stage === 0, () => liftGate());
+  W3.valves.forEach((v, i) => act(v.x, 1.3, v.z + 0.1, 2.2, "Turn the valve", "🔴", () => S.stage === 2 && !v.done, () => valvePuzzle(v, i)));
+  act(-11.7, 1.2, -34, 2.2, "Archive door", "🚪", () => S.stage === 2 && W3.archDoor.locked, () => { sfx("wrong"); say("bolt", "No power. The boiler has to run first."); });
+  W3.reels = 0; W3.reelSpots.forEach(([x, y, z]) => pickup("reel", x, y, z, () => S.stage >= 3, () => gotReel(), "Take the film reel"));
+  act(-30.3, 1.2, -62, 2.2, "Door", "🚪", () => W3.offDoor.locked && S.stage >= 3, () => { sfx("wrong"); say("bolt", "There's a sign on it: staff must watch the safety film before entering. The reels are in the archive."); obj(W3.reels < 3 ? `Find the 3 film reels (${W3.reels}/3)` : "Play the film in the projector room", W3.reels < 3 ? "They're somewhere in the archive maze" : "Put the reels in the projector"); });
+  act(-35, 1.1, -58.6, 2.2, "Load the film reels", "🎞️", () => S.stage === 3 && W3.reels === 3, () => cinema());
+  act(-35, 1.1, -58.6, 2.2, "Projector", "🎞️", () => S.stage === 3 && W3.reels < 3, () => { sfx("wrong"); say("bolt", "It needs three film reels. They must be in the archive."); });
+  act(-21.4, 1, -59.2, 1.8, "Play the tape", "📼", () => S.stage >= 5 && !S.tape3, () => officeTape());
+  pickup("shears", W3.shearSpot.x, W3.shearSpot.y, W3.shearSpot.z, () => S.stage >= 5, () => { give("shears"); sfx("pick"); say("jij", "Garden shears. Big enough to cut anything."); checkOffice(); }, "Take the shears");
+  W3.winches.forEach((w, i) => act(w.x, 0.9, w.z + (i === 2 ? 0.6 : 0.5), 2.2, "Cut the string", "✂️", () => S.stage === 7 && w.hp > 0 && inv.has("shears"), () => cutString(w)));
+  act(-25, 1.5, -165.4, 3.5, "Open the rolling door", "🌅", () => S.stage === 9, () => dawn());
+}
+async function liftGate() { S.stage = 0.5; S.lock = true; await say("bolt", "The gate is stuck. Stand back... I'll short the lock!"); sfx("zap"); P.shake = 0.4; await sleep(300); sfx("crash"); W3.gate.rotation.x = -1.4; W3.gate.position.set(0, 0.1, -4.1); W3.gateSol.on = false; S.lock = false; S.stage = 1; obj("Follow the flooded corridor", "Find the boiler room");
+  for (const t of ["Krrr... you made it down. Well done, night shift.", "The power is out down here. Follow the pipes to the boiler room and turn on the three valves."]) await say("ell", t); }
+async function veerScare() { S.veerDone = 1; const v = CH.veer; v.state = "attack"; sfx("sting"); sfxAt("thump", v.h.position); P.shake = 0.7; lookAt(new V3(v.h.position.x, 1.2, v.h.position.z)); S.lock = true; await sleep(900); S.lock = false; lookTarget = null; v.state = "idle";
+  await say("jij", "AAH! A jack-in-the-box..."); await say("bolt", "That's Springveer. He just likes to scare people. Mostly."); }
+async function enterBoiler() { S.stage = 2; obj("Turn on the 3 boiler valves (0/3)", "Read the sign on the right wall"); await say("bolt", "The boilers! Each one has a red valve. Turn them until the needle is in the green."); }
+function valvePuzzle(v, i) { const lo = [6, 7, 5][i], hi = lo + 1; let val = 0, iv = null;
+  const draw = () => { const a = -2.3 + val / 10 * 4.6; $("ndl").style.transform = `rotate(${a}rad)`; $("vval").textContent = val.toFixed(1); };
+  ovl(`<h2>🔴 Valve ${i + 1}</h2><p>Get the needle into the green, then lock it. The pressure keeps dropping!</p>
+    <div style="position:relative;width:220px;height:130px;margin:0 auto"><svg viewBox="0 0 220 130" width="220" height="130"><path d="M20 120 A90 90 0 0 1 200 120" stroke="#444" stroke-width="18" fill="none"/>
+    <path d="${(() => { const f = x => { const a = Math.PI - x / 10 * Math.PI; return [110 + 90 * Math.cos(a), 120 - 90 * Math.sin(a)]; }; const [x1, y1] = f(lo), [x2, y2] = f(hi); return `M${x1} ${y1} A90 90 0 0 1 ${x2} ${y2}`; })()}" stroke="#2ecc71" stroke-width="18" fill="none"/></svg>
+    <div id="ndl" style="position:absolute;left:108px;top:30px;width:4px;height:92px;background:#e74c3c;transform-origin:2px 90px"></div></div><div class="disp" id="vval" style="color:#ffd34d">0.0</div>
+    <div class="pz" style="grid-template-columns:1fr 1fr"><button type="button" data-t>🔄 Turn</button><button type="button" data-l>🔒 Lock</button></div><button class="btn alt" type="button" data-x>Close</button>`);
+  draw(); iv = setInterval(() => { val = Math.max(0, val - 0.12); draw(); if ($("ovl").classList.contains("hidden")) clearInterval(iv); }, 100);
+  $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { clearInterval(iv); closeOvl(); return; }
+    if (e.target.closest("[data-t]")) { val += 0.9; sfx("crank"); if (val > 10) { clearInterval(iv); closeOvl(); steam(v); return; } draw(); }
+    if (e.target.closest("[data-l]")) { if (val >= lo && val <= hi) { clearInterval(iv); closeOvl(); v.done = true; v.w.rotation.z = 2; sfx("ok"); valveDone(i); } else { sfx("wrong"); } } }; }
+async function steam(v) { sfx("steam"); P.shake = 0.6; $("flashW").style.transition = "none"; $("flashW").style.opacity = 0.5; requestAnimationFrame(() => { $("flashW").style.transition = "opacity 1.5s"; $("flashW").style.opacity = 0; }); await say("bolt", "Too much pressure! Steam! Try again, a bit slower."); }
+async function valveDone(i) { const n = W3.valves.filter(v => v.done).length; obj(`Turn on the 3 boiler valves (${n}/3)`, "Read the sign on the right wall");
+  if (n === 2) { await sleep(400); sfxAt("thump", { x: 10, z: -42 }); await sleep(300); sfx("sting"); P.shake = 0.5; say("jij", "Something is banging inside the walls..."); }
+  if (n === 3) { sfx("up"); S.power = true; S.flickerAll = 1.5; await sleep(800); W3.archDoor.locked = false; W3.archDoor.open(); S.stage = 3; obj("Go through the archive", "Door on the left wall");
+    await say("ell", "Good. The power is back. The way out is through the archive and the projector room."); await say("bolt", "Bleep... something about her voice sounds... different down here."); } }
+async function enterArchive() { S.archive = 1; S.lock = true; lookAt(new V3(CH.spin.h.position.x, 3.5, CH.spin.h.position.z)); await say("bolt", "Look up! On the ceiling! That's Spin. Don't stand under his red eye!", 3000); S.lock = false; lookTarget = null; S.spinOn = true;
+  obj("Find the way through the archive maze", "Stay out of the red light"); }
+function gotReel() { W3.reels++; give("reel" + W3.reels); sfx("pick"); obj(`Find the 3 film reels (${W3.reels}/3)`, "Stay out of the red light"); if (W3.reels === 1) say("bolt", "A film reel! The office door said something about a safety film..."); if (W3.reels === 3) { obj("Play the film in the projector room", "North end of the archive"); say("bolt", "All three! The projector room is at the far end of the maze."); } }
+async function spinCaught() { S.spinCaught = true; S.lock = true; const s = CH.spin; s.h.rotation.z = 0; s.h.position.y = 0; s.h.position.x = P.p.x + 0.8 * Math.sin(-P.yaw) * -1; s.h.position.z = P.p.z - Math.cos(P.yaw) * 1.1; s.state = "attack"; lookAt(new V3(s.h.position.x, 0.5, s.h.position.z)); sfx("sting"); sfx("chatter"); P.shake = 1; $("red").style.opacity = 1; await sleep(1100); fade(1); await sleep(900);
+  P.p.set(-13.5, 0, -32.5); P.yaw = Math.PI / 2; P.pitch = 0; s.h.rotation.z = Math.PI; s.h.position.set(-34, 3.95, -50); s.state = "walk"; lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false; S.spinCaught = false; say("bolt", "He dropped right on us! Keep moving, never stand still under him."); }
+async function cinema() { S.stage = 4; S.lock = true; S.spinOn = false; inv.delete("reel1"); inv.delete("reel2"); inv.delete("reel3"); renderInv(); sfx("click"); await sleep(400); S.cine = true; P.p.set(-32.8, 0, -59.3); lookAt(new V3(-35, 1.9, -66));
+  const lines = ["If you're watching this, you found my reels. My name is Ellien Brandt. The real one.", "In 1962 Toylife was a happy place. Then came the Living Toys project.", "Meester Draad was built to conduct the other toys. To move them with his strings.", "But he learned more than that. He learned to copy voices. Perfectly.", "If someone on your radio sounds like me... it isn't me. I never made it out of the basement.", "He hangs above the old theatre stage on three strings. Cut all three, and every toy he controls goes still."];
+  W3.screen.material.color.set("#ffffff");
+  for (let i = 0; i < 6; i++) { W3.screen.material.map = filmFrame(i); W3.screen.material.needsUpdate = true; sfx("click"); await say("ellT", lines[i]); }
+  W3.screen.material.color.set("#222"); S.cine = false; sfx("radio"); await sleep(500);
+  await say("dra", "Oh... you found the old reels. What a shame."); await say("dra", "I do love your voice, night shift. I think I'll keep it."); for (const L of [W3.L.pr]) burstLamp(L); P.shake = 0.8; sfx("laugh");
+  await say("bolt", "It was HIM on the radio the whole time! Meester Draad!"); S.lock = false; lookTarget = null; W3.offDoor.locked = false; W3.offDoor.open(); S.stage = 5; inv.delete("walkie"); renderInv(); obj("Search Ellien's office", "The door on the right just opened"); }
+async function officeTape() { S.tape3 = 1; for (const t of ["This is my last tape. The garden shears are on the wall. They cut anything... even his strings.", "Take Bolt with you. He's the only toy Draad could never control. Good luck, night shift."]) await say("ellT", t); checkOffice(); }
+function checkOffice() { if (S.tape3 && inv.has("shears") && S.stage === 5) { S.stage = 6; W3.hallDoor.locked = false; W3.hallDoor.open(); obj("Go to the theatre", "Don't touch the strings in the hallway"); say("bolt", "The theatre is through that hallway. Careful, it's full of strings with bells on them!"); } else if (S.stage === 5) obj("Search Ellien's office", inv.has("shears") ? "Play the tape on the desk" : "Take what's on the wall"); }
+async function stringTouch() { W3.touch = (W3.touch || 0) + 1; sfx("bell"); P.shake = 0.3; if (W3.touch === 1) say("dra", "Ding ding. I heard that."); if (W3.touch >= 3) { W3.touch = 0; S.lock = true; sfx("laugh"); $("red").style.opacity = 1; await sleep(700); fade(1); await sleep(800); P.p.set(-25, 0, -67.3); P.yaw = 0; P.pitch = 0; $("red").style.opacity = 0; await sleep(300); fade(0); S.lock = false; say("bolt", "Three bells and he's onto us! Slowly. Follow the gaps between the strings."); } }
+async function enterTheatre() { S.stage = 7; S.lock = true; W3.thDoor.close(); lookAt(new V3(-25, 5, -118)); await sleep(500);
+  await say("dra", "Welcome to my show, night shift. Step into the light... so I can see you.", 3600); await say("bolt", "Three winches hold his strings! Cut them with the shears, and stay out of the spotlights!");
+  S.lock = false; lookTarget = null; S.spots = 1; obj("Cut Meester Draad's 3 strings (0/3)", "Stay out of the spotlights"); W3.spots[0].m.visible = W3.spots[0].cone.visible = true; }
+async function cutString(w) { if (S.cutting) return; S.cutting = true; w.hp--; sfx("snip"); P.shake = 0.2; await sleep(350); S.cutting = false;
+  if (w.hp === 0) { sfx("crash"); w.rope.visible = false; const n = W3.winches.filter(x => x.hp === 0).length; obj(`Cut Meester Draad's 3 strings (${n}/3)`, "Stay out of the spotlights"); CH.draad.h.rotation.z += 0.12 * (w.x < -25 ? -1 : 1); sfx("roar");
+    if (n < 3) { S.spots = n + 1; W3.spots[n].m.visible = W3.spots[n].cone.visible = true; say("dra", n === 1 ? "That was MY string!" : "Stop it! STOP IT!"); }
+    else draadFalls(); } }
+async function draadFalls() { S.stage = 8; S.spots = 0; W3.spots.forEach(s => { s.m.visible = s.cone.visible = false; }); S.lock = true; lookAt(new V3(-25, 3, -118)); S.dFall = 0; await say("dra", "No... no... my striiiings...", 2200); sfx("crash"); P.shake = 1.2; await sleep(1500);
+  await say("bolt", "He's down! Every toy he controlled just went still. You did it!"); S.lock = false; lookTarget = null; W3.exitDoor.locked = false; W3.exitDoor.open(); obj("Find the way out", "Through the deliveries door behind the stage"); }
+async function enterDock() { S.stage = 9; obj("Open the rolling door", "On the far wall of the loading dock"); await say("bolt", "The loading dock! That door goes outside. I can smell... morning!"); }
+async function dawn() { S.stage = 10; S.lock = true; sfx("lift"); for (let i = 0; i <= 60; i++) { W3.roll.position.y = 2.1 + i / 60 * 4; await sleep(50); } S.dawn = true; whiteFlash(); amb.color.set("#ffe8c8"); await sleep(800);
+  await say("jij", "Daylight... I made it. My first night shift is over."); await say("bolt", "Bleep bloop! We did it! Best night shift ever!");
+  sfxAt("thump", W3.crate.position); await sleep(600); sfxAt("thump", W3.crate.position); W3.lid.rotation.z = 0.4; W3.lid.position.y += 0.15; lookAt(new V3(-28.4, 1, -152.4)); await sleep(900);
+  const m = CH.muis; m.h.visible = true; m.h.position.set(-28.4, -1.2, -152.4); m.state = "look"; m.h.rotation.y = Math.atan2(P.p.x + 28.4, P.p.z + 152.4); for (let i = 0; i < 30; i++) { m.h.position.y += 0.03; await sleep(40); } sfx("sting");
+  await say("bolt", "Bl-bleep... Mr. Muizel. He's in the delivery truck. Those toys are being shipped... to children."); await sleep(500); fade(1); await sleep(1800); endScreen3(); }
+function endScreen3() { S.playing = false; chaseOn = false; buzzLevel(0); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 3<small>TOYLIFE.CO</small></h1><p>You survived your first night shift. Meester Draad's strings are cut. But the Toylife truck leaves at sunrise... and Mr. Muizel is in it.</p><p style="color:#d7263d;font-weight:800">Chapter 4: Deliveries is coming.</p><button class="btn" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
+const SPIN_WP = [[-15, -26.5], [-37, -26.5], [-37, -32.5], [-15, -32.5], [-15, -38.5], [-37, -38.5], [-37, -44.5], [-15, -44.5], [-15, -51.5], [-37, -51.5]];
+function tick3(dt) { const rm = roomAt(P.p.x, P.p.z), rn = rm && rm.name;
+  if (S.playing) {
+    if (S.stage === 1 && !S.veerDone && P.p.z < -13.8) veerScare();
+    if (S.stage === 1 && P.p.z < -24.5) enterBoiler();
+    if (S.stage === 3 && !S.archive && P.p.x < -12.6) enterArchive();
+    if (S.stage === 6 && P.p.z < -90.8) enterTheatre();
+    if (S.stage === 8 && P.p.z < -150.6) enterDock();
+  }
+  if (S.boltCracked && Math.random() < dt * 1.2) drawBoltScreen();
+  if (CH.veer && Math.hypot(P.p.x - CH.veer.h.position.x, P.p.z - CH.veer.h.position.z) < 20) CH.veer.update(tt, dt);
+  // ---- Spin op het plafond ----
+  const sp = CH.spin; if (sp && S.spinOn !== undefined) { const p = sp.h.position;
+    if (S.spinOn && !S.spinCaught && !S.lock) { const dP = Math.hypot(P.p.x - p.x, P.p.z - p.z); let g;
+      if (dP < 8 && rn === "Archive") g = P.p; else { W3.wi = W3.wi ?? 0; const w = SPIN_WP[W3.wi]; g = { x: w[0], z: w[1] }; if (Math.hypot(w[0] - p.x, w[1] - p.z) < 0.5) W3.wi = (W3.wi + 1) % SPIN_WP.length; }
+      const dx = g.x - p.x, dz = g.z - p.z, d = Math.hypot(dx, dz) || 1, v = dP < 8 ? 1.9 : 1.4; p.x += dx / d * v * dt; p.z += dz / d * v * dt; sp.h.rotation.y = Math.atan2(dx, dz); sp.state = "walk";
+      W3.sk = (W3.sk || 0) - dt; if (W3.sk <= 0) { W3.sk = 0.25; sfxAt("click", p, 14); }
+      if (dP < 1.3) { W3.under = (W3.under || 0) + dt; if (W3.under > 0.6) { W3.under = 0; spinCaught(); } } else W3.under = 0;
+      S.danger = clamp(1 - dP / 8, 0, 1); }
+    W3.eye.position.x = p.x; W3.eye.position.z = p.z; W3.eye.visible = !!S.spinOn; W3.eye.material.opacity = 0.14 + Math.sin(tt * 6) * 0.05;
+    if (Math.hypot(P.p.x - p.x, P.p.z - p.z) < 25) sp.update(tt, dt); }
+  // ---- filmprojector ----
+  if (S.cine) { W3.screen.material.color.setScalar(0.8 + Math.random() * 0.2); W3.pt = (W3.pt || 0) - dt; if (W3.pt <= 0) { W3.pt = 0.09; sfx("click"); } }
+  // ---- draden met belletjes ----
+  if (W3.strings && rn === "Strings" && S.stage === 6) for (const s of W3.strings) { s.g.rotation.z = Math.sin(tt * 1.3 + s.ph) * 0.02; s.cd -= dt; if (s.cd <= 0 && Math.hypot(P.p.x - s.p.x, P.p.z - s.p.z) < 0.26 && !S.lock) { s.cd = 1.5; s.g.rotation.z = 0.15; stringTouch(); } }
+  // ---- Meester Draad en de spotlichten ----
+  const dr = CH.draad; if (dr) { if (S.stage === 8) { S.dFall = Math.min(1, (S.dFall || 0) + dt * 0.9); dr.h.position.y = 0.6 - S.dFall * 0.6; dr.h.rotation.x = -S.dFall * 1.3; }
+    else if (rn === "Theatre" || rn === "Strings") { dr.h.position.y = 0.6 + Math.sin(tt * 0.8) * 0.15; const want = Math.atan2(P.p.x + 25, P.p.z + 118); dr.h.rotation.y += (want - dr.h.rotation.y) * Math.min(1, dt * 1.5); }
+    if (Math.hypot(P.p.x + 25, P.p.z + 118) < 40 && S.stage < 9) dr.update(tt, S.stage === 8 && S.dFall >= 1 ? 0 : dt);
+    W3.winches.forEach(w => { if (!w.rope.visible) return; const a = new V3(w.x, 0.9, w.z), b = new V3(-25 + (w.x + 25) * 0.15, 7.5, -118), mid = a.clone().add(b).multiplyScalar(0.5); w.rope.position.copy(mid); w.rope.scale.y = a.distanceTo(b); w.rope.lookAt(b); w.rope.rotateX(Math.PI / 2); }); }
+  if (S.spots && !S.lock) { let hit = false; for (let i = 0; i < S.spots; i++) { const s = W3.spots[i], k = 0.35 + S.spots * 0.1, t2 = tt * k + i * 2.1; const x = -25 + Math.sin(t2 * 1.3) * 13, z = -106 + Math.sin(t2 * 0.9 + i) * 12; s.m.position.set(x, 0.07, z); s.cone.position.set(x, 4.95, z); if (Math.hypot(P.p.x - x, P.p.z - z) < 1.7) hit = true; }
+    if (hit) { W3.lit = (W3.lit || 0) + dt; $("red").style.opacity = 0.5; if (W3.lit > 0.5) { W3.lit = 0; draadCaught(); } } else { W3.lit = 0; $("red").style.opacity = 0; } S.danger = hit ? 1 : 0.3; }
+  if (S.dawn) P.shake = 0;
+}
+async function draadCaught() { S.lock = true; sfx("laugh"); sfx("roar"); CH.draad.state = "attack"; lookAt(new V3(-25, 4, -118)); P.shake = 1; $("red").style.opacity = 1; await sleep(1000); fade(1); await sleep(900);
+  P.p.set(-25, 0, -92); P.yaw = 0; P.pitch = 0; CH.draad.state = "idle"; lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false; say("bolt", "The light caught you! Watch the spotlights move, then run between them."); }
+const CH3 = { build() { buildWorld3(); buildChars3(); setupStory3(); }, tick: tick3,
+  async start() { P.p.set(-0.4, 0, -1.4); P.yaw = 0; S.power = false; S.flashOn = true; S.stage = 0; S.lock = true; $("obj").classList.add("bolt"); $("fade").style.transition = "none"; fade(1);
+    sfx("lift"); await sleep(1500); sfx("crash"); P.shake = 1.5; await sleep(600); $("fade").style.transition = "opacity 1.5s"; fade(0); await sleep(800); S.lock = false;
+    await say("jij", "The lift crashed... we're at the bottom. Bolt, are you okay?"); await say("bolt", "Bleep... a bit dented. But my mission screen still works!"); obj("Get out of the lift", "The gate is stuck"); } };
+/*CH3-END*/
+
 // ================= camera-hulp =================
 let lookTarget = null; function lookAt(v) { lookTarget = v; }
 function hud(on) { for (const id of ["obj", "inv", "menuB", "bFlash", "bRun", "cross"]) $(id).classList.toggle("hidden", !on); if (on && !objT) $("obj").classList.add("hidden"); }
@@ -957,7 +1182,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
   cam.position.set(P.p.x + (Math.random() - 0.5) * sh * 0.08, P.eye + Math.sin(P.bob * 2) * 0.035 + (Math.random() - 0.5) * sh * 0.08, P.p.z); cam.rotation.set(P.pitch + Math.sin(tt * 0.9) * 0.004, P.yaw + Math.sin(P.bob) * 0.006, 0);
   // ---- lampen (pool met de dichtstbijzijnde) ----
   const flk = S.flickerAll > 0; if (flk) S.flickerAll -= dt;
-  const cand = lamps.map(L => { let on = L.circuit === "nood" ? (S.power ? 0.4 : 1) : S.power ? 1 : 0; if (S.ending || L.dead) on = 0; if (on && (L.flick || flk)) on *= (Math.random() < (flk ? 0.35 : 0.04)) ? 0.1 : 1; L.fx.material = L.dead ? fixtureDead : L.red ? fixtureRed : fixtureOn; L.fx.visible = true; L.cur = on; return [L, L.p.distanceToSquared(P.p)]; }).sort((a, b) => a[1] - b[1]);
+  const cand = lamps.map(L => { let on = L.circuit === "nood" ? (S.power ? 0.4 : 1) : L.circuit === "sun" ? (S.dawn ? 1 : 0) : S.power ? 1 : 0; if (S.ending || L.dead) on = 0; if (on && (L.flick || flk)) on *= (Math.random() < (flk ? 0.35 : 0.04)) ? 0.1 : 1; L.fx.material = L.dead ? fixtureDead : L.red ? fixtureRed : fixtureOn; L.fx.visible = true; L.cur = on; return [L, L.p.distanceToSquared(P.p)]; }).sort((a, b) => a[1] - b[1]);
   fixtureOn.emissiveIntensity = S.power && !S.ending ? 2 : 0.02;
   POOL.forEach((l, i) => { const c = cand[i]; if (!c) { l.intensity = 0; return; } const L = c[0]; l.position.copy(L.p); l.color.copy(L.col); l.distance = L.dist; l.intensity = L.int * L.cur; });
   amb.intensity = S.ending ? 0 : S.power ? 0.35 : 0.12; flash.visible = S.flashOn && !S.ending; scene.fog.density = S.ending ? 0.12 : 0.055;
@@ -1012,20 +1237,20 @@ function tick1(dt) {
 // ================= start =================
 let CHAP = null, CHN = 1;
 const CH1 = { build() { buildWorld(); buildChars(); setupStory(); }, tick: tick1, async start() { P.p.set(0, 0, -0.9); P.yaw = 0; sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "The doors slam shut behind me. Great. First night."); obj("Look around the entrance", "The shop is on the left"); } };
-async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Chapter 1"; $("go2").disabled = false;
-  if (/ch=2/.test(location.search)) $("go2").classList.remove("alt"); }
+async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Chapter 1"; $("go2").disabled = false; $("go3").disabled = false;
+  if (/ch=2/.test(location.search)) $("go2").classList.remove("alt"); if (/ch=3/.test(location.search)) $("go3").classList.remove("alt"); }
 async function startChapter(n) { audioInit(); try { if (voicesOn && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) { }
-  CHN = n; CHAP = n === 2 ? CH2 : CH1; $("go").disabled = $("go2").disabled = true; $("go").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
+  CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; $("go").disabled = $("go2").disabled = $("go3").disabled = true; $("go").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
   $("start").classList.add("hidden"); S.playing = true; hud(true); $("joyHint").classList.remove("hidden"); await CHAP.start(); }
 $("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); };
 $("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textContent = out.join("\n"); audioInit(); out.push("webaudio: " + (AC ? AC.state : "none")); tone("triangle", 660, 660, 0.3, 0.2); show();
   const id = VLIST && VLIST.ch1 && VLIST.ch1[0]; out.push("voices list: " + (VLIST ? (VLIST.all || []).length : "not loaded")); show(); if (!id) return;
   const a = new Audio("voices/" + id + ".mp3"); a.play().then(() => { out.push("voice file: playing ✓"); show(); }).catch(e => { out.push("voice file: " + e.name + " " + e.message); show(); });
   VEL.src = "voices/" + id + ".mp3"; VEL.play().then(() => { out.push("voice element: ✓"); show(); }).catch(e => { out.push("voice element: " + e.name); show(); }); };
-$("go").onclick = () => startChapter(1); $("go2").onclick = () => startChapter(2);
+$("go").onclick = () => startChapter(1); $("go2").onclick = () => startChapter(2); $("go3").onclick = () => startChapter(3);
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
-window.__g = { vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
+window.__g = { get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
 boot();
 </script>
 </body>
