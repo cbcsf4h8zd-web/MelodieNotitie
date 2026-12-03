@@ -1,9 +1,9 @@
 <!DOCTYPE html>
-<html lang="nl">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Speelgoedfabriek Nachtdienst</title>
+<title>Toy Factory Night Shift</title>
 <link rel="icon" type="image/png" href="favicon.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="manifest" href="manifest.webmanifest">
@@ -17,6 +17,9 @@ html,body{margin:0;height:100%;background:#000;color:#eee;font:15px/1.4 -apple-s
 .hidden{display:none!important}
 #obj{position:fixed;left:calc(10px + env(safe-area-inset-left));top:calc(10px + env(safe-area-inset-top));max-width:calc(100vw - 80px);background:rgba(0,0,0,.55);border-left:3px solid #d7263d;padding:6px 10px;border-radius:4px;font-size:13.5px;font-weight:700;z-index:3;pointer-events:none}
 #obj small{display:block;font-weight:600;color:#f3c969;font-size:12px}
+#obj.bolt{background:linear-gradient(#06151a,#0a2228);border:3px solid #3f9a8b;border-radius:10px;color:#6dff8a;font-family:ui-monospace,Menlo,monospace;text-shadow:0 0 6px rgba(109,255,138,.6);box-shadow:0 0 14px rgba(63,154,139,.5)}
+#obj.bolt:before{content:"🤖 BOLT · MISSION";display:block;font-size:10px;letter-spacing:2px;color:#8ff3ff;margin-bottom:2px}
+#obj.bolt small{color:#ffe27a}
 #inv{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(58px + env(safe-area-inset-top));display:flex;flex-direction:column;gap:4px;z-index:3;pointer-events:none}
 #inv span{background:rgba(0,0,0,.55);border:1px solid #333;border-radius:6px;padding:2px 5px;font-size:17px}
 #menuB{position:fixed;right:calc(10px + env(safe-area-inset-right));top:calc(8px + env(safe-area-inset-top));width:42px;height:42px;border-radius:50%;border:1px solid #444;background:rgba(0,0,0,.6);color:#fff;font-size:18px;z-index:4}
@@ -67,18 +70,18 @@ h1 small{display:block;font-size:13px;letter-spacing:6px;color:#d7263d;text-shad
 <button id="menuB" type="button" aria-label="Menu" class="hidden">☰</button>
 <div id="sub"></div>
 <button id="act" type="button" class="hidden"></button>
-<button id="bFlash" type="button" class="hidden" aria-label="Zaklamp">🔦</button>
-<button id="bRun" type="button" class="hidden" aria-label="Rennen">🏃</button>
+<button id="bFlash" type="button" class="hidden" aria-label="Flashlight">🔦</button>
+<button id="bRun" type="button" class="hidden" aria-label="Run">🏃</button>
 <div id="joy" class="hidden"><i></i></div>
-<div id="joyHint" class="hidden">◀ links slepen = lopen · rechts slepen = kijken ▶</div>
+<div id="joyHint" class="hidden">◀ drag left = walk · drag right = look ▶</div>
 <div id="flashW"></div><div id="fade"></div>
 <div id="ovl" class="hidden"><div id="ovc"></div></div>
 <div id="start" class="scr">
-  <h1>SPEELGOEDFABRIEK<br>NACHTDIENST<small>TOYLIFE.CO · HOOFDSTUK 1</small></h1>
-  <p>Je eerste nacht als nachtdienst bij Toylife.CO. Het gebouw is al jaren dicht. Toch brandt er nog licht.</p>
-  <button class="btn" id="go" type="button" disabled>Laden…</button>
-  <button class="btn alt" id="voices" type="button">🔊 Stemmen: aan</button>
-  <a class="btn alt" href="klassiek.html" style="text-decoration:none;display:inline-block">Oude versie spelen</a>
+  <h1>TOY FACTORY<br>NIGHT SHIFT<small>TOYLIFE.CO · CHAPTER 1</small></h1>
+  <p>Your first night shift at Toylife.CO. The building has been closed for years. Yet the lights are still on.</p>
+  <button class="btn" id="go" type="button" disabled>Loading…</button>
+  <button class="btn alt" id="voices" type="button">🔊 Voices: on</button>
+  <a class="btn alt" href="klassiek.html" style="text-decoration:none;display:inline-block">Play old version</a>
 </div>
 <script type="importmap">{"imports":{"three":"./3d/three.module.min.js"}}</script>
 <script type="module">
@@ -166,7 +169,7 @@ function door(x, z, axis, w, col, o = {}) {
   const tex = doorTex(col, o.label), mat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: o.metal ? 0.6 : 0.05 });
   const m = new THREE.Mesh(new THREE.BoxGeometry(axis === "x" ? w : 0.1, DH, axis === "x" ? 0.1 : w), mat); m.position.set(x, DH / 2, z); m.castShadow = m.receiveShadow = true; scene.add(m);
   const sol = axis === "x" ? addSolid(x - w / 2, x + w / 2, z - 0.12, z + 0.12) : addSolid(x - 0.12, x + 0.12, z - w / 2, z + w / 2);
-  const d = { m, sol, x, z, axis, w, t: 0, target: 0, locked: !!o.locked, msg: o.msg || "Op slot.", home: m.position.clone(), broken: false };
+  const d = { m, sol, x, z, axis, w, t: 0, target: 0, locked: !!o.locked, msg: o.msg || "Locked.", home: m.position.clone(), broken: false };
   d.open = (snd = true) => { if (d.target === 1) return; d.target = 1; if (snd) sfx("door"); }; d.close = (snd = true) => { d.target = 0; if (snd) sfx("slam"); };
   doors.push(d); return d;
 }
@@ -251,12 +254,20 @@ function chaseMusic(dt) { if (!AC || !chaseOn) return; chaseT -= dt; if (chaseT 
 // stemmen (optioneel, met de spraak van het apparaat)
 let VO = {}; function pickVoices() { const vs = speechSynthesis?.getVoices?.() || []; VO.nl = vs.find(v => /nl/i.test(v.lang)); VO.en = vs.find(v => /en-(GB|US)/i.test(v.lang)); }
 if (window.speechSynthesis) { pickVoices(); speechSynthesis.onvoiceschanged = pickVoices; }
-function speak(txt, who) { if (!voicesOn || !window.speechSynthesis) return; try { const u = new SpeechSynthesisUtterance(txt.replace(/\.\.\./g, ",")); const en = who === "dolEN"; u.voice = en ? VO.en : VO.nl; u.lang = en ? "en-GB" : "nl-NL";
+function speak(txt, who) { if (!voicesOn || !window.speechSynthesis) return; try { const u = new SpeechSynthesisUtterance(txt.replace(/\.\.\./g, ",")); u.voice = VO.en; u.lang = "en-GB";
   const P = { bolt: [1.7, 1.15], ell: [0.95, 1.0], dol: [1.6, 0.95], dolEN: [0.6, 0.75] }[who] || [1, 1]; u.pitch = P[0]; u.rate = P[1]; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } }
 
 // ================= HUD / dialoog =================
-let objT = ""; function obj(t, note) { objT = t; $("obj").innerHTML = t + (note ? `<small>${note}</small>` : ""); $("obj").classList.toggle("hidden", !t); }
-const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], jij: ["Jij", ""] };
+let objT = "", objN = ""; function obj(t, note) { objT = t; objN = note || ""; $("obj").innerHTML = t + (note ? `<small>${note}</small>` : ""); $("obj").classList.toggle("hidden", !t); $("obj").classList.toggle("bolt", !!S.boltOn); drawBoltScreen(); }
+let boltScr = null;
+function drawBoltScreen() { if (!boltScr) return; const c = boltScr.c, g = c.getContext("2d"), w = c.width, h = c.height; g.fillStyle = "#04141a"; g.fillRect(0, 0, w, h);
+  for (let y = 0; y < h; y += 4) { g.fillStyle = "rgba(0,0,0,.25)"; g.fillRect(0, y, w, 2); }
+  g.fillStyle = "#8ff3ff"; g.font = "bold 30px monospace"; g.fillText(S.boltOn ? "MISSION" : "", 22, 44); g.fillStyle = "#3f9a8b"; g.fillRect(22, 56, w - 44, 4);
+  const wrap = (txt, y, size, col) => { g.font = `bold ${size}px monospace`; g.fillStyle = col; const words = txt.split(" "); let line = ""; for (const wd of words) { const tst = line ? line + " " + wd : wd; if (g.measureText(tst).width > w - 44) { g.fillText(line, 22, y); y += size * 1.15; line = wd; } else line = tst; } if (line) g.fillText(line, 22, y); return y + size * 1.3; };
+  if (!S.boltOn) { g.fillStyle = "#6dff8a"; g.font = "bold 90px monospace"; g.fillText("Zzz", w / 2 - 80, h / 2 + 30); }
+  else { const y = wrap(objT.toUpperCase(), 108, 40, "#6dff8a"); if (objN) wrap(objN, y + 6, 28, "#ffe27a"); }
+  boltScr.tex.needsUpdate = true; }
+const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], jij: ["You", ""] };
 let sayQ = Promise.resolve(), sayId = 0;
 function say(who, txt, ms) { sayQ = sayQ.then(async () => { const id = ++sayId; const [n, c] = NAMES[who] || [who, ""]; if (who === "ell") sfx("radio"); $("sub").innerHTML = `<b class="${c}">${n}:</b> ${txt}`; speak(txt, who);
   await sleep(ms || Math.max(2200, txt.length * 70)); if (id === sayId) $("sub").innerHTML = ""; }); return sayQ; }
@@ -274,14 +285,14 @@ function buildWorld() {
   const M = (t, r = 0.9) => new THREE.MeshStandardMaterial({ map: t, roughness: r });
   // ---- entree ----
   room("Entree", -4, 4, -8, 0, 3.4, { floor: M(tiles("#2a2a2a", "#cfc9b8", 6), 0.5), wall: M(lobbyWall), doors: { w: [{ at: -4, w: 1.8 }], n: [{ at: 0, w: 1.6 }], s: [{ at: 0, w: 2.4 }] } });
-  W.front = door(0, 0.05, "x", 2.4, "#3a2a22", { locked: true, msg: "De voordeuren zitten op slot. Je kunt niet meer terug.", label: "UITGANG" });
-  W.code = door(0, -8, "x", 1.6, "#5a1c22", { locked: true, label: "PERSONEEL" });
-  lamp(0, 3.4, -4); sign(textTex([{ t: "TOYLIFE.CO" }, { t: "waar speelgoed leeft", f: "italic 44px Georgia", c: "#d7263d" }], { border: "#7a5a2a" }), 3, 0.75, 0, 2.95, -7.85, 0);
+  W.front = door(0, 0.05, "x", 2.4, "#3a2a22", { locked: true, msg: "The front doors are locked. There's no way back.", label: "EXIT" });
+  W.code = door(0, -8, "x", 1.6, "#5a1c22", { locked: true, label: "STAFF ONLY" });
+  lamp(0, 3.4, -4); sign(textTex([{ t: "TOYLIFE.CO" }, { t: "where toys come alive", f: "italic 44px Georgia", c: "#d7263d" }], { border: "#7a5a2a" }), 3, 0.75, 0, 2.95, -7.85, 0);
   box(0.25, 0.35, 0.06, std("kp", { color: "#222", roughness: 0.4, metalness: 0.5 }), 1.15, 1.35, -7.9); const kl = box(0.05, 0.05, 0.02, std("kpl", { color: "#f00", emissive: "#f00", emissiveIntensity: 2 }), 1.15, 1.5, -7.86); W.keypadLed = kl;
   for (let i = 0; i < 5; i++) toy(rnd(-3.5, 3.5), 0, rnd(-7, -1));
   // ---- winkel ----
   room("Winkel", -12, -4, -8, 0, 3.2, { floor: M(planks(), 0.7), wall: M(shopWall), doors: { e: [{ at: -4, w: 1.8 }] } });
-  lamp(-8, 3.2, -4, "#ffd9a0", 8); sign(textTex([{ t: "SPEELGOEDWINKEL", f: "bold 80px Georgia" }], { bg: "#123", border: "#caa45a" }), 2.6, 0.65, -8, 2.7, -7.85, 0);
+  lamp(-8, 3.2, -4, "#ffd9a0", 8); sign(textTex([{ t: "TOY SHOP", f: "bold 80px Georgia" }], { bg: "#123", border: "#caa45a" }), 2.6, 0.65, -8, 2.7, -7.85, 0);
   shelf(-11.6, -4, 6, "z", 4); shelf(-8, -7.6, 5, "x", 4);
   box(2.6, 0.95, 0.7, std("cnt", { color: "#4a2c1c", roughness: 0.55 }), -7.8, 0.475, -2.2); addSolid(-9.1, -6.5, -2.55, -1.85);
   W.boltBox = box(0.7, 0.05, 0.5, TOYBOX[1], -7.8, 0.975, -2.2);
@@ -289,11 +300,11 @@ function buildWorld() {
   room("Hal", -8, 8, -24, -8, 4.6, { floor: M(tiles("#1d1d1d", "#b9b2a1", 10), 0.45), wall: M(lobbyWall), doors: { s: [{ at: 0, w: 1.6 }], e: [{ at: -16, w: 1.6 }], w: [{ at: -16, w: 1.6 }], n: [{ at: 0, w: 1.6 }] } });
   W.lamps = [lamp(-4, 4.6, -12), lamp(4, 4.6, -12), lamp(-4, 4.6, -20), lamp(4, 4.6, -20)]; lamp(7.6, 3, -17.2, "#ff2010", 3, 6, { red: true, circuit: "nood" }); lamp(-7.6, 3, -10, "#ff2010", 3, 6, { red: true, circuit: "nood" });
   const ped = std("ped", { color: "#5d5a55", roughness: 0.8 }); box(1.8, 0.6, 1.8, ped, 0, 0.3, -16); addSolid(-0.9, 0.9, -16.9, -15.1);
-  sign(textTex([{ t: "MENEER MUIZEL", f: "bold 70px Georgia" }, { t: "onze allereerste vriend · 1962", f: "40px Georgia", c: "#caa45a" }], { bg: "#2a2622", border: "#caa45a" }), 1.2, 0.3, 0, 0.35, -15.09, 0);
-  sign(textTex([{ t: "WELKOM BIJ TOYLIFE.CO" }, { t: "Hier is speelgoed voor altijd je vriend", f: "italic 46px Georgia", c: "#f3c969" }], { bg: "#3a0c12", border: "#caa45a" }), 6, 1.5, 0, 3.6, -23.85, 0);
-  W.elek = door(8, -16, "z", 1.6, "#4b4f3a", { label: "ELEKTRA", metal: true });
-  W.caf = door(-8, -16, "z", 1.6, "#6a4a1a", { locked: true, label: "KANTINE", msg: "Het slot werkt op stroom. Hij zit dicht." });
-  W.north = door(0, -24, "x", 1.6, "#2a2d33", { locked: true, label: "TESTKAMERS", metal: true });
+  sign(textTex([{ t: "MR. MUIZEL", f: "bold 70px Georgia" }, { t: "our very first friend · 1962", f: "40px Georgia", c: "#caa45a" }], { bg: "#2a2622", border: "#caa45a" }), 1.2, 0.3, 0, 0.35, -15.09, 0);
+  sign(textTex([{ t: "WELCOME TO TOYLIFE.CO" }, { t: "Where toys are your friends forever", f: "italic 46px Georgia", c: "#f3c969" }], { bg: "#3a0c12", border: "#caa45a" }), 6, 1.5, 0, 3.6, -23.85, 0);
+  W.elek = door(8, -16, "z", 1.6, "#4b4f3a", { label: "ELECTRICAL", metal: true });
+  W.caf = door(-8, -16, "z", 1.6, "#6a4a1a", { locked: true, label: "CANTEEN", msg: "The lock runs on power. It's shut." });
+  W.north = door(0, -24, "x", 1.6, "#2a2d33", { locked: true, label: "TEST ROOMS", metal: true });
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) toy(s * rnd(5, 7.5), 0, rnd(-22, -10));
   table(-6.5, -10, 1, 0.6); table(6.5, -22, 1, 0.6);
   // ---- elektrakamer ----
@@ -302,16 +313,16 @@ function buildWorld() {
   const pnl = std("pnl", { color: "#5a6066", roughness: 0.5, metalness: 0.7 }); box(0.3, 1.6, 1.4, pnl, 14.8, 1.4, -16); addSolid(14.55, 15, -16.7, -15.3);
   for (let i = 0; i < 6; i++) box(0.08, 0.08, 7.6, std("pipe", { color: "#3d3a33", roughness: 0.5, metalness: 0.7 }), 14.85, 2.4 + i * 0.12, -16);
   W.lever = box(0.08, 0.4, 0.08, std("lev", { color: "#c0392b", roughness: 0.4 }), 14.55, 1.25, -15.1); W.lever.rotation.z = 0.6;
-  sign(textTex([{ t: "⚡ GEVAAR ⚡", c: "#111", f: "bold 90px sans-serif" }], { bg: "#f1c40f" }), 1, 0.25, 14.64, 2.35, -16, -Math.PI / 2);
+  sign(textTex([{ t: "⚡ DANGER ⚡", c: "#111", f: "bold 90px sans-serif" }], { bg: "#f1c40f" }), 1, 0.25, 14.64, 2.35, -16, -Math.PI / 2);
   // ---- kantine ----
   room("Kantine", -20, -8, -24, -8, 3.4, { floor: M(tiles("#7a1f1f", "#d8cfb8", 12), 0.45), wall: M(cafWall, 0.5), doors: { e: [{ at: -16, w: 1.6 }], w: [{ at: -16, w: 1.6 }] } });
   lamp(-11, 3.4, -12, "#fff0cf", 7, 10, { flick: 1 }); lamp(-17, 3.4, -12, "#fff0cf", 7); lamp(-14, 3.4, -21, "#fff0cf", 7, 10, { flick: 1 });
   for (const [x, z] of [[-12, -12], [-16, -12], [-12, -20], [-15.5, -20], [-12, -16]]) { table(x, z, 1.6, 0.9, "#7a5a3a"); for (const s of [-1, 1]) box(0.4, 0.45, 0.4, plastic(TOYC[(Math.random() * 8) | 0], 0.5), x + rnd(-0.4, 0.4), 0.225, z + s * 0.75); }
   box(0.8, 1.05, 5, std("bar", { color: "#3a3a3a", roughness: 0.4, metalness: 0.5 }), -19.4, 0.525, -21); addSolid(-19.8, -19, -23.5, -18.5);
-  sign(textTex([{ t: "KANTINE", f: "bold 100px Georgia" }, { t: "eerst eten, dan spelen!", f: "italic 44px Georgia", c: "#7a1f1f" }], { bg: "#e9e2cf", border: "#7a1f1f" }), 2.4, 0.6, -14, 2.7, -23.85, 0);
+  sign(textTex([{ t: "CANTEEN", f: "bold 100px Georgia" }, { t: "eat first, then play!", f: "italic 44px Georgia", c: "#7a1f1f" }], { bg: "#e9e2cf", border: "#7a1f1f" }), 2.4, 0.6, -14, 2.7, -23.85, 0);
   // ---- keuken ----
   room("Keuken", -27, -20, -21, -11, 3.2, { floor: M(tiles("#5c5a54", "#6a6862", 10), 0.4), wall: M(kitWall, 0.35), doors: { e: [{ at: -16, w: 1.6 }] } });
-  W.kitchen = door(-20, -16, "z", 1.6, "#cfd4d6", { label: "KEUKEN", metal: true }); W.kitchen.open(false); W.kitchen.t = 1;
+  W.kitchen = door(-20, -16, "z", 1.6, "#cfd4d6", { label: "KITCHEN", metal: true }); W.kitchen.open(false); W.kitchen.t = 1;
   lamp(-23.5, 3.2, -14, "#e8f6ff", 6, 9, { flick: 1 });
   const ss = std("ss", { color: "#a9b0b5", roughness: 0.25, metalness: 0.9 });
   box(0.8, 0.92, 6, ss, -26.6, 0.46, -16); addSolid(-27, -26.2, -19, -13); box(4, 0.92, 0.8, ss, -23.5, 0.46, -11.4); addSolid(-25.5, -21.5, -11.8, -11);
@@ -321,7 +332,7 @@ function buildWorld() {
   room("Testkamer 1", -5, 5, -32, -24, 3.2, { floor: M(concD), wall: M(wallpaper("#2b3a2b", "#304130", "#1a2016", "●")), doors: { s: [{ at: 0, w: 1.6 }], n: [{ at: 0, w: 1.6 }] } });
   lamp(0, 3.2, -28, "#e0ffe0", 7, 10, { flick: 1 });
   W.d8 = door(0, -32, "x", 1.6, "#2a2d33", { locked: true, label: "TEST 1", metal: true });
-  const balloon = drawingTex((g, w, h) => { const cols = ["#f1c40f", "#c0392b", "#27ae60", "#2e86c1"]; g.font = "bold 30px Comic Sans MS, sans-serif"; g.fillStyle = "#333"; g.fillText("Mijn feest! 🎈 (Lotje, 7 jaar)", 40, 46);
+  const balloon = drawingTex((g, w, h) => { const cols = ["#f1c40f", "#c0392b", "#27ae60", "#2e86c1"]; g.font = "bold 30px Comic Sans MS, sans-serif"; g.fillStyle = "#333"; g.fillText("My party! 🎈 (Lottie, age 7)", 40, 46);
     cols.forEach((c, i) => { const x = 90 + i * 110, y = 170; g.fillStyle = c; g.beginPath(); g.ellipse(x, y, 42, 52, 0, 0, 7); g.fill(); g.strokeStyle = "#222"; g.lineWidth = 3; g.stroke(); g.beginPath(); g.moveTo(x, y + 52); g.bezierCurveTo(x - 20, y + 110, x + 20, y + 140, x, y + 180); g.stroke(); g.fillStyle = "#222"; g.font = "bold 34px Comic Sans MS, sans-serif"; g.fillText(String(i + 1), x - 10, y + 12); }); });
   sign(balloon, 1.6, 1.2, -4.85, 1.7, -28, Math.PI / 2);
   box(0.6, 1.1, 0.5, std("cons", { color: "#3a3d42", roughness: 0.4, metalness: 0.6 }), 3.6, 0.55, -31.4); addSolid(3.3, 3.9, -31.7, -31.1);
@@ -331,7 +342,7 @@ function buildWorld() {
   room("Testkamer 2", -5, 5, -40, -32, 3.2, { floor: M(concD), wall: M(wallpaper("#28283a", "#2d2d42", "#16161f", "▲")), doors: { s: [{ at: 0, w: 1.6 }], n: [{ at: 0, w: 1.6 }] } });
   lamp(0, 3.2, -36, "#e0e0ff", 7, 10, { flick: 1 });
   W.d9 = door(0, -40, "x", 1.6, "#2a2d33", { locked: true, label: "TEST 2", metal: true });
-  const robots = drawingTex((g, w, h) => { g.fillStyle = "#333"; g.font = "bold 28px Comic Sans MS, sans-serif"; g.fillText("Zo zwaait Bolt! (van links naar rechts)", 30, 44); const up = [1, 0, 0, 1];
+  const robots = drawingTex((g, w, h) => { g.fillStyle = "#333"; g.font = "bold 28px Comic Sans MS, sans-serif"; g.fillText("This is how Bolt waves! (left to right)", 30, 44); const up = [1, 0, 0, 1];
     up.forEach((u, i) => { const x = 80 + i * 118, y = 200; g.strokeStyle = "#1b6b60"; g.lineWidth = 6; g.strokeRect(x - 30, y - 40, 60, 70); g.beginPath(); g.arc(x, y - 62, 22, 0, 7); g.stroke(); g.fillStyle = "#1b6b60"; g.fillRect(x - 10, y - 68, 6, 6); g.fillRect(x + 4, y - 68, 6, 6);
       g.beginPath(); g.moveTo(x + 30, y - 25); g.lineTo(x + 60, u ? y - 75 : y + 25); g.moveTo(x - 30, y - 25); g.lineTo(x - 48, y + 10); g.moveTo(x - 15, y + 30); g.lineTo(x - 18, y + 80); g.moveTo(x + 15, y + 30); g.lineTo(x + 18, y + 80); g.stroke(); }); });
   sign(robots, 1.6, 1.2, 4.85, 1.7, -36, -Math.PI / 2);
@@ -348,21 +359,21 @@ function buildWorld() {
   box(1.2, 0.8, 14, std("belt", { color: "#1c1c1c", roughness: 0.7 }), 0, 0.4, -53); addSolid(-0.6, 0.6, -60, -46);
   for (let i = 0; i < 14; i++) if (Math.random() < 0.6) toy(rnd(-0.3, 0.3), 0.8, -59.5 + i);
   for (let i = 0; i < 10; i++) { const x = rnd(-9, 9), z = rnd(-64, -42); if (Math.abs(x) < 1.5 || Math.abs(Math.abs(x) - 4.5) < 1) continue; box(0.9, 0.9, 0.9, crateMat, x, 0.45, z); addSolid(x - 0.45, x + 0.45, z - 0.45, z + 0.45); }
-  W.bigDoor = door(0, -66, "x", 3, "#2b2f36", { locked: true, label: "MAGAZIJN", metal: true });
+  W.bigDoor = door(0, -66, "x", 3, "#2b2f36", { locked: true, label: "STORAGE", metal: true });
   W.slots = []; for (let i = 0; i < 4; i++) { const s = box(0.22, 0.22, 0.05, std("slot", { color: "#111", roughness: 0.5 }), -0.75 + i * 0.5, 2.75, -65.88); W.slots.push(s); }
   sign(textTex([{ t: "🤖   👧   🐭   📟", f: "80px sans-serif" }], { bg: "#1a1a1a" }), 2.2, 0.4, 0, 3.15, -65.88, 0);
   box(1, 1.4, 0.25, pnl, 9.5, 1.5, -40.15); addSolid(9, 10, -40.3, -40);
-  sign(textTex([{ t: "PRODUCTIEHAL", f: "bold 110px Georgia" }], { bg: "#222", border: "#f1c40f" }), 5, 1.2, 0, 4.6, -40.1, Math.PI);
+  sign(textTex([{ t: "PRODUCTION HALL", f: "bold 110px Georgia" }], { bg: "#222", border: "#f1c40f" }), 5, 1.2, 0, 4.6, -40.1, Math.PI);
   // ---- poppenhuishal ----
   room("Poppenhuishal", -12, 12, -92, -66, 7, { floor: M(planks(), 0.6), wall: M(hallWall), ft: 3, doors: { s: [{ at: 0, w: 3 }], n: [{ at: 0, w: 1.6 }] } });
   lamp(-6, 7, -72, "#b8c4ff", 8, 15); lamp(6, 7, -72, "#b8c4ff", 8, 15); lamp(0, 7, -84, "#ffb8d0", 9, 16); lamp(-11.5, 3, -80, "#ff2010", 3, 7, { red: true, circuit: "nood" });
   // gevel van een reusachtig poppenhuis
   const fac = T(512, 512, (g, w, h) => { g.fillStyle = "#d9a0b4"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 24) { g.fillStyle = "rgba(0,0,0,.1)"; g.fillRect(0, y, w, 2); } g.fillStyle = "#fff"; for (const [x, y] of [[60, 80], [330, 80], [60, 300], [380, 300]]) { g.fillRect(x, y, 90, 110); g.fillStyle = "#2a1520"; g.fillRect(x + 8, y + 8, 74, 94); g.fillStyle = "#fff"; g.fillRect(x + 42, y, 6, 110); g.fillRect(x, y + 52, 90, 6); }
-    g.fillStyle = "#7a1f3a"; g.font = "bold 46px Georgia"; g.textAlign = "center"; g.fillText("DOLLY'S HUIS", w / 2, 40); grain(g, w, h, 26); stains(g, w, h, 16, 0.4); drips(g, w, h, 16); });
+    g.fillStyle = "#7a1f3a"; g.font = "bold 46px Georgia"; g.textAlign = "center"; g.fillText("DOLLY'S HOUSE", w / 2, 40); grain(g, w, h, 26); stains(g, w, h, 16, 0.4); drips(g, w, h, 16); });
   const facM = new THREE.MeshStandardMaterial({ map: fac, roughness: 0.8 });
   for (const s of [-1, 1]) sign(fac, 10, 6, s * 6.4 - s * 0.6 + (s < 0 ? -0.2 : 0.2), 3, -91.9, 0).material = facM;
   const roof = new THREE.Mesh(new THREE.ConeGeometry(9, 2.2, 4, 1), std("roof", { color: "#6a2236", roughness: 0.8 })); roof.position.set(0, 7.6, -92); roof.rotation.y = Math.PI / 4; roof.scale.z = 0.15; scene.add(roof);
-  W.dollDoor = door(0, -92, "x", 1.6, "#f2c1d1", { locked: true, label: "♥ DOLLY ♥", msg: "Op slot. Iets houdt je tegen..." });
+  W.dollDoor = door(0, -92, "x", 1.6, "#f2c1d1", { locked: true, label: "♥ DOLLY ♥", msg: "Locked. Something is keeping you out..." });
   // plank vol speelgoed op drie pilaren
   W.deck = new THREE.Group(); scene.add(W.deck); W.deck.position.set(0, 3.6, -77);
   box(20, 0.25, 3, std("deck", { color: "#3a2a1c", roughness: 0.8 }), 0, 0, 0, W.deck);
@@ -384,7 +395,11 @@ function stoneify(c) { const stone = new THREE.MeshStandardMaterial({ color: "#7
 function unstone(c) { for (const [o, m] of c.orig || []) o.material = m; c.orig = null; }
 function wrapC(c) { const h = new THREE.Group(); h.add(c.root); scene.add(h); c.h = h; return c; }
 function buildChars() {
-  CH.bolt = wrapC(makeChar("bolt")); CH.bolt.h.position.set(-7.8, 1.0, -2.2); CH.bolt.h.rotation.y = 0;
+  CH.bolt = wrapC(makeChar("bolt")); CH.bolt.h.scale.setScalar(1.25);
+  { const c = document.createElement("canvas"); c.width = 512; c.height = 320; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; boltScr = { c, tex };
+    const fr = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.23, 0.03), new THREE.MeshStandardMaterial({ color: "#2b3338", metalness: 0.7, roughness: 0.35 })); fr.position.set(0, 0.25, 0.215);
+    const sc = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.1875), new THREE.MeshBasicMaterial({ map: tex, toneMapped: false })); sc.position.set(0, 0.25, 0.232);
+    CH.bolt.R.body.add(fr, sc); drawBoltScreen(); } CH.bolt.h.position.set(-7.8, 1.0, -2.2); CH.bolt.h.rotation.y = 0;
   CH.muis = wrapC(makeChar("muis")); CH.muis.h.position.set(0, 0.6, -16); CH.muis.update(0.5, 0.016); stoneify(CH.muis);
   CH.dolly = wrapC(makeChar("dollylief")); CH.dolly.h.visible = false;
   CH.lola = wrapC(makeChar("lola")); CH.lola.h.visible = false;
@@ -418,130 +433,130 @@ $("act").onclick = doAct;
 const CODE = "1962";
 const pickups = [];
 function pickup(kind, x, y, z, cond, after, label) { const m = pickupMesh(kind); m.position.set(x, y, z); m.rotation.y = rnd(0, 6); scene.add(m); pickups.push(m);
-  const a = act(x, y, z, 2.2, label || "Pak op", kind === "knife" ? "🔪" : kind === "walkie" ? "📻" : "🔑", cond, (a) => { a.done = true; scene.remove(m); sfx("pick"); after(); }); return a; }
+  const a = act(x, y, z, 2.2, label || "Pick up", kind === "knife" ? "🔪" : kind === "walkie" ? "📻" : "🔑", cond, (a) => { a.done = true; scene.remove(m); sfx("pick"); after(); }); return a; }
 function setupStory() {
   // Bolt oppakken
-  act(-7.8, 1.1, -2.2, 2.4, "Pak Bolt", "🤖", () => S.stage === 0, async (a) => { a.done = true; S.stage = 1; sfx("pick"); S.boltOn = true; CH.bolt.h.position.set(-7.2, 0, -1.4); W.boltBox.visible = false;
-    await say("bolt", "Bliep bloep! Je hebt me wakker gemaakt! Ik ben Bolt, de helpbot van Toylife.CO.");
-    await say("bolt", "Moet je naar binnen? De code van de personeelsdeur is 1-9-6-2. Het jaar dat de fabriek begon!");
-    obj("Open de personeelsdeur met de code", "Code: 1962"); });
+  act(-7.8, 1.1, -2.2, 2.4, "Pick up Bolt", "🤖", () => S.stage === 0, async (a) => { a.done = true; S.stage = 1; sfx("pick"); S.boltOn = true; CH.bolt.h.position.set(-7.2, 0, -1.4); W.boltBox.visible = false;
+    await say("bolt", "Bleep bloop! You woke me up! I'm Bolt, the helper bot of Toylife.CO.");
+    await say("bolt", "Need to get inside? The code for the staff door is 1-9-6-2. The year the factory opened!");
+    obj("Open the staff door with the code", "Code: 1962"); });
   // codeslot
-  act(1.15, 1.35, -7.7, 2.2, "Code intoetsen", "🔢", () => S.stage >= 0 && W.code.locked, () => keypad());
-  act(0, 1.2, -7.7, 2, "Deur", "🚪", () => W.code.locked, () => { sfx("wrong"); say("jij", S.stage ? "Hij zit op slot. Het codeslot zit rechts." : "Op slot. Er zit een codeslot naast. Misschien weet iemand in de winkel de code?"); });
-  act(0, 1.2, -0.4, 2, "Deur", "🚪", () => true, () => { sfx("wrong"); say("jij", W.front.msg); });
+  act(1.15, 1.35, -7.7, 2.2, "Enter code", "🔢", () => S.stage >= 0 && W.code.locked, () => keypad());
+  act(0, 1.2, -7.7, 2, "Door", "🚪", () => W.code.locked, () => { sfx("wrong"); say("jij", S.stage ? "It's locked. The keypad is on the right." : "Locked. There's a keypad next to it. Maybe someone in the shop knows the code?"); });
+  act(0, 1.2, -0.4, 2, "Door", "🚪", () => true, () => { sfx("wrong"); say("jij", W.front.msg); });
   // elektrakamer
-  act(14.5, 1.4, -16, 2.4, "Stroomkast", "⚡", () => S.stage === 3, () => wirePuzzle());
+  act(14.5, 1.4, -16, 2.4, "Fuse box", "⚡", () => S.stage === 3, () => wirePuzzle());
   // kantine-deur, noorddeur, keuken
-  act(0, 1.2, -23.6, 2.2, "Deur met 3 sleutelgaten", "🚪", () => W.north.locked, () => {
-    if (S.keys3 < 3) { sfx("wrong"); say("bolt", `Er zitten drie sleutelgaten in. We hebben er nog ${3 - S.keys3} nodig.${S.stage >= 4 ? " Kijk in de kantine!" : ""}`); return; }
-    if (!inv.has("walkie")) { say("bolt", "Wacht! In de kantine lag een walkietalkie op tafel. Die hebben we vast nodig."); return; }
-    W.north.locked = false; W.north.open(); sfx("ok"); S.stage = 7; obj("Ga door de testkamers"); });
+  act(0, 1.2, -23.6, 2.2, "Door with 3 keyholes", "🚪", () => W.north.locked, () => {
+    if (S.keys3 < 3) { sfx("wrong"); say("bolt", `There are three keyholes. We still need ${3 - S.keys3} more.${S.stage >= 4 ? " Look in the canteen!" : ""}`); return; }
+    if (!inv.has("walkie")) { say("bolt", "Wait! There was a walkie-talkie on a table in the canteen. We'll need that."); return; }
+    W.north.locked = false; W.north.open(); sfx("ok"); S.stage = 7; obj("Go through the test rooms"); });
   pickup("key", -12, 0.79, -12, () => S.stage >= 4, () => gotKey());
   pickup("key", -19.3, 1.06, -22.8, () => S.stage >= 4, () => gotKey());
-  pickup("key", -26.4, 0.2, -20.2, () => S.stage >= 4, () => gotKey(true), "Pak de sleutel achter de kast");
-  pickup("knife", -22.8, 0.93, -11.4, () => S.stage >= 5, () => { give("knife"); S.knife = true; obj("Sla de keukendeur kapot met het mes"); say("jij", "Een mes. Daarmee kan ik de deur openbreken."); }, "Pak het mes");
-  act(-20.3, 1.2, -16, 2.2, "Sla de deur in", "🔪", () => S.stage === 5 && S.knife, () => smashKitchen());
-  act(-20.3, 1.2, -16, 2.2, "Deur", "🚪", () => S.stage === 5 && !S.knife, () => { sfx("wrong"); say("bolt", "Hij zit dicht! Er ligt een mes op het aanrecht. Misschien kun je daarmee de deur kapot slaan."); });
-  pickup("walkie", -15.5, 0.79, -20, () => true, () => { give("walkie"); walkieIntro(); }, "Pak de walkietalkie");
+  pickup("key", -26.4, 0.2, -20.2, () => S.stage >= 4, () => gotKey(true), "Grab the key behind the shelf");
+  pickup("knife", -22.8, 0.93, -11.4, () => S.stage >= 5, () => { give("knife"); S.knife = true; obj("Smash the kitchen door with the knife"); say("jij", "A knife. I can break the door open with this."); }, "Take the knife");
+  act(-20.3, 1.2, -16, 2.2, "Smash the door", "🔪", () => S.stage === 5 && S.knife, () => smashKitchen());
+  act(-20.3, 1.2, -16, 2.2, "Door", "🚪", () => S.stage === 5 && !S.knife, () => { sfx("wrong"); say("bolt", "It's shut! There's a knife on the counter. Maybe you can smash the door with it."); });
+  pickup("walkie", -15.5, 0.79, -20, () => true, () => { give("walkie"); walkieIntro(); }, "Take the walkie-talkie");
   // testkamers
-  act(3.6, 1.15, -31, 2.2, "Bedieningspaneel", "🎛️", () => W.d8.locked, () => balloonPuzzle());
-  act(-3, 1.1, -39, 2.4, "Vier hendels", "🎚️", () => W.d9.locked, () => leverPuzzle());
+  act(3.6, 1.15, -31, 2.2, "Control panel", "🎛️", () => W.d8.locked, () => balloonPuzzle());
+  act(-3, 1.1, -39, 2.4, "Four levers", "🎚️", () => W.d9.locked, () => leverPuzzle());
   // speelgoedsleutels in de productiehal
-  pickup("kBolt", -11.5, 1.3, -50, () => S.stage >= 8, () => gotToyKey("kBolt", "Bolt"), "Pak de Bolt-sleutel");
-  pickup("kDolly", 4.5, 0.73, -55.5, () => S.stage >= 8, () => gotToyKey("kDolly", "Dolly"), "Pak de Dolly-sleutel");
-  pickup("kMuis", 0, 0.8, -46.6, () => S.stage >= 8, () => gotToyKey("kMuis", "Muizel"), "Pak de Muizel-sleutel");
-  pickup("kWalkie", 11.5, 0.72, -62.5, () => S.stage >= 8, () => gotToyKey("kWalkie", "walkietalkie"), "Pak de walkie-sleutel");
-  act(0, 1.5, -65.6, 2.8, "Grote deur", "🚪", () => S.stage === 8 || S.stage === 9 || S.stage === 10, () => bigDoor());
-  act(9.5, 1.5, -40.5, 2.4, "Stroomkast", "⚡", () => S.stage === 9, () => fusePuzzle());
+  pickup("kBolt", -11.5, 1.3, -50, () => S.stage >= 8, () => gotToyKey("kBolt", "Bolt"), "Take the Bolt key");
+  pickup("kDolly", 4.5, 0.73, -55.5, () => S.stage >= 8, () => gotToyKey("kDolly", "Dolly"), "Take the Dolly key");
+  pickup("kMuis", 0, 0.8, -46.6, () => S.stage >= 8, () => gotToyKey("kMuis", "Muizel"), "Take the Muizel key");
+  pickup("kWalkie", 11.5, 0.72, -62.5, () => S.stage >= 8, () => gotToyKey("kWalkie", "walkietalkie"), "Take the walkie key");
+  act(0, 1.5, -65.6, 2.8, "Big door", "🚪", () => S.stage === 8 || S.stage === 9 || S.stage === 10, () => bigDoor());
+  act(9.5, 1.5, -40.5, 2.4, "Fuse box", "⚡", () => S.stage === 9, () => fusePuzzle());
   // pilaren
-  W.pillars.forEach((pl, i) => act(pl.x, 1.4, -76.6, 2.1, "Sla de pilaar", "🔪", () => S.stage === 11 && pl.hp > 0 && !pl.bolt, () => hitPillar(pl)));
-  act(0, 1.2, -91.6, 2.2, "Poppenhuisdeur", "🚪", () => S.stage === 12 && W.dollDoor.locked, () => { W.dollDoor.locked = false; W.dollDoor.open(); S.stage = 13; obj("Ga het poppenhuis binnen"); });
+  W.pillars.forEach((pl, i) => act(pl.x, 1.4, -76.6, 2.1, "Hit the pillar", "🔪", () => S.stage === 11 && pl.hp > 0 && !pl.bolt, () => hitPillar(pl)));
+  act(0, 1.2, -91.6, 2.2, "Dollhouse door", "🚪", () => S.stage === 12 && W.dollDoor.locked, () => { W.dollDoor.locked = false; W.dollDoor.open(); S.stage = 13; obj("Enter the dollhouse"); });
 }
 async function keypad() { let v = ""; const draw = () => { $("disp").textContent = v.padEnd(4, "·"); };
   ovl(`<h2>🔢 Codeslot</h2><div class="disp" id="disp">····</div><div class="keys">${[1, 2, 3, 4, 5, 6, 7, 8, 9, "C", 0, "✕"].map(k => `<button data-k="${k}" type="button">${k}</button>`).join("")}</div>`);
   $("ovc").onclick = e => { const b = e.target.closest("[data-k]"); if (!b) return; const k = b.dataset.k; sfx("click");
     if (k === "✕") { closeOvl(); return; } if (k === "C") { v = ""; draw(); return; } v += k; draw();
-    if (v.length === 4) { if (v === CODE) { sfx("ok"); W.code.locked = false; W.keypadLed.material = std("kpg", { color: "#0f0", emissive: "#0f0", emissiveIntensity: 2 }); setTimeout(() => { closeOvl(); W.code.open(); if (S.stage < 2) { S.stage = 2; obj("Kijk rond in de grote hal"); } }, 400); }
-      else { sfx("wrong"); $("disp").textContent = "FOUT"; v = ""; setTimeout(draw, 700); if (!S.boltOn) say("jij", "Ik weet de code niet. Misschien vind ik iets in de winkel."); } } }; }
-async function powerOut() { S.stage = 3; S.lock = true; await say("bolt", "Dat is Meneer Muizel. De mascotte. Zijn ogen volgen je altijd... toch?", 2600);
+    if (v.length === 4) { if (v === CODE) { sfx("ok"); W.code.locked = false; W.keypadLed.material = std("kpg", { color: "#0f0", emissive: "#0f0", emissiveIntensity: 2 }); setTimeout(() => { closeOvl(); W.code.open(); if (S.stage < 2) { S.stage = 2; obj("Look around the main hall"); } }, 400); }
+      else { sfx("wrong"); $("disp").textContent = "WRONG"; v = ""; setTimeout(draw, 700); if (!S.boltOn) say("jij", "I don't know the code. Maybe I'll find something in the shop."); } } }; }
+async function powerOut() { S.stage = 3; S.lock = true; await say("bolt", "That's Mr. Muizel. The mascot. His eyes always follow you... right?", 2600);
   sfx("down"); S.power = false; P.shake = 0.6; await sleep(1600); S.lock = false; W.elek.open(false);
-  await say("bolt", "Oei! De stroom is uitgevallen! De elektrakamer is daar, aan de rechterkant. Volg mij!"); obj("Ga naar de elektrakamer (rechts in de hal)"); }
+  await say("bolt", "Uh oh! The power's out! The electrical room is over there, on the right. Follow me!"); obj("Go to the electrical room (right side of the hall)"); }
 function wirePuzzle() { const C = [["#c0392b", "rood"], ["#2e86c1", "blauw"], ["#f1c40f", "geel"], ["#27ae60", "groen"]], R = [2, 0, 3, 1]; let sel = -1, done = new Set(), helped = false;
-  const html = () => `<h2>⚡ Stroomkast</h2><p>Verbind elke draad met de stekker van dezelfde kleur.</p><div class="wires" id="wr"><svg id="ws"></svg><div class="col">${C.map((c, i) => `<button type="button" data-l="${i}" style="background:${c[0]}" class="${sel === i ? "sel" : ""}">${done.has(i) ? "✓" : ""}</button>`).join("")}</div><div class="col">${R.map((ci) => `<button type="button" data-r="${ci}" style="background:${C[ci][0]}"></button>`).join("")}</div></div><button class="btn" type="button" id="lev" ${done.size < 4 ? "disabled style='opacity:.4'" : ""}>⬇️ Hoofdschakelaar omzetten</button>`;
+  const html = () => `<h2>⚡ Fuse box</h2><p>Connect each wire to the plug of the same colour.</p><div class="wires" id="wr"><svg id="ws"></svg><div class="col">${C.map((c, i) => `<button type="button" data-l="${i}" style="background:${c[0]}" class="${sel === i ? "sel" : ""}">${done.has(i) ? "✓" : ""}</button>`).join("")}</div><div class="col">${R.map((ci) => `<button type="button" data-r="${ci}" style="background:${C[ci][0]}"></button>`).join("")}</div></div><button class="btn" type="button" id="lev" ${done.size < 4 ? "disabled style='opacity:.4'" : ""}>⬇️ Pull the main switch</button>`;
   const lines = () => { const svg = $("ws"), box0 = $("wr").getBoundingClientRect(); svg.innerHTML = [...done].map(i => { const a = $("wr").querySelector(`[data-l="${i}"]`).getBoundingClientRect(), b = $("wr").querySelector(`[data-r="${i}"]`).getBoundingClientRect(); return `<path d="M${a.right - box0.left} ${a.top + a.height / 2 - box0.top} C ${box0.width / 2} ${a.top - box0.top + 20}, ${box0.width / 2} ${b.top - box0.top}, ${b.left - box0.left} ${b.top + b.height / 2 - box0.top}" stroke="${C[i][0]}" stroke-width="7" fill="none"/>`; }).join(""); };
   const rr = () => { ovl(html()); lines(); };
   rr(); $("ovc").onclick = e => { const l = e.target.closest("[data-l]"), r = e.target.closest("[data-r]");
     if (l) { sel = +l.dataset.l; sfx("click"); rr(); return; }
-    if (r && sel >= 0) { if (+r.dataset.r === sel) { done.add(sel); sfx("zap"); sel = -1; if (done.size === 2 && !helped) { helped = true; say("bolt", "Goed zo! Ik doe de laatste twee!"); setTimeout(() => { for (let i = 0; i < 4; i++) done.add(i); sfx("zap"); rr(); }, 1300); } } else { sfx("wrong"); say("bolt", "Nee! Dezelfde kleur!"); sel = -1; } rr(); return; }
+    if (r && sel >= 0) { if (+r.dataset.r === sel) { done.add(sel); sfx("zap"); sel = -1; if (done.size === 2 && !helped) { helped = true; say("bolt", "Nice! I'll do the last two!"); setTimeout(() => { for (let i = 0; i < 4; i++) done.add(i); sfx("zap"); rr(); }, 1300); } } else { sfx("wrong"); say("bolt", "No! Same colour!"); sel = -1; } rr(); return; }
     if (e.target.id === "lev" && done.size === 4) { closeOvl(); powerOn(); } }; }
-async function powerOn() { W.lever.rotation.z = -0.6; sfx("up"); S.power = true; S.flickerAll = 1.5; S.stage = 4; await sleep(800); sfx("thud"); await say("bolt", "Joepie, licht! Wat was dat voor bonk?");
+async function powerOn() { W.lever.rotation.z = -0.6; sfx("up"); S.power = true; S.flickerAll = 1.5; S.stage = 4; await sleep(800); sfx("thud"); await say("bolt", "Yay, lights! What was that thump?");
   // standbeeld is weg, deur naar buiten geblokkeerd
   CH.muis.h.visible = false; W.code.close(false); W.code.locked = true; for (let i = 0; i < 12; i++) { const c = box(rnd(0.6, 1), rnd(0.6, 1), rnd(0.6, 1), Math.random() < 0.6 ? crateMat : TOYBOX[(Math.random() * 8) | 0], rnd(-1.4, 1.4), rnd(0.3, 1.8), rnd(-9.6, -8.4)); c.rotation.set(rnd(-0.3, 0.3), rnd(0, 1), rnd(-0.3, 0.3)); } addSolid(-1.6, 1.6, -9.9, -8.2);
-  W.caf.locked = false; W.caf.open(); S.watchStatue = true; obj("Ga terug naar de hal"); }
-async function statueGone() { S.watchStatue = false; S.lock = true; await say("bolt", "Waar... waar is Meneer Muizel?!", 2000); await say("bolt", "En de deur naar de uitgang zit dicht met dozen! We moeten verder, de fabriek in.");
-  S.lock = false; obj("Zoek een andere weg", "De noorddeur zit op slot. De kantine (links) is open."); }
-function gotKey(last) { S.keys3++; give("key" + S.keys3); obj(`Zoek de sleutels in de kantine (${S.keys3}/3)`); if (S.keys3 === 1) say("bolt", "Een sleutel! Nog twee."); if (last) kitchenTrap(); else if (S.keys3 === 3) obj("Open de deur met 3 sleutelgaten in de hal"); }
-async function kitchenTrap() { S.stage = 5; await sleep(500); W.kitchen.close(); W.kitchen.locked = true; P.shake = 0.4; await sleep(400); S.flickerAll = 1.2; await say("bolt", "Aaah! De deur sloeg dicht! We zitten vast in de keuken!"); obj("Zoek iets om de deur open te breken"); }
+  W.caf.locked = false; W.caf.open(); S.watchStatue = true; obj("Go back to the hall"); }
+async function statueGone() { S.watchStatue = false; S.lock = true; await say("bolt", "Where... where is Mr. Muizel?!", 2000); await say("bolt", "And the way out is blocked with boxes! We have to go deeper into the factory.");
+  S.lock = false; obj("Find another way", "The north door is locked. The canteen (left) is open."); }
+function gotKey(last) { S.keys3++; give("key" + S.keys3); obj(`Find the keys in the canteen (${S.keys3}/3)`); if (S.keys3 === 1) say("bolt", "A key! Two more."); if (last) kitchenTrap(); else if (S.keys3 === 3) obj("Open the door with 3 keyholes in the hall"); }
+async function kitchenTrap() { S.stage = 5; await sleep(500); W.kitchen.close(); W.kitchen.locked = true; P.shake = 0.4; await sleep(400); S.flickerAll = 1.2; await say("bolt", "Aaah! The door slammed shut! We're stuck in the kitchen!"); obj("Find something to break the door open"); }
 async function smashKitchen() { S.kHits = (S.kHits || 0) + 1; sfx("hit"); P.shake = 0.35; W.kitchen.m.rotation.y += 0.04;
-  if (S.kHits >= 3) { W.kitchen.broken = true; W.kitchen.sol.on = false; sfx("crash"); W.kitchen.m.position.set(-19.4, 0.06, -16); W.kitchen.m.rotation.set(0, 0, Math.PI / 2); W.kitchen.m.position.y = 0.06; S.stage = 6; obj(inv.has("walkie") ? "Open de deur met 3 sleutelgaten in de hal" : "Pak de walkietalkie in de kantine"); say("bolt", "Jaa! Je hebt hem kapot! Kijk, op die tafel ligt een walkietalkie."); } }
-async function walkieIntro() { S.walkie = true; obj(S.keys3 < 3 ? `Zoek de sleutels in de kantine (${S.keys3}/3)` : "Open de deur met 3 sleutelgaten in de hal");
-  await say("ell", "Krrr... hallo? Is daar iemand? Werkt dit ding nog?"); await say("jij", "Hallo? Wie is dit?");
-  await say("ell", "Ik ben Ellien Brandt. Ik was hoofd van de nachtploeg bij Toylife.CO. Jij bent de nieuwe nachtdienst, toch?");
-  await say("ell", "Ze hebben je niks verteld. Natuurlijk niet. Je baan is simpel: controleren of alles uit staat. Alleen... niet alles wíl uit."); }
+  if (S.kHits >= 3) { W.kitchen.broken = true; W.kitchen.sol.on = false; sfx("crash"); W.kitchen.m.position.set(-19.4, 0.06, -16); W.kitchen.m.rotation.set(0, 0, Math.PI / 2); W.kitchen.m.position.y = 0.06; S.stage = 6; obj(inv.has("walkie") ? "Open the door with 3 keyholes in the hall" : "Get the walkie-talkie in the canteen"); say("bolt", "Yes! You broke it! Look, there's a walkie-talkie on that table."); } }
+async function walkieIntro() { S.walkie = true; obj(S.keys3 < 3 ? `Find the keys in the canteen (${S.keys3}/3)` : "Open the door with 3 keyholes in the hall");
+  await say("ell", "Krrr... hello? Is anyone there? Does this thing still work?"); await say("jij", "Hello? Who is this?");
+  await say("ell", "I'm Ellien Brandt. I used to run the night crew at Toylife.CO. You're the new night shift, aren't you?");
+  await say("ell", "They told you nothing. Of course not. Your job is simple: check that everything is switched off. Only... not everything wants to be off."); }
 function balloonPuzzle() { const C = [["#c0392b", "rood"], ["#2e86c1", "blauw"], ["#f1c40f", "geel"], ["#27ae60", "groen"]], ans = [2, 0, 3, 1]; let seq = [];
-  const rr = () => ovl(`<h2>🎛️ Testkamer 1</h2><p>Druk de knoppen in de goede volgorde.</p><div class="disp" style="color:#ffd34d">${seq.map(i => "●").join(" ") || "&nbsp;"}</div><div class="pz">${C.map((c, i) => `<button type="button" data-b="${i}" style="background:${c[0]}"></button>`).join("")}</div><button class="btn alt" type="button" data-x>Sluiten</button>`);
+  const rr = () => ovl(`<h2>🎛️ Test room 1</h2><p>Press the buttons in the right order.</p><div class="disp" style="color:#ffd34d">${seq.map(i => "●").join(" ") || "&nbsp;"}</div><div class="pz">${C.map((c, i) => `<button type="button" data-b="${i}" style="background:${c[0]}"></button>`).join("")}</div><button class="btn alt" type="button" data-x>Close</button>`);
   rr(); $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { closeOvl(); return; } const b = e.target.closest("[data-b]"); if (!b) return; seq.push(+b.dataset.b); sfx("click");
-    if (seq[seq.length - 1] !== ans[seq.length - 1]) { sfx("wrong"); seq = []; S.bFail = (S.bFail || 0) + 1; rr(); if (S.bFail === 2) say("bolt", "Hmm. Hangt er hier niet ergens een tekening met ballonnen?"); return; }
-    if (seq.length === 4) { sfx("ok"); closeOvl(); W.d8.locked = false; W.d8.open(); say("ell", "Die puzzels zijn van de testkamers. Hier testten ze of het speelgoed slim genoeg was. Nu houden ze óns tegen."); return; } rr(); }; }
+    if (seq[seq.length - 1] !== ans[seq.length - 1]) { sfx("wrong"); seq = []; S.bFail = (S.bFail || 0) + 1; rr(); if (S.bFail === 2) say("bolt", "Hmm. Isn't there a drawing with balloons somewhere in here?"); return; }
+    if (seq.length === 4) { sfx("ok"); closeOvl(); W.d8.locked = false; W.d8.open(); say("ell", "Those puzzles are from the test rooms. They tested whether the toys were smart enough. Now they keep us out."); return; } rr(); }; }
 function leverPuzzle() { const ans = [1, 0, 0, 1]; let st = [0, 0, 0, 0];
-  const rr = () => ovl(`<h2>🎚️ Testkamer 2</h2><p>Zet de vier hendels goed en druk op Probeer.</p><div class="pz">${st.map((v, i) => `<button type="button" class="lev" data-l="${i}">${v ? "⬆️" : "⬇️"}</button>`).join("")}</div><button class="btn" type="button" data-try>Probeer</button> <button class="btn alt" type="button" data-x style="margin-top:8px">Sluiten</button>`);
+  const rr = () => ovl(`<h2>🎚️ Test room 2</h2><p>Set the four levers right and press Try.</p><div class="pz">${st.map((v, i) => `<button type="button" class="lev" data-l="${i}">${v ? "⬆️" : "⬇️"}</button>`).join("")}</div><button class="btn" type="button" data-try>Try</button> <button class="btn alt" type="button" data-x style="margin-top:8px">Close</button>`);
   rr(); $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { closeOvl(); return; } const l = e.target.closest("[data-l]"); if (l) { st[+l.dataset.l] ^= 1; sfx("click"); rr(); return; }
-    if (e.target.closest("[data-try]")) { if (st.join() === ans.join()) { sfx("ok"); closeOvl(); W.d9.locked = false; W.d9.open(); } else { sfx("wrong"); S.lFail = (S.lFail || 0) + 1; if (S.lFail === 2) say("bolt", "Die tekening aan de muur... daar zwaai ik op! Arm omhoog is hendel omhoog."); } } }; }
-function gotToyKey(k, nm) { give(k); S.toyKeys++; obj(`Zoek de 4 speelgoedsleutels (${S.toyKeys}/4)`); if (S.toyKeys === 4) obj("Steek de sleutels in de grote deur"); }
-async function bigDoor() { if (S.toyKeys < 4) { sfx("wrong"); say("bolt", `Er zitten vier sloten in: Bolt, Dolly, Muizel en een walkietalkie. We hebben er nog ${4 - S.toyKeys} nodig.`); return; }
+    if (e.target.closest("[data-try]")) { if (st.join() === ans.join()) { sfx("ok"); closeOvl(); W.d9.locked = false; W.d9.open(); } else { sfx("wrong"); S.lFail = (S.lFail || 0) + 1; if (S.lFail === 2) say("bolt", "That drawing on the wall... that's me waving! Arm up means lever up."); } } }; }
+function gotToyKey(k, nm) { give(k); S.toyKeys++; obj(`Find the 4 toy keys (${S.toyKeys}/4)`); if (S.toyKeys === 4) obj("Put the keys in the big door"); }
+async function bigDoor() { if (S.toyKeys < 4) { sfx("wrong"); say("bolt", `There are four locks: Bolt, Dolly, Muizel and a walkie-talkie. We still need ${4 - S.toyKeys} more.`); return; }
   if (S.stage === 8) { S.stage = 9; W.slots.forEach((s, i) => s.material = std("slotk" + i, { color: ["#3f9a8b", "#f1ede6", "#8d8d93", "#1d1f22"][i], roughness: 0.4 })); sfx("click"); await sleep(400); sfx("wrong");
-    await say("jij", "Alle vier de sleutels zitten erin... maar er gebeurt niks."); await say("bolt", "Hij krijgt geen stroom! Bij de ingang van de hal, rechts aan de muur, hangt een stroomkast."); obj("Maak de stroom van de grote deur", "Stroomkast bij de ingang, rechts"); return; }
-  if (S.stage === 10) { W.bigDoor.locked = false; W.bigDoor.open(); S.stage = 11; S.preHall = true; obj("Ga door de grote deur"); } }
+    await say("jij", "All four keys are in... but nothing happens."); await say("bolt", "It has no power! There's a fuse box on the wall by the entrance, on the right."); obj("Get power to the big door", "Fuse box by the entrance, right"); return; }
+  if (S.stage === 10) { W.bigDoor.locked = false; W.bigDoor.open(); S.stage = 11; S.preHall = true; obj("Go through the big door"); } }
 function fusePuzzle() { let st = [1, 1, 1, 1]; const press = (i) => { for (const j of [i - 1, i, i + 1]) if (j >= 0 && j < 4) st[j] ^= 1; }; press(1); press(3); let t0 = performance.now();
-  const rr = () => ovl(`<h2>⚡ Stroomkast</h2><p>Zet alle lampjes aan. Elke schakelaar zet hemzelf én zijn buren om.</p><div class="pz">${st.map(v => `<button type="button" class="lamp ${v ? "on" : ""}" disabled></button>`).join("")}</div><div class="pz">${st.map((v, i) => `<button type="button" data-s="${i}">🔘</button>`).join("")}</div><button class="btn alt" type="button" data-x>Sluiten</button>`);
+  const rr = () => ovl(`<h2>⚡ Fuse box</h2><p>Turn all the lights on. Each switch flips itself and its neighbours.</p><div class="pz">${st.map(v => `<button type="button" class="lamp ${v ? "on" : ""}" disabled></button>`).join("")}</div><div class="pz">${st.map((v, i) => `<button type="button" data-s="${i}">🔘</button>`).join("")}</div><button class="btn alt" type="button" data-x>Close</button>`);
   rr(); $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { closeOvl(); return; } const b = e.target.closest("[data-s]"); if (!b) return; press(+b.dataset.s); sfx("click"); rr();
-    if (st.every(v => v)) { sfx("up"); closeOvl(); S.stage = 10; say("bolt", "Het werkt! Probeer de grote deur nog eens."); obj("Open de grote deur"); }
-    else if (performance.now() - t0 > 25000 && !S.fHint) { S.fHint = 1; say("bolt", "Tip: druk eens op de tweede en de vierde schakelaar!"); } }; }
+    if (st.every(v => v)) { sfx("up"); closeOvl(); S.stage = 10; say("bolt", "It works! Try the big door again."); obj("Open the big door"); }
+    else if (performance.now() - t0 > 25000 && !S.fHint) { S.fHint = 1; say("bolt", "Tip: try the second and the fourth switch!"); } }; }
 // ---- Muizel wordt wakker ----
 async function wakeMuizel() { S.stage = 11.5; S.lock = true; W.bigDoor.close(); W.bigDoor.locked = true; unstone(CH.muis); const m = CH.muis; m.h.visible = true; m.h.position.set(5, 0, -86.5); m.h.rotation.set(0, -0.8, Math.PI / 2 * 0.98); m.state = "idle";
-  await say("ell", "Pas op. Hij slaapt bij het poppenhuis. Maak hem niet wakker. En wat je ook doet: speel niet met Dolly."); lookAt(new V3(5, 0.8, -86.5)); await sleep(900);
+  await say("ell", "Careful. He sleeps by the dollhouse. Don't wake him. And whatever you do: don't play with Dolly."); lookAt(new V3(5, 0.8, -86.5)); await sleep(900);
   sfx("roar"); P.shake = 0.8; S.wake = 0; await sleep(1700); S.lock = false; S.chase = true; chaseOn = true; S.stage = 11;
-  await say("bolt", "Hij is wakker! Sla de pilaren kapot met je mes, dan valt de plank met speelgoed op hem!"); obj("Sla de pilaren kapot (0/2)", "Blijf weg bij Meneer Muizel!"); }
+  await say("bolt", "He's awake! Smash the pillars with your knife, then the shelf full of toys will fall on him!"); obj("Smash the pillars (0/2)", "Stay away from Mr. Muizel!"); }
 async function hitPillar(pl) { pl.hp--; sfx("hit"); P.shake = 0.3; pl.m.scale.x = pl.m.scale.z = 0.6 + pl.hp * 0.13; pl.m.rotation.z = (3 - pl.hp) * 0.03 * (pl.x >= 0 ? 1 : -1);
-  if (pl.hp === 0) { sfx("crash"); const done = W.pillars.filter(p => p.hp === 0).length; W.deck.rotation.z += 0.03 * (pl.x >= 0 ? -1 : 1); W.deck.position.y -= 0.12; obj(`Sla de pilaren kapot (${done}/2)`, "Blijf weg bij Meneer Muizel!");
-    if (done === 2) { const last = W.pillars.find(p => p.hp > 0); last.bolt = true; S.trap = last; await say("bolt", "Nog één! Die doe ik! Lok hem onder de plank, dan zap ik de laatste pilaar!"); obj("Lok Meneer Muizel onder de plank", "Ren onder de plank door, Bolt doet de rest"); } } }
+  if (pl.hp === 0) { sfx("crash"); const done = W.pillars.filter(p => p.hp === 0).length; W.deck.rotation.z += 0.03 * (pl.x >= 0 ? -1 : 1); W.deck.position.y -= 0.12; obj(`Smash the pillars (${done}/2)`, "Stay away from Mr. Muizel!");
+    if (done === 2) { const last = W.pillars.find(p => p.hp > 0); last.bolt = true; S.trap = last; await say("bolt", "One more! I've got this one! Lure him under the shelf and I'll zap the last pillar!"); obj("Lure Mr. Muizel under the shelf", "Run under the shelf, Bolt does the rest"); } } }
 async function crush() { S.chase = false; chaseOn = false; sfx("zap"); const pl = S.trap; pl.hp = 0; pl.m.visible = false; pl.sol.on = false; await sleep(250); sfx("crash"); S.falling = 0; P.shake = 1.2;
   await sleep(1400); CH.muis.h.visible = false; W.pillars.forEach(p => { p.m.visible = false; p.sol.on = false; }); addSolid(-10, 10, -78.6, -75.4); S.stage = 12;
-  await say("bolt", "Gedaan! Hij ligt eronder. Bliep... ik hoop dat hij daar blijft."); obj("Ga naar het poppenhuis"); await say("ell", "Krrr... ik hoor niks meer. Wat is er gebeurd? Ga je naar het poppenhuis? Doe het n... krrrr"); }
+  await say("bolt", "Done! He's under there. Bleep... I hope he stays there."); obj("Go to the dollhouse"); await say("ell", "Krrr... I can't hear anything. What happened? Are you going to the dollhouse? Don't do i... krrrr"); }
 // ---- Dolly ----
 async function dollyScene() { S.stage = 14; S.lock = true; S.boltWait = true; musicBox(true); const d = CH.dolly; d.h.visible = true; d.h.position.set(0, 0, -101.2); d.h.rotation.y = 0; d.state = "walk";
   lookAt(new V3(0, 1, -100)); S.dWalk = 1; await sleep(2200); S.dWalk = 0; d.state = "attack"; await sleep(4200); d.state = "idle";
-  await say("dol", "Hoi! Wat leuk dat je er bent. Ik ben Dolly. Wil je met me spelen?", 3200);
-  await new Promise(res => { ovl(`<h2>Dolly</h2><p>"Wil je met me spelen?"</p><div class="choice"><button class="btn" type="button" data-n>Nee</button><button class="btn alt" type="button" data-n>Nee, ik moet hier weg</button></div>`); $("ovc").onclick = e => { if (e.target.closest("[data-n]")) { closeOvl(); res(); } }; });
-  musicBox(false); await say("jij", "Nee."); await say("dol", "Nee? ... Iedereen wil met mij spelen. IEDEREEN.", 2600);
+  await say("dol", "Hi! I'm so glad you're here. I'm Dolly. Do you want to play with me?", 3200);
+  await new Promise(res => { ovl(`<h2>Dolly</h2><p>"Do you want to play with me?"</p><div class="choice"><button class="btn" type="button" data-n>No</button><button class="btn alt" type="button" data-n>No, I need to get out of here</button></div>`); $("ovc").onclick = e => { if (e.target.closest("[data-n]")) { closeOvl(); res(); } }; });
+  musicBox(false); await say("jij", "No."); await say("dol", "No? ... Everyone wants to play with me. EVERYONE.", 2600);
   d.state = "run"; S.dGrab = 1; sfx("sting"); await sleep(1100); S.dGrab = 0; d.state = "idle"; $("red").style.opacity = 0.9; P.shake = 0.5;
-  await say("dol", "Ik heb je hand. Nu spelen we voor altijd.", 2200);
-  await new Promise(res => { $("act").innerHTML = `<i>🔪</i>Sla met je mes!`; $("act").classList.remove("hidden"); S.forceAct = () => { S.forceAct = null; res(); }; });
+  await say("dol", "I've got your hand. Now we'll play forever.", 2200);
+  await new Promise(res => { $("act").innerHTML = `<i>🔪</i>Hit her with your knife!`; $("act").classList.remove("hidden"); S.forceAct = () => { S.forceAct = null; res(); }; });
   $("act").classList.add("hidden"); sfx("crack"); whiteFlash(); P.shake = 1; await sleep(250); fade(1); $("fade").style.transition = "none"; $("fade").style.opacity = 1; d.h.visible = false; musicBox(false); S.ending = true; hud(false); $("bRun").classList.add("hidden"); $("bFlash").classList.add("hidden"); await sleep(2600);
   // de kapotte Dolly in het donker
   const L = CH.lola; L.h.visible = true; const fw = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); L.h.position.set(P.p.x + fw.x * 1.4, -0.05, P.p.z + fw.z * 1.4); L.h.rotation.y = Math.atan2(-fw.x, -fw.z); L.state = "look"; S.endLight = true; P.pitch = 0.05;
   $("fade").style.transition = "opacity 2s"; $("fade").style.opacity = 0; $("red").style.opacity = 0.5; await sleep(1800);
   sfx("laugh"); await say("dolEN", "You made a genuine mistake, that counts for the whole factory. MUHUHAHAHAA.", 5200);
   fade(1); await sleep(1800); endScreen(); }
-function endScreen() { S.playing = false; chaseOn = false; musicBox(false); hud(false); const e = $("start"); e.innerHTML = `<h1>EINDE<br>HOOFDSTUK 1<small>TOYLIFE.CO</small></h1><p>Meneer Muizel ligt onder het speelgoed. Dolly is kapot. Maar iets in de fabriek is nu klaarwakker.</p><p style="color:#7fd1ff">📻 Ellien: "In de ventilatie zoemt iets. Tandjes. Ze tellen tot tweeëndertig..."</p><p style="color:#d7263d;font-weight:800">Hoofdstuk 2 komt eraan.</p><button class="btn" type="button" onclick="location.reload()">↻ Opnieuw spelen</button>`; e.classList.remove("hidden"); }
+function endScreen() { S.playing = false; chaseOn = false; musicBox(false); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 1<small>TOYLIFE.CO</small></h1><p>Mr. Muizel lies under the toys. Dolly is broken. But something in the factory is now wide awake.</p><p style="color:#7fd1ff">📻 Ellien: "Something is buzzing in the vents. Little teeth. They count to thirty-two..."</p><p style="color:#d7263d;font-weight:800">Chapter 2 is coming.</p><button class="btn" type="button" onclick="location.reload()">↻ Play again</button>`; e.classList.remove("hidden"); }
 // ---- Ellien-verhalen als je de kamers binnenloopt ----
 const LORE = [
-  ["Testkamer 1", ["Toylife.CO begon in 1962 als gewone speelgoedfabriek. Treintjes, poppen, tollen. Tot het Levend Speelgoed-project.", "Speelgoed dat met je meespeelt. Dat je kent. Dat nooit meer weggaat. Klinkt lief, hè?"]],
-  ["Testkamer 2", ["Meneer Muizel was de mascotte. Het eerste speelgoed dat echt bewoog. Na de brand in de werkplaats was hij... anders.", "Hij en Burnerd hebben die nacht gevochten. Burnerd heeft het overleefd, als je dat zo kunt noemen. Hij kruipt nog ergens rond.", "En Bolt? Bolt is een helpbot uit de winkel. Hij is de enige die nooit is veranderd. Pas goed op hem."]],
-  ["Productie", ["Dit is de productiehal. Hier werden ze gemaakt. Ik heb de grote deur achterin op slot gedaan met vier sleutels.", "Elke sleutel ziet eruit als een van ons: Bolt, Dolly, Muizel... en mijn walkietalkie. Zoek ze tussen het speelgoed.", "O, en de vorige nachtdienst? Die is nooit naar huis gegaan."]],
+  ["Testkamer 1", ["Toylife.CO started in 1962 as an ordinary toy factory. Trains, dolls, spinning tops. Until the Living Toys project.", "Toys that play with you. That know you. That never leave. Sounds sweet, right?"]],
+  ["Testkamer 2", ["Mr. Muizel was the mascot. The first toy that really moved. After the fire in the workshop he was... different.", "He and Burnerd fought that night. Burnerd survived, if you can call it that. He's still crawling around somewhere.", "And Bolt? Bolt is a helper bot from the shop. He's the only one who never changed. Take good care of him."]],
+  ["Productie", ["This is the production hall. This is where they were made. I locked the big door at the back with four keys.", "Each key looks like one of us: Bolt, Dolly, Muizel... and my walkie-talkie. Look for them among the toys.", "Oh, and the last night shift? They never went home."]],
 ];
 function roomAt(x, z) { return rooms.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1); }
-async function loreFor(nm) { const L = LORE.find(l => l[0] === nm); if (!L || S["lore" + nm] || !S.walkie) return; S["lore" + nm] = 1; if (nm === "Productie") { S.stage = Math.max(S.stage, 8); obj("Zoek de 4 speelgoedsleutels (0/4)", "Ze liggen tussen het speelgoed"); } for (const t of L[1]) await say("ell", t); }
+async function loreFor(nm) { const L = LORE.find(l => l[0] === nm); if (!L || S["lore" + nm] || !S.walkie) return; S["lore" + nm] = 1; if (nm === "Productie") { S.stage = Math.max(S.stage, 8); obj("Find the 4 toy keys (0/4)", "They're hidden among the toys"); } for (const t of L[1]) await say("ell", t); }
 
 // ================= camera-hulp =================
 let lookTarget = null; function lookAt(v) { lookTarget = v; }
@@ -567,10 +582,11 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
   updDoors(dt); chaseMusic(dt);
   // ---- Bolt volgt ----
   if (S.boltOn) { const b = CH.bolt, bp = b.h.position; let tgt;
-    if (S.trap && S.chase) tgt = new V3(S.trap.x + 0.8, 0, -75.8); else if (S.boltWait) tgt = new V3(1.6, 0, -94.5); else { const fw = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = new V3(fw.z * -1, 0, fw.x); tgt = P.p.clone().addScaledVector(fw, -1.3).addScaledVector(rt, 0.7); }
+    if (S.trap && S.chase) tgt = new V3(S.trap.x + 0.8, 0, -75.8); else if (S.boltWait) tgt = new V3(1.6, 0, -94.5); else { const fw = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rt = new V3(fw.z * -1, 0, fw.x); tgt = P.p.clone().addScaledVector(fw, 1.9).addScaledVector(rt, 0.42); }
     const dx = tgt.x - bp.x, dz = tgt.z - bp.z, d = Math.hypot(dx, dz);
     if (d > 9 && !S.trap) { bp.set(tgt.x, 0, tgt.z); }
-    else if (d > 0.25) { const sp = Math.min(d * 2.2, 4.8); bp.x += dx / d * sp * dt; bp.z += dz / d * sp * dt; b.h.rotation.y = Math.atan2(dx, dz); b.state = sp > 3 ? "run" : "walk"; } else { b.state = "idle"; const lx = P.p.x - bp.x, lz = P.p.z - bp.z; b.h.rotation.y = Math.atan2(lx, lz); }
+    else if (d > 0.25) { const sp = Math.min(d * 2.6, 5.2); bp.x += dx / d * sp * dt; bp.z += dz / d * sp * dt; b.state = sp > 3 ? "run" : "walk"; } else b.state = "idle";
+    { const lx = P.p.x - bp.x, lz = P.p.z - bp.z; let want = Math.atan2(lx, lz), dr = want - b.h.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); b.h.rotation.y += dr * Math.min(1, dt * 6); }
     const v = new V3(bp.x, 0, bp.z); collide(v, 0.22); bp.x = v.x; bp.z = v.z; bp.y = 0; }
   if (CH.bolt) CH.bolt.update(tt, dt);
   // ---- verhaal-triggers op plek ----
@@ -603,18 +619,18 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
 }
 $("act").addEventListener("click", () => { if (S.forceAct) S.forceAct(); });
 async function caught() { S.caught = true; S.lock = true; const mu = CH.muis; lookAt(new V3(mu.h.position.x, 2, mu.h.position.z)); mu.state = "attack"; sfx("roar"); P.shake = 1; $("red").style.opacity = 1; await sleep(1100); fade(1); await sleep(900);
-  P.p.set(0, 0, -68); P.yaw = 0; P.pitch = 0; mu.h.position.set(5, 0, -86); lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false; S.caught = false; say("bolt", "Dat was op het nippertje! Probeer het nog eens. Ren in een boog om hem heen!"); }
+  P.p.set(0, 0, -68); P.yaw = 0; P.pitch = 0; mu.h.position.set(5, 0, -86); lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false; S.caught = false; say("bolt", "That was close! Try again. Run around him in a curve!"); }
 
 // ================= start =================
 async function boot() {
   buildWorld(); buildChars(); setupStory(); S.ready = true; requestAnimationFrame(frame);
-  $("go").disabled = false; $("go").textContent = "▶ Begin hoofdstuk 1";
+  $("go").disabled = false; $("go").textContent = "▶ Start chapter 1";
 }
-$("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Stemmen: " + (voicesOn ? "aan" : "uit"); };
+$("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); };
 $("go").onclick = async () => { audioInit(); try { if (voicesOn && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) { } $("start").classList.add("hidden"); S.playing = true; hud(true); $("joyHint").classList.remove("hidden"); P.p.set(0, 0, -0.9); P.yaw = 0;
-  sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "De deuren vallen achter me dicht. Geweldig. Eerste nacht."); obj("Kijk rond in de entree", "De winkel is links"); };
-$("menuB").onclick = () => { ovl(`<h2>☰ Pauze</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Verder</button><br><br><button class="btn alt" type="button" data-v>🔊 Stemmen: ${voicesOn ? "aan" : "uit"}</button><br><br><button class="btn alt" type="button" data-r>↻ Opnieuw beginnen</button>`);
-  $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Stemmen: " + (voicesOn ? "aan" : "uit"); } if (e.target.closest("[data-r]")) location.reload(); }; };
+  sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "The doors slam shut behind me. Great. First night."); obj("Look around the entrance", "The shop is on the left"); };
+$("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
+  $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
 window.__g = { THREE, scene, cam, S, P, CH, W, acts, doAct, get curAct() { return curAct; }, inv, findAct };
 boot();
 </script>
