@@ -501,8 +501,10 @@ const endPtr = e => { if (joy && e.pointerId === joy.id) { joy = null; $("joy").
 cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", endPtr);
 addEventListener("keydown", e => { keys[e.code] = true; if (e.code === "KeyE" || e.code === "Space") doAct(); if (e.code === "KeyF") toggleFlash(); });
 addEventListener("keyup", e => { keys[e.code] = false; });
-$("bRun").onclick = () => { P.run = !P.run; $("bRun").classList.toggle("on", P.run); };
-function toggleFlash() { S.flashOn = !S.flashOn; flash.visible = S.flashOn; sfx("click"); } $("bFlash").onclick = toggleFlash;
+// knoppen reageren op aanraken (pointerdown), zodat ze ook werken terwijl je met je andere duim de joystick vasthoudt
+function tapBtn(id, fn) { $(id).addEventListener("pointerdown", e => { e.preventDefault(); e.stopPropagation(); fn(e); }); $(id).addEventListener("click", e => { e.preventDefault(); }); }
+tapBtn("bRun", () => { P.run = !P.run; $("bRun").classList.toggle("on", P.run); sfx("click"); });
+function toggleFlash() { if (!S.flashOn && S.batt !== undefined && S.batt <= 0) { sfx("wrong"); return; } S.flashOn = !S.flashOn; flash.visible = S.flashOn; sfx("click"); } tapBtn("bFlash", toggleFlash);
 
 // ================= interactie =================
 const acts = [];
@@ -511,7 +513,7 @@ let curAct = null;
 function findAct() { if (S.lock || S.ui) return null; const eye = new V3(P.p.x, P.eye, P.p.z), fw = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); let best = null, bd = 1e9;
   for (const a of acts) { if (a.done || (a.cond && !a.cond())) continue; const d = a.p.distanceTo(eye); if (d > a.r) continue; const dir = new V3(a.p.x - eye.x, 0, a.p.z - eye.z).normalize(); if (d > 0.9 && dir.dot(fw) < 0.45) continue; if (d < bd) { bd = d; best = a; } } return best; }
 function doAct() { if (!curAct || S.lock || S.ui) return; audioInit(); const a = curAct; a.fn(a); }
-$("act").onclick = doAct;
+tapBtn("act", () => { if (S.forceAct) S.forceAct(); else doAct(); });
 
 // ================= verhaal =================
 const CODE = "1962";
@@ -844,7 +846,7 @@ let last = 0, tt = 0; const tmp = new V3();
 function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((ts - (last || ts)) / 1000)); last = ts; tt += dt; if (!S.ready) return;
   // ---- speler ----
   if (S.playing && !S.lock && !S.ui) { let fx = 0, fz = 0; if (joy) { fx = joy.dx; fz = joy.dy; } if (keys.KeyW || keys.ArrowUp) fz = -1; if (keys.KeyS || keys.ArrowDown) fz = 1; if (keys.KeyA) fx = -1; if (keys.KeyD) fx = 1; if (keys.ArrowLeft) P.yaw += dt * 2; if (keys.ArrowRight) P.yaw -= dt * 2;
-    const m = Math.min(1, Math.hypot(fx, fz)), run = P.run || keys.ShiftLeft || (joy && m > 0.97 && S.chase), sp = (run && P.spd >= 1 ? 4.6 : 2.7) * m * P.spd; S.moving = m > 0.05 ? (run ? 2 : 1) : 0;
+    const m = Math.min(1, Math.hypot(fx, fz)), run = P.run || keys.ShiftLeft || (joy && m > 0.97), sp = (run && P.spd >= 1 ? 4.6 : 2.7) * m * P.spd; S.moving = m > 0.05 ? (run ? 2 : 1) : 0;
     if (m > 0.05) { const a = Math.atan2(fx, fz) + P.yaw; P.p.x += Math.sin(a) * sp * dt; P.p.z += Math.cos(a) * sp * dt; const ob = P.bob; P.bob += dt * (run ? 11 : 7.5) * m; if (Math.floor(ob / Math.PI) !== Math.floor(P.bob / Math.PI)) sfx("step"); }
     collide(P.p, 0.32); }
   if (lookTarget) { const dx = lookTarget.x - P.p.x, dz = lookTarget.z - P.p.z, wy = Math.atan2(-dx, -dz), wp = Math.atan2(lookTarget.y - 1.6, Math.hypot(dx, dz)); let d = wy - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, dt * 3); P.pitch += (wp - P.pitch) * Math.min(1, dt * 3); if (Math.abs(d) < 0.02 && !S.lock) lookTarget = null; }
@@ -874,7 +876,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
   pickups.forEach((m, i) => { m.rotation.y += dt * 0.8; });
   renderer.render(scene, cam);
 }
-$("act").addEventListener("click", () => { if (S.forceAct) S.forceAct(); });
+
 async function caught() { S.caught = true; S.lock = true; const mu = CH.muis; lookAt(new V3(mu.h.position.x, 2, mu.h.position.z)); mu.state = "attack"; sfx("roar"); P.shake = 1; $("red").style.opacity = 1; await sleep(1100); fade(1); await sleep(900);
   P.p.set(0, 0, -68); P.yaw = 0; P.pitch = 0; mu.h.position.set(5, 0, -86); lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false; S.caught = false; say("bolt", "That was close! Try again. Run around him in a curve!"); }
 
