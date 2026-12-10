@@ -4372,6 +4372,28 @@ function histMenu() { const L = scenLoad();
   $("hmB2").onclick = () => scenBuilder({ war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {} }); $("hmB").onclick = () => menu(null); }
 // scenario rustiger: gebeurtenissen 2× zo ver uit elkaar, en een lopende datum in beeld
 const SC_SLOW = 2;
+// [tijd, land, alliantie, datum, tekst]
+const LATE_FAC = {
+  "1914": [
+    [29, "Duitse Keizerrijk", "Centrale Mogendheden", "1 aug 1914", "Duitsland staat achter Oostenrijk-Hongarije: samen vormen ze de Centrale Mogendheden."],
+    [29, "Oostenrijk-Hongarije", "Centrale Mogendheden", "1 aug 1914", ""],
+    [30, "Frankrijk", "Entente", "2 aug 1914", "Frankrijk en Rusland gaan samen de oorlog in: de Entente is een feit."],
+    [30, "Russisch Keizerrijk", "Entente", "2 aug 1914", ""],
+    [31, "Koninkrijk Servië", "Entente", "3 aug 1914", "Servië sluit zich aan bij de Entente."],
+    [33, "Verenigd Koninkrijk", "Entente", "4 aug 1914", "Duitsland schendt de Belgische neutraliteit: Groot-Brittannië sluit zich aan bij de Entente."],
+    [35, "België", "Entente", "4 aug 1914", ""],
+    [37, "Montenegro", "Entente", "6 aug 1914", "Montenegro sluit zich aan bij de Entente."]
+  ],
+  "1936": [
+    [2, "Sovjet-Unie", "Komintern", "", ""],
+    [8, "Duitse Rijk", "Asmogendheden", "25 okt 1936", "De As Rome-Berlijn: Duitsland en Italië worden bondgenoten."],
+    [8, "Koninkrijk Italië", "Asmogendheden", "25 okt 1936", ""],
+    [12, "Japans Keizerrijk", "Asmogendheden", "25 nov 1936", "Japan sluit het Anti-Kominternpact en hoort nu bij de As."],
+    [70, "Verenigd Koninkrijk", "Geallieerden", "31 mrt 1939", "Groot-Brittannië en Frankrijk beloven Polen te beschermen: de Geallieerden zijn gevormd."],
+    [70, "Frankrijk", "Geallieerden", "31 mrt 1939", ""],
+    [70, "Polen", "Geallieerden", "31 mrt 1939", ""]
+  ]
+};
 const MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
 const MAAND_LANG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
 const WAR_DATES = { "1914": ["1914-06-28", "1918-11-11"], "1936": ["1936-01-01", "1945-05-08"] };
@@ -4390,13 +4412,16 @@ async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.wa
   s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "groot", year: war.jaar, hist: "hist" }); s.me = 0;
   // geschiedenis aanpassen
   const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
-  for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && (e[1] === "join" || e[1] === "war"))); if (side !== "neutraal") list.push([90, "join", n, side, "", `${n} kiest de kant van ${side}.`]); }
+  // allianties bestaan nog niet: ze ontstaan op hun historische datum
+  for (const e of LATE_FAC[war.jaar] || []) list.push([e[0], "join", e[1], e[2], e[3], e[4]]);
+  for (const [n, side] of Object.entries(sc.side || {})) { const old = list.find(e => e[2] === n && e[1] === "join"); list = list.filter(e => !(e[2] === n && (e[1] === "join" || e[1] === "war"))); if (side !== "neutraal") list.push([old ? old[0] : 90, "join", n, side, old ? old[4] : "", `${n} kiest de kant van ${side}.`]); }
   list.sort((a, b) => a[0] - b[0]); if (s.scen) { s.scen.list = list; s.scen.slow = SC_SLOW; }
   const me = natByName(sc.me); if (!me) { toast("❌ Land niet gevonden"); menu(null); return; }
+  const myJoin = list.find(e => e[2] === me.name && e[1] === "join"), mf = myJoin ? s.factions.find(f => f.naam === myJoin[3]) : null, enemies = [];
+  for (const n of s.nations) if (n && n.fac) n.fac = 0;
   fullPaint = true; paintAll(); startAs(me.id); labelT = -9;
-  const mf = s.factions.find(f => f.id === me.fac), enemies = [];
   const OPP = { ww1: { "Entente": ["Centrale Mogendheden"], "Centrale Mogendheden": ["Entente"], "": ["Centrale Mogendheden"] }, ww2: { "Asmogendheden": ["Geallieerden", "Komintern"], "Geallieerden": ["Asmogendheden"], "Komintern": ["Asmogendheden"], "": ["Asmogendheden"] } }[sc.war] || {};
-  if (sc.goal === "win") for (const fn of OPP[mf ? mf.naam : ""] || OPP[""] || []) { const f = s.factions.find(x => x.naam === fn); if (!f) continue; const L0 = s.nations[f.leider]; if (L0 && L0.alive) enemies.push(L0); s.nations.filter(n => n && n.alive && n.fac === f.id && n.provs >= 8 && n.id !== me.id && n !== L0).sort((x, y) => y.provs - x.provs).slice(0, 1).forEach(n => enemies.push(n)); }
+  if (sc.goal === "win") for (const fn of OPP[mf ? mf.naam : ""] || OPP[""] || []) { const f = s.factions.find(x => x.naam === fn); if (!f) continue; const L0 = s.nations[f.leider]; if (L0 && L0.alive) enemies.push(L0); s.nations.filter(n => n && n.alive && list.some(e => e[1] === "join" && e[2] === n.name && e[3] === fn) && n.provs >= 8 && n.id !== me.id && n !== L0).sort((x, y) => y.provs - x.provs).slice(0, 1).forEach(n => enemies.push(n)); }
   if (sc.goal === "win" && !enemies.length) { const big = s.nations.filter(n => n && n.alive && n.id !== me.id).sort((a, b) => b.provs - a.provs).slice(0, 2); enemies.push(...big); }
   s.goal = { type: sc.goal, naam: sc.naam, until: war.eind * SC_SLOW, start: me.provs, targets: enemies.map(n => ({ id: n.id, naam: n.name, start: n.provs })) };
   const tx = sc.goal === "win" ? "Versla " + s.goal.targets.map(t => t.naam).join(" en ") + "." : sc.goal === "survive" ? "Zorg dat je land aan het einde van de oorlog nog bestaat." : "Verover heel Europa.";
