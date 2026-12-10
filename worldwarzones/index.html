@@ -174,6 +174,15 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
 .help .st i{font-style:normal;font-size:22px;flex:none;width:30px;text-align:center}
 #pickHint{position:fixed;left:50%;transform:translateX(-50%);top:calc(14px + env(safe-area-inset-top));z-index:5;background:var(--gold);color:#1b1206;font-weight:900;border-radius:12px;padding:10px 14px;font-size:14px;box-shadow:0 6px 20px rgba(0,0,0,.5);text-align:center}
 #loading{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;z-index:20;background:#07101d;font-weight:800;color:var(--muted)}
+#lesBox{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:48vh;overflow:auto;z-index:30;background:rgba(10,16,28,.94);border:1px solid #3a4a66;border-radius:16px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5);max-width:640px;margin:0 auto}
+#lesBox.hidden{display:none}
+.lesTop{display:flex;align-items:center;gap:8px;font-size:13px;color:#9fb3d1}.lesTop b{flex:1;color:#fff}.lesTop button{background:none;border:1px solid #3a4a66;color:#fff;border-radius:8px;width:30px;height:28px}
+.lesD{color:#f5c542;font-weight:900;font-size:13px;margin-top:6px}#lesBox h3{margin:2px 0 6px;font-size:19px;color:#fff}#lesBox p{margin:0 0 8px;font-size:14px;line-height:1.45;color:#d6deea}
+.lesTn{font-size:11.5px;color:#9fb3d1;font-weight:800;text-transform:uppercase;letter-spacing:.06em;margin:6px 0 4px}
+.lesBar{display:grid;grid-template-columns:minmax(0,1.3fr) 1fr auto;gap:8px;align-items:center;font-size:12.5px;margin:3px 0;color:#e8eef7}.lesBar i{display:block;height:10px;border-radius:5px}.lesBar b{font-size:12px}
+.lesLeg{display:flex;flex-wrap:wrap;gap:6px 12px;font-size:12px;color:#cfd8e6;margin:6px 0}.lesLeg i{display:inline-block;width:14px;height:6px;border-radius:3px;margin-right:5px;vertical-align:middle}
+.lesNav{display:flex;gap:8px;margin-top:8px}.lesNav button{flex:1;min-height:44px;border-radius:12px;border:1px solid #3a4a66;background:#1a2438;color:#fff;font-weight:800;font-size:15px}.lesNav button.red{background:#b3261e;border-color:#e0483c}.lesNav button:disabled{opacity:.35}
+.scList{max-height:220px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px}.scEv{display:flex;gap:8px;align-items:flex-start;font-size:12.5px;padding:5px 2px;border-bottom:1px solid rgba(255,255,255,.06);text-align:left}.scEv input{margin-top:3px;width:18px;height:18px;flex:none}
 </style>
 </head>
 <body>
@@ -1394,9 +1403,9 @@ const WZ = (() => {
     s.ev = [];
   }
   function scenTick(w, s) {
-    const sc = s.scen && SCEN[s.scen.y]; if (!sc || !s.scen.hist) return;
-    while (s.scen.i < sc.ev.length && sc.ev[s.scen.i][0] <= s.t) {
-      const [, kind, who, what, datum, tekst] = sc.ev[s.scen.i++]; const A = byName(s, who); if (!A) continue;
+    const sc = s.scen && SCEN[s.scen.y]; if (!sc || !s.scen.hist) return; const EV = s.scen.list || sc.ev;
+    while (s.scen.i < EV.length && EV[s.scen.i][0] <= s.t) {
+      const [, kind, who, what, datum, tekst] = EV[s.scen.i++]; const A = byName(s, who); if (!A) continue;
       const targets = Array.isArray(what) ? what.map(n => byName(s, n)).filter(Boolean) : [];
       if (A.id === s.me) { (s.histPend = s.histPend || []).push({ kind, who, what, datum, tekst }); continue; }
       applyHist(w, s, A, kind, what, targets);
@@ -3272,10 +3281,10 @@ function loop(ts) {
   }
   if (dirty.size) { paintProvs(dirty); dirty.clear(); }
   if (s && ts - siegeT > 120) { siegeT = ts; paintSieges(); }
-  if (s && !picking && ts - lastHud > 250) { leaderPick(); maybeHist(); maybeReq(); maybeEvent(); doelTick(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
+  if (s && !picking && !LES && ts - lastHud > 250) { leaderPick(); maybeHist(); maybeReq(); maybeEvent(); doelTick(); goalTick(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
   // tekenvlak moet precies even groot zijn als het scherm, anders wordt de kaart uitgerekt (iPad na draaien)
   if (cv.clientWidth && (cv.clientWidth !== VW || cv.clientHeight !== VH)) resize();
-  render();
+  render(); if (LES || planArr) drawLesson();
   requestAnimationFrame(loop);
 }
 
@@ -3300,9 +3309,10 @@ function menu(resumeData) {
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
     <button class="big ${resumeData ? "" : "red"}" id="mGo" type="button">${settings.mode === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"}</button>
     <button class="big" id="mWorld" type="button" style="min-height:48px">🛠️ Wereldmaker · eigen kaart, landen en simulatie</button>
+    <button class="big" id="mHist" type="button" style="min-height:48px;font-size:15px">📚 Geschiedenis: lessen en scenario's</button>
     <button class="big" id="mAchB" type="button" style="min-height:44px;font-size:14px">🏅 Prestaties en records</button>
     <button class="big" id="mHelp" type="button" style="min-height:44px;font-size:14px">❔ Hoe speel je?</button>`);
-  bindOpts("oChal", v => { settings.chal = v; keepSet(); $("chalInfo").textContent = CHAL[v].info; }); $("mAchB").onclick = () => achPanel(() => menu(resumeData));
+  bindOpts("oChal", v => { settings.chal = v; keepSet(); $("chalInfo").textContent = CHAL[v].info; }); $("mAchB").onclick = () => achPanel(() => menu(resumeData)); $("mHist").onclick = () => histMenu();
   lastResume = resumeData; watchBar();
   $("mWorld").onclick = () => worldsPanel();
   bindOpts("oMode", v => { settings.mode = v; keepSet(); $("botsBox").classList.toggle("hidden", v !== "spawn"); $("yearBox").classList.toggle("hidden", v === "spawn"); $("histBox").classList.toggle("hidden", v === "spawn" || !(settings.year === "1914" || settings.year === "1936")); $("mGo").textContent = v === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"; });
@@ -4135,6 +4145,165 @@ async function resume(d) {
 }
 document.addEventListener("visibilitychange", () => { if (document.hidden) save(); });
 
+// ---------- geschiedenisles en scenario's ----------
+const LES_C = { c: "#e0483c", e: "#3c7be0", r: "#ff8c1a", n: "#bbbbbb" };
+const LESSONS = {
+  ww1: { naam: "Eerste Wereldoorlog", jaar: "1914", icon: "🪖", steps: [
+    { d: "28 juni 1914", t: "Een kruitvat ontploft", f: ["Oostenrijk", 1.6], x: "Europa is verdeeld in twee kampen. De Entente: Frankrijk, het Verenigd Koninkrijk en Rusland. De Centrale Mogendheden: Duitsland en Oostenrijk-Hongarije. In Sarajevo wordt de Oostenrijkse kroonprins Franz Ferdinand doodgeschoten door een Servische nationalist. Oostenrijk-Hongarije geeft Servië de schuld.",
+      troops: [["Rusland", "🇷🇺 Rusland", 5971000, "e"], ["Duitsland", "🇩🇪 Duitsland", 4500000, "c"], ["Frankrijk", "🇫🇷 Frankrijk", 4017000, "e"], ["Oostenrijk", "🇦🇹 Oostenrijk-Hongarije", 3000000, "c"], ["Verenigd Koninkrijk", "🇬🇧 Verenigd Koninkrijk", 975000, "e"]], tn: "Legers met reservisten in augustus 1914" },
+    { d: "juli – augustus 1914", t: "De dominostenen vallen", f: ["Duitsland", 1.3], x: "Op 28 juli valt Oostenrijk-Hongarije Servië aan. Rusland helpt Servië en zet zijn leger klaar. Daarop verklaart Duitsland op 1 augustus Rusland de oorlog, en op 3 augustus Frankrijk. Door de bondgenootschappen zit binnen een week bijna heel Europa in de oorlog.",
+      arrows: [{ p: ["Oostenrijk", "Servië"], c: "c", l: "Oostenrijk-Hongarije → Servië" }, { p: ["Wit-Rusland", ["Polen", "Duitsland", 0.2]], c: "e", l: "Rusland mobiliseert" }] },
+    { d: "4 augustus 1914", t: "Het Schlieffenplan", f: ["België", 2.4], x: "Duitsland wil niet tegelijk tegen Frankrijk en Rusland vechten. Het plan: met een grote boog door het neutrale België naar Parijs, Frankrijk in zes weken verslaan, en daarna snel naar Rusland. Omdat Duitsland België binnenvalt, verklaart Groot-Brittannië op 4 augustus de oorlog aan Duitsland.",
+      arrows: [{ p: ["Duitsland", "België", ["Frankrijk", "België", 0.35]], c: "c", l: "Schlieffenplan: naar Parijs" }, { p: ["Verenigd Koninkrijk", ["Frankrijk", "België", 0.7]], c: "e", l: "Brits leger (BEF)" }],
+      occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.08]], troops: [["Duitsland", "🇩🇪 Duitse aanvalsleger in het westen", 1500000, "c"], ["Frankrijk", "🇫🇷 Frans leger", 1290000, "e"], ["België", "🇧🇪 Belgisch leger", 117000, "e"], ["Verenigd Koninkrijk", "🇬🇧 Brits leger in Frankrijk", 120000, "e"]], tn: "Ongeveer" },
+    { d: "september 1914", t: "Slag aan de Marne", f: ["Frankrijk", 2.2], x: "Vlak voor Parijs slaan de Fransen en Britten terug, met meer dan twee miljoen soldaten in totaal. Parijse taxi's brengen zelfs soldaten naar het front. Het Schlieffenplan mislukt. Beide legers graven zich in: loopgraven van de Noordzee tot Zwitserland.",
+      arrows: [{ p: [["Frankrijk", "België", 0.3], ["Frankrijk", "België", 0.55]], c: "e", l: "Tegenaanval aan de Marne" }], occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.07]] },
+    { d: "augustus 1914", t: "Het oostfront: Tannenberg", f: ["Polen", 1.8], x: "Rusland valt sneller aan dan Duitsland dacht, in Oost-Pruisen. Bij Tannenberg wordt het Russische leger verslagen: meer dan 90.000 Russen worden gevangengenomen. In het oosten blijft de oorlog wel in beweging, met veel grotere afstanden dan in het westen.",
+      arrows: [{ p: ["Litouwen", ["Polen", "Litouwen", 0.6]], c: "e", l: "Rusland valt Oost-Pruisen aan" }, { p: [["Duitsland", "Polen", 0.6], ["Polen", "Litouwen", 0.5]], c: "c", l: "Tannenberg" }], occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.07]] },
+    { d: "1915", t: "De oorlog wordt groter", f: ["Turkije", 1.1], x: "Het Ottomaanse Rijk kiest de kant van Duitsland. De Britten en Fransen proberen bij Gallipoli Turkije binnen te vallen, maar dat mislukt. Italië kiest juist de kant van de Entente. Duitsland verovert Polen en Litouwen op Rusland, en samen met Bulgarije wordt Servië veroverd.",
+      arrows: [{ p: ["Griekenland", ["Turkije", "Griekenland", 0.45]], c: "e", l: "Gallipoli" }, { p: ["Duitsland", "Polen", "Litouwen"], c: "c", l: "Grote opmars naar het oosten" }, { p: ["Bulgarije", "Servië"], c: "c", l: "Servië valt" }],
+      occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.07], ["Duitse Keizerrijk", ["Polen", "Litouwen"], 1], ["Oostenrijk-Hongarije", ["Servië", "Montenegro", "Kosovo"], 1]] },
+    { d: "1916", t: "Verdun en de Somme", f: ["Frankrijk", 2.4], x: "Het bloedigste jaar in het westen. Bij Verdun vechten Duitsers en Fransen bijna een heel jaar: ongeveer 700.000 doden en gewonden. Bij de Somme verliezen de Britten op de eerste dag al bijna 60.000 man. Na maanden vechten schuift het front maar een paar kilometer op.",
+      arrows: [{ p: [["Duitsland", "Luxemburg", 0.6], ["Frankrijk", "Luxemburg", 0.7]], c: "c", l: "Verdun" }, { p: [["Frankrijk", "België", 0.5], ["Frankrijk", "België", 0.68]], c: "e", l: "De Somme" }],
+      occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.07], ["Duitse Keizerrijk", ["Polen", "Litouwen"], 1], ["Oostenrijk-Hongarije", ["Servië", "Montenegro", "Kosovo"], 1]], troops: [["Frankrijk", "Verdun: doden en gewonden", 700000, "n"], ["Verenigd Koninkrijk", "Somme: doden en gewonden", 1000000, "n"]], tn: "Ongeveer" },
+    { d: "1917", t: "Amerika erin, Rusland eruit", f: ["Rusland", 0.9], x: "Duitse duikboten zinken ook Amerikaanse schepen. In april 1917 verklaren de Verenigde Staten Duitsland de oorlog. In Rusland breekt een revolutie uit: de tsaar valt en de communisten nemen de macht. In maart 1918 sluit Rusland vrede met Duitsland en geeft het enorme gebieden af.",
+      arrows: [{ p: [["Verenigd Koninkrijk", "IJsland", 0.8], ["Frankrijk", "Verenigd Koninkrijk", 0.4]], c: "e", l: "Amerikaanse troepen (2 miljoen)" }],
+      occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.07], ["Duitse Keizerrijk", ["Polen", "Litouwen", "Letland", "Estland", "Wit-Rusland", "Oekraïne"], 1], ["Oostenrijk-Hongarije", ["Servië", "Montenegro", "Kosovo"], 1]] },
+    { d: "maart – juli 1918", t: "Het laatste Duitse offensief", f: ["Frankrijk", 2.0], x: "Zonder oostfront brengt Duitsland al zijn troepen naar het westen. Met het Lenteoffensief komt het weer bijna bij Parijs. Maar de soldaten zijn uitgeput, er is te weinig eten, en elke maand komen er meer verse Amerikaanse soldaten bij.",
+      arrows: [{ p: [["Frankrijk", "België", 0.7], ["Frankrijk", "België", 0.33]], c: "c", l: "Lenteoffensief" }],
+      occ: [["Duitse Keizerrijk", ["België"], 0.9], ["Duitse Keizerrijk", ["Frankrijk"], 0.14], ["Duitse Keizerrijk", ["Polen", "Litouwen", "Letland", "Estland", "Wit-Rusland", "Oekraïne"], 1], ["Oostenrijk-Hongarije", ["Servië", "Montenegro", "Kosovo"], 1]] },
+    { d: "11 november 1918", t: "Het Honderddagenoffensief en de wapenstilstand", f: ["België", 1.6], x: "De Geallieerden duwen de Duitsers in honderd dagen terug. Duitsland is uitgeput, de keizer vlucht naar Nederland. Op 11 november om 11 uur zwijgen de kanonnen. Ongeveer 10 miljoen soldaten zijn gestorven. In 1919 krijgt Duitsland in het Verdrag van Versailles de schuld, moet het land afstaan en enorme bedragen betalen. Dat zaait de kiem voor de volgende oorlog.",
+      arrows: [{ p: [["Frankrijk", "België", 0.35], "België", ["Duitsland", "België", 0.5]], c: "e", l: "Honderddagenoffensief" }], troops: [["Duitsland", "🇩🇪 Duitsland", 1773700, "c"], ["Rusland", "🇷🇺 Rusland", 1700000, "e"], ["Frankrijk", "🇫🇷 Frankrijk", 1357800, "e"], ["Oostenrijk", "🇦🇹 Oostenrijk-Hongarije", 1200000, "c"], ["Verenigd Koninkrijk", "🇬🇧 Brits Rijk", 908371, "e"]], tn: "Gesneuvelde soldaten (ongeveer)" }
+  ], what: [["ww1_de", "🎮 Speel als Duitsland en win WO1"], ["ww1_fr", "🎮 Speel als Frankrijk: houd Parijs"]] },
+  ww2: { naam: "Tweede Wereldoorlog", jaar: "1936", icon: "✈️", steps: [
+    { d: "1933 – 1939", t: "Op weg naar oorlog", f: ["Duitsland", 1.3], x: "Na de Eerste Wereldoorlog is Duitsland arm en boos over het Verdrag van Versailles. Adolf Hitler en de nazi's komen in 1933 aan de macht. Hij bouwt een groot leger, lijft in 1938 Oostenrijk in en neemt in 1939 Tsjecho-Slowakije. Frankrijk en Groot-Brittannië laten het eerst gebeuren, om oorlog te voorkomen.",
+      arrows: [{ p: ["Duitsland", "Oostenrijk"], c: "c", l: "Anschluss 1938" }, { p: ["Duitsland", "Tsjechië"], c: "c", l: "Tsjecho-Slowakije 1939" }], occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië"], 1]] },
+    { d: "1 september 1939", t: "Duitsland valt Polen binnen", f: ["Polen", 1.8], x: "Duitsland valt Polen aan met ongeveer 1,5 miljoen soldaten, tanks en vliegtuigen: de blitzkrieg. Twee dagen later verklaren Groot-Brittannië en Frankrijk Duitsland de oorlog. Op 17 september valt ook de Sovjet-Unie Polen binnen, zoals Hitler en Stalin in het geheim hadden afgesproken.",
+      arrows: [{ p: [["Duitsland", "Polen", 0.6], ["Polen", "Wit-Rusland", 0.35]], c: "c", l: "Vanuit het westen" }, { p: [["Tsjechië", "Slowakije", 0.8], ["Polen", "Oekraïne", 0.3]], c: "c", l: "Vanuit het zuiden" }, { p: ["Wit-Rusland", ["Polen", "Wit-Rusland", 0.6]], c: "r", l: "Sovjet-Unie" }],
+      occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië"], 1], ["Duitse Rijk", ["Polen"], 0.6], ["Sovjet-Unie", ["Polen", "Litouwen"], 0.4]], troops: [["Duitsland", "🇩🇪 Duits leger", 1500000, "c"], ["Polen", "🇵🇱 Pools leger", 1000000, "e"]], tn: "Ongeveer" },
+    { d: "mei – juni 1940", t: "Blitzkrieg in het westen", f: ["België", 2.0], x: "Op 10 mei valt Duitsland Nederland, België en Frankrijk binnen. De tanks rijden onverwacht door de bossen van de Ardennen en snijden de Geallieerden af. Bij Duinkerken worden ruim 338.000 soldaten met allerlei boten naar Engeland gered. Op 22 juni geeft Frankrijk zich over.",
+      arrows: [{ p: ["Duitsland", "Nederland"], c: "c", l: "Nederland (5 dagen)" }, { p: ["Duitsland", "Luxemburg", ["Frankrijk", "België", 0.75]], c: "c", l: "Door de Ardennen" }, { p: [["Frankrijk", "België", 0.85], "Verenigd Koninkrijk"], c: "e", l: "Duinkerken" }],
+      occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië", "Nederland", "België", "Luxemburg", "Denemarken"], 1], ["Duitse Rijk", ["Polen"], 0.6], ["Duitse Rijk", ["Frankrijk"], 0.6], ["Sovjet-Unie", ["Polen", "Litouwen", "Letland", "Estland"], 0.4]], troops: [["Duitsland", "🇩🇪 Duitse troepen", 3300000, "c"], ["Frankrijk", "🇫🇷🇬🇧🇧🇪🇳🇱 Geallieerden", 3300000, "e"]], tn: "Ongeveer evenveel soldaten, maar betere tactiek" },
+    { d: "zomer 1940", t: "Slag om Engeland", f: ["Verenigd Koninkrijk", 1.8], x: "Groot-Brittannië staat er alleen voor. De Duitse luchtmacht bombardeert vliegvelden en steden, als voorbereiding op een invasie. Maar de Britse piloten winnen de strijd in de lucht. Hitler blaast de invasie af. Het was de eerste keer dat Duitsland niet kreeg wat het wilde.",
+      arrows: [{ p: [["Frankrijk", "België", 0.85], "Verenigd Koninkrijk"], c: "c", l: "Luchtaanvallen" }], occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië", "Nederland", "België", "Luxemburg", "Denemarken", "Noorwegen"], 1], ["Duitse Rijk", ["Polen"], 0.6], ["Duitse Rijk", ["Frankrijk"], 0.6], ["Sovjet-Unie", ["Polen", "Litouwen", "Letland", "Estland"], 0.4]] },
+    { d: "22 juni 1941", t: "Operatie Barbarossa", f: ["Wit-Rusland", 1.1], x: "Hitler breekt zijn belofte en valt de Sovjet-Unie aan, met ongeveer 3,8 miljoen soldaten: de grootste invasie ooit. Drie legergroepen: naar Leningrad, naar Moskou en naar Oekraïne. In december staan de Duitsers vlak voor Moskou, maar de strenge winter en het Rode Leger houden ze tegen.",
+      arrows: [{ p: ["Litouwen", "Letland", ["Estland", "Rusland", 0.15]], c: "c", l: "Noord: Leningrad" }, { p: [["Polen", "Wit-Rusland", 0.7], "Wit-Rusland", ["Wit-Rusland", "Rusland", 0.3]], c: "c", l: "Midden: Moskou" }, { p: [["Polen", "Oekraïne", 0.6], "Oekraïne"], c: "c", l: "Zuid: Oekraïne" }],
+      occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië", "Nederland", "België", "Luxemburg", "Denemarken", "Noorwegen", "Polen", "Litouwen", "Letland", "Wit-Rusland", "Griekenland", "Servië", "Kroatië"], 1], ["Duitse Rijk", ["Oekraïne"], 0.7], ["Duitse Rijk", ["Frankrijk"], 0.6]], troops: [["Duitsland", "🇩🇪 As-mogendheden", 3800000, "c"], ["Rusland", "🇷🇺 Rode Leger in het westen", 2700000, "r"]], tn: "Ongeveer" },
+    { d: "1942 – 1943", t: "Stalingrad: het keerpunt", f: ["Oekraïne", 1.0], x: "Duitsland wil de olie in het zuiden en valt de stad Stalingrad aan. Er wordt huis voor huis gevochten. Het Rode Leger omsingelt de Duitsers, en in februari 1943 geven ruim 91.000 Duitse soldaten zich over. Vanaf nu gaat het Duitse leger achteruit. Ook de Verenigde Staten zijn nu in de oorlog, na de Japanse aanval op Pearl Harbor.",
+      arrows: [{ p: ["Oekraïne", ["Oekraïne", "Kazachstan", 0.45]], c: "c", l: "Naar Stalingrad" }, { p: [["Rusland", "Oekraïne", 0.4], ["Oekraïne", "Kazachstan", 0.4]], c: "r", l: "Omsingeling" }],
+      occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië", "Nederland", "België", "Luxemburg", "Denemarken", "Noorwegen", "Polen", "Litouwen", "Letland", "Estland", "Wit-Rusland", "Oekraïne", "Griekenland", "Servië", "Kroatië", "Frankrijk"], 1]] },
+    { d: "6 juni 1944", t: "D-Day", f: ["Frankrijk", 1.8], x: "De Geallieerden landen in Normandië: op de eerste dag ongeveer 156.000 soldaten, met duizenden schepen en vliegtuigen. Tegelijk valt het Rode Leger in het oosten aan. Duitsland moet nu op twee fronten tegelijk vechten. In augustus wordt Parijs bevrijd, in september het zuiden van Nederland.",
+      arrows: [{ p: ["Verenigd Koninkrijk", ["Frankrijk", "Verenigd Koninkrijk", 0.38]], c: "e", l: "D-Day" }, { p: ["Rusland", "Wit-Rusland", ["Polen", "Wit-Rusland", 0.5]], c: "r", l: "Operatie Bagration" }],
+      occ: [["Duitse Rijk", ["Oostenrijk", "Tsjechië", "Nederland", "Denemarken", "Noorwegen", "Polen", "Litouwen", "Letland", "Kroatië", "Servië"], 1], ["Duitse Rijk", ["Frankrijk", "België"], 0.4]], troops: [["Frankrijk", "🇬🇧🇺🇸🇨🇦 Geland op D-Day", 156000, "e"], ["Wit-Rusland", "🇷🇺 Sovjet-troepen bij Bagration", 1700000, "r"]], tn: "Ongeveer" },
+    { d: "mei 1945", t: "Het einde in Europa", f: ["Duitsland", 1.4], x: "Het Rode Leger valt Berlijn aan met ongeveer 2,5 miljoen soldaten. Hitler pleegt zelfmoord en op 8 mei 1945 geeft Duitsland zich over. Nederland was op 5 mei al bevrijd. In augustus vallen er twee atoombommen op Japan, en op 2 september is de oorlog helemaal voorbij. Er stierven zo'n 70 tot 85 miljoen mensen, onder wie 6 miljoen Joden die door de nazi's werden vermoord: de Holocaust.",
+      arrows: [{ p: [["Polen", "Wit-Rusland", 0.2], ["Duitsland", "Polen", 0.25]], c: "r", l: "Naar Berlijn" }, { p: ["Frankrijk", ["Duitsland", "Frankrijk", 0.3]], c: "e", l: "Over de Rijn" }], occ: [] }
+  ], what: [["ww2_uk", "🎮 Speel als Verenigd Koninkrijk: versla de As"], ["ww2_nl", "🎮 Speel als Nederland: overleef de oorlog"]] }
+};
+const PRESETS = {
+  ww1_de: { naam: "Duitsland wint WO1", war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {}, brief: "Het Schlieffenplan: trek met een boog door België en neem Parijs in voordat Rusland klaar is. Versla Frankrijk en Rusland.", arrows: [{ p: ["Duitsland", "België", ["Frankrijk", "België", 0.35]], c: "c", l: "Schlieffenplan" }] },
+  ww1_fr: { naam: "Frankrijk houdt stand", war: "ww1", me: "Frankrijk", goal: "win", off: [], side: {}, brief: "Duitsland komt door België. Houd Parijs, sla terug aan de Marne en versla de Centrale Mogendheden.", arrows: [{ p: [["Frankrijk", "België", 0.3], ["Frankrijk", "België", 0.55]], c: "e", l: "Marne" }] },
+  ww2_uk: { naam: "Groot-Brittannië verslaat de As", war: "ww2", me: "Verenigd Koninkrijk", goal: "win", off: [], side: {}, brief: "Bescherm je eiland, help Frankrijk en versla Duitsland en Italië.", arrows: [{ p: ["Verenigd Koninkrijk", ["Frankrijk", "Verenigd Koninkrijk", 0.38]], c: "e", l: "Naar het vasteland" }] },
+  ww2_nl: { naam: "Nederland overleeft", war: "ww2", me: "Nederland", goal: "survive", off: [], side: {}, brief: "Neutraal zijn helpt misschien niet. Bouw bunkers, zoek bondgenoten en zorg dat Nederland aan het einde nog bestaat." }
+};
+const WAR = { ww1: { jaar: "1914", eind: 340, naam: "WO1 (1914)", nations: ["Duitse Keizerrijk", "Oostenrijk-Hongarije", "Ottomaanse Rijk", "Frankrijk", "Verenigd Koninkrijk", "Russisch Keizerrijk", "Koninkrijk Italië", "Koninkrijk Servië", "België", "Nederland", "Bulgarije", "Roemenië"], sides: { "Koninkrijk Italië": ["Entente", "Centrale Mogendheden"], "Ottomaanse Rijk": ["Centrale Mogendheden", "Entente"], "Bulgarije": ["Centrale Mogendheden", "Entente"], "Roemenië": ["Entente", "Centrale Mogendheden"] } },
+  ww2: { jaar: "1936", eind: 360, naam: "WO2 (1936)", nations: ["Verenigd Koninkrijk", "Frankrijk", "Sovjet-Unie", "Polen", "Nederland", "België", "Koninkrijk Italië", "Duitse Rijk", "Finland", "Zweden", "Spanje", "Joegoslavië"], sides: { "Koninkrijk Italië": ["Asmogendheden", "Geallieerden"], "Hongarije": ["Asmogendheden", "Geallieerden"], "Roemenië": ["Asmogendheden", "Geallieerden"], "Sovjet-Unie": ["Geallieerden", "Asmogendheden"] } } };
+let LES = null, planArr = null;
+function cIdx(name) { return w.names.indexOf(name); }
+function ctryCenter(name) { const ci = cIdx(name); let x = 0, y = 0, n = 0; if (ci < 0) return null; for (let p = 0; p < w.P; p++) if (w.pCtry[p] === ci) { const k = w.size[p]; x += w.cx[p] * k; y += w.cy[p] * k; n += k; } return n ? [x / n, y / n] : null; }
+function lesPt(e) { if (typeof e === "string") return ctryCenter(e); const a = ctryCenter(e[0]), b = ctryCenter(e[1]); if (!a || !b) return a || b; return [a[0] + (b[0] - a[0]) * e[2], a[1] + (b[1] - a[1]) * e[2]]; }
+function natByName(nm) { return s.nations.find(n => n && n.alive && n.name === nm); }
+function lesApply(step) {
+  s.owner.set(LES.base); for (const [who, cs, frac] of step.occ || []) { const A = natByName(who); if (!A) continue; const ids = cs.map(cIdx); const ps = []; for (let p = 0; p < w.P; p++) if (ids.includes(w.pCtry[p]) && s.owner[p] !== A.id) ps.push(p);
+    const cx0 = w.cx[A.capital], cy0 = w.cy[A.capital]; ps.sort((a, b) => Math.hypot(w.cx[a] - cx0, w.cy[a] - cy0) - Math.hypot(w.cx[b] - cx0, w.cy[b] - cy0)); ps.slice(0, Math.ceil(ps.length * frac)).forEach(p => { s.owner[p] = A.id; }); }
+  WZ.recount(w, s); fullPaint = true; paintAll(); labelT = -9; }
+function lesView(f) { const c = ctryCenter(f[0]); if (!c) return; const sc = Math.max(minScale(), minScale() * f[1]); const k2 = Math.min(1.6, VW / Math.max(1, VH)) < 0.8 ? 0.24 : 0.3; LES.cam = { sc, ox: VW / 2 - c[0] * sc, oy: VH * k2 - c[1] * sc }; }
+function fmtN(v) { return v >= 1e6 ? (v / 1e6).toFixed(1).replace(".", ",") + " mln" : Math.round(v / 1000) + ".000"; }
+function lesShow() { const L = LESSONS[LES.k], st = L.steps[LES.i]; LES.t0 = performance.now(); lesApply(st); lesView(st.f || ["Duitsland", 1]);
+  const mx = Math.max(1, ...(st.troops || []).map(t => t[2]));
+  $("lesBox").innerHTML = `<div class="lesTop"><b>${L.icon} ${E(L.naam)}</b><span>${LES.i + 1} / ${L.steps.length}</span><button type="button" id="lesX" aria-label="Sluiten">✕</button></div>
+    <div class="lesD">${E(st.d)}</div><h3>${E(st.t)}</h3><p>${E(st.x)}</p>
+    ${st.troops ? `<div class="lesTn">${E(st.tn || "Soldaten")}</div>` + st.troops.map(t => `<div class="lesBar"><span>${E(t[1])}</span><i style="width:${Math.max(4, t[2] / mx * 100)}%;background:${LES_C[t[3]]}"></i><b>${fmtN(t[2])}</b></div>`).join("") : ""}
+    ${st.arrows ? `<div class="lesLeg">${st.arrows.map(a => `<span><i style="background:${LES_C[a.c]}"></i>${E(a.l)}</span>`).join("")}</div>` : ""}
+    <div class="lesNav"><button type="button" id="lesP" ${LES.i ? "" : "disabled"}>◀ Vorige</button>${LES.i < L.steps.length - 1 ? `<button type="button" class="red" id="lesN">Volgende ▶</button>` : `<button type="button" class="red" id="lesW">🤔 Wat als...?</button>`}</div>`;
+  $("lesX").onclick = lesClose; $("lesP").onclick = () => { if (LES.i) { LES.i--; lesShow(); } }; if ($("lesN")) $("lesN").onclick = () => { LES.i++; lesShow(); }; if ($("lesW")) $("lesW").onclick = lesWhat; }
+async function startLesson(k) { closeOv(); const L = LESSONS[k]; await loadMap("europa-normaal");
+  s = WZ.newGame(w, { mode: "landen", diff: "standaard", map: "europa", size: "normaal", year: L.jaar, hist: "rand" }); s.watch = true; s.me = 1; s.lesson = true; s.armies = [];
+  LES = { k, i: 0, base: new Int16Array(s.owner) }; paused = true; picking = false; $("hud").classList.add("hidden"); $("bottom").classList.add("hidden"); $("pickHint").classList.add("hidden"); $("lesBox").classList.remove("hidden");
+  scale = minScale(); clampView(); fullPaint = true; paintAll(); lesShow(); }
+function lesClose() { LES = null; $("lesBox").classList.add("hidden"); menu(null); }
+function lesWhat() { const L = LESSONS[LES.k]; $("lesBox").classList.add("hidden"); ov(`<h2>🤔 Wat als...?</h2><p>De geschiedenis had ook anders kunnen lopen. Speel het na, of maak je eigen scenario.</p>
+  ${L.what.map(([id, l]) => `<button class="big red" type="button" data-pre="${id}">${l}</button>`).join("")}
+  <button class="big" type="button" id="wB">🛠️ Maak je eigen scenario</button><button class="big" type="button" id="wR" style="min-height:44px;font-size:14px">↩️ Les opnieuw bekijken</button><button class="big" type="button" id="wM" style="min-height:44px;font-size:14px">🏠 Menu</button>`);
+  const k = LES.k; $("ovc").onclick = e => { const b = e.target.closest("[data-pre]"); if (b) { LES = null; $("lesBox").classList.add("hidden"); startScenario(PRESETS[b.dataset.pre]); } };
+  $("wB").onclick = () => { LES = null; $("lesBox").classList.add("hidden"); scenBuilder({ war: k, me: WAR[k].nations[0], goal: "win", off: [], side: {} }); }; $("wR").onclick = () => { closeOv(); LES.i = 0; $("lesBox").classList.remove("hidden"); lesShow(); }; $("wM").onclick = lesClose; }
+function drawArrow(pts, col, label, prog) { if (pts.length < 2 || pts.some(p => !p)) return; const P = pts.map(p => [scrX(p[0]), scrY(p[1])]);
+  const sm = []; for (let i = 0; i < P.length - 1; i++) { const a = P[i], b = P[i + 1]; for (let k = 0; k < 12; k++) { const t = k / 12; sm.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]); } } sm.push(P[P.length - 1]);
+  // gladder maken
+  for (let it = 0; it < 6; it++) for (let i = 1; i < sm.length - 1; i++) { sm[i] = [(sm[i - 1][0] + sm[i][0] * 2 + sm[i + 1][0]) / 4, (sm[i - 1][1] + sm[i][1] * 2 + sm[i + 1][1]) / 4]; }
+  let tot = 0; const seg = []; for (let i = 1; i < sm.length; i++) { const d = Math.hypot(sm[i][0] - sm[i - 1][0], sm[i][1] - sm[i - 1][1]); seg.push(d); tot += d; }
+  const want = tot * prog; let acc2 = 0, n = 1; const out = [sm[0]]; for (; n < sm.length; n++) { if (acc2 + seg[n - 1] >= want) { const f = (want - acc2) / seg[n - 1]; out.push([sm[n - 1][0] + (sm[n][0] - sm[n - 1][0]) * f, sm[n - 1][1] + (sm[n][1] - sm[n - 1][1]) * f]); break; } acc2 += seg[n - 1]; out.push(sm[n]); }
+  const lw = Math.max(5, Math.min(14, scale * 0.9));
+  ctx.lineCap = "round"; ctx.lineJoin = "round"; for (const [c, wd] of [["rgba(0,0,0,.55)", lw + 5], [col, lw]]) { ctx.strokeStyle = c; ctx.lineWidth = wd; ctx.beginPath(); out.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); }
+  const e = out[out.length - 1], q = out[Math.max(0, out.length - 3)], ang = Math.atan2(e[1] - q[1], e[0] - q[0]), hs = lw * 2.6;
+  ctx.fillStyle = col; ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(e[0] + Math.cos(ang) * hs * 0.6, e[1] + Math.sin(ang) * hs * 0.6); ctx.lineTo(e[0] + Math.cos(ang + 2.5) * hs, e[1] + Math.sin(ang + 2.5) * hs); ctx.lineTo(e[0] + Math.cos(ang - 2.5) * hs, e[1] + Math.sin(ang - 2.5) * hs); ctx.closePath(); ctx.fill(); ctx.stroke();
+  if (label && prog >= 1) { const m = sm[Math.floor(sm.length * 0.45)]; ctx.font = "800 13px -apple-system,sans-serif"; const tw = ctx.measureText(label).width + 14; ctx.fillStyle = "rgba(10,14,24,.85)"; ctx.fillRect(m[0] - tw / 2, m[1] - 24, tw, 20); ctx.strokeStyle = col; ctx.lineWidth = 2; ctx.strokeRect(m[0] - tw / 2, m[1] - 24, tw, 20); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(label, m[0], m[1] - 14); } }
+function drawLesson() {
+  if (LES) { const L = LESSONS[LES.k], st = L.steps[LES.i], now = performance.now();
+    if (LES.cam) { const k = 0.12; scale += (LES.cam.sc - scale) * k; ox += (LES.cam.ox - ox) * k; oy += (LES.cam.oy - oy) * k; if (Math.abs(LES.cam.sc - scale) < 0.001 && Math.abs(LES.cam.ox - ox) < 0.5) LES.cam = null; }
+    (st.arrows || []).forEach((a, i) => drawArrow(a.p.map(lesPt), LES_C[a.c], a.l, Math.min(1, Math.max(0, (now - LES.t0 - i * 500) / 1300))));
+    for (const t of st.troops || []) { const c = lesPt(t[0]); if (!c) continue; const x = scrX(c[0]), y = scrY(c[1]) + 26, tx = "🪖 " + fmtN(t[2]); ctx.font = "900 13px -apple-system,sans-serif"; const tw = ctx.measureText(tx).width + 16; ctx.fillStyle = LES_C[t[3]]; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2, y - 12, tw, 24, 12) : ctx.rect(x - tw / 2, y - 12, tw, 24); ctx.fill(); ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.fillText(tx, x, y); } }
+  if (planArr && s && !LES) { if (performance.now() > planArr.until) planArr = null; else planArr.arrows.forEach((a, i) => drawArrow(a.p.map(lesPt), LES_C[a.c], a.l, Math.min(1, (performance.now() - planArr.t0 - i * 500) / 1300))); } }
+// ---- scenario's ----
+function scenLoad() { try { return JSON.parse(localStorage.getItem("wwz2scen") || "[]"); } catch (e) { return []; } }
+function scenSave(list) { try { localStorage.setItem("wwz2scen", JSON.stringify(list)); } catch (e) { } }
+function scenBuilder(sc) { const war = WAR[sc.war], evs = WZ.SCEN[war.jaar].ev;
+  const evRows = evs.map((e, i) => e[5] ? `<label class="scEv"><input type="checkbox" data-ev="${i}" ${sc.off.includes(i) ? "" : "checked"}><span><b>${E(e[4])}</b> ${E(e[5])}</span></label>` : "").join("");
+  const sideRows = Object.entries(war.sides).map(([n, opts2]) => `<div class="lab" style="margin-top:6px">${E(n)} kiest</div>${opts("sd_" + n.replace(/\W/g, ""), [["hist", "📜 Zoals echt"], ...opts2.map(o => [o, o]), ["neutraal", "🏳️ Neutraal"]], sc.side[n] || "hist")}`).join("");
+  ov(`<h2>🛠️ Eigen scenario</h2><p>Kies je oorlog en je land, zet gebeurtenissen aan of uit, en laat landen een andere kant kiezen.</p>
+    <div class="lab">Oorlog</div>${opts("scW", [["ww1", "🪖 WO1 · 1914"], ["ww2", "✈️ WO2 · 1936"]], sc.war)}
+    <div class="lab">Jij speelt als</div>${opts("scMe", war.nations.map(n => [n, n]), sc.me)}
+    <div class="lab">Doel</div>${opts("scG", [["win", "🏆 Win de oorlog"], ["survive", "🛡️ Overleef tot het einde"], ["world", "🌍 Verover heel Europa"]], sc.goal)}
+    ${sideRows}<div class="lab" style="margin-top:6px">Gebeurtenissen (vinkje uit = gebeurt niet)</div><div class="scList">${evRows}</div>
+    <div class="lab">Naam</div><input id="scN" maxlength="40" value="${E(sc.naam || "Mijn scenario")}" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit">
+    <button class="big red" type="button" id="scGo">▶ Start scenario</button><button class="big" type="button" id="scSv" style="min-height:44px;font-size:14px">💾 Opslaan en starten</button><button class="big" type="button" id="scB" style="min-height:44px;font-size:14px">↩️ Terug</button>`);
+  const read = () => { sc.naam = $("scN").value.trim() || "Mijn scenario"; sc.off = [...document.querySelectorAll("[data-ev]")].filter(c => !c.checked).map(c => +c.dataset.ev); };
+  bindOpts("scW", v => { read(); scenBuilder({ war: v, me: WAR[v].nations[0], goal: sc.goal, off: [], side: {}, naam: sc.naam }); }); bindOpts("scMe", v => sc.me = v); bindOpts("scG", v => sc.goal = v);
+  for (const n of Object.keys(war.sides)) bindOpts("sd_" + n.replace(/\W/g, ""), v => { if (v === "hist") delete sc.side[n]; else sc.side[n] = v; });
+  $("scGo").onclick = () => { read(); startScenario(sc); }; $("scSv").onclick = () => { read(); const L = scenLoad().filter(x => x.naam !== sc.naam); L.unshift(JSON.parse(JSON.stringify(sc))); scenSave(L.slice(0, 20)); startScenario(sc); }; $("scB").onclick = () => histMenu(); }
+function histMenu() { const L = scenLoad();
+  ov(`<h2>📚 Geschiedenis</h2><p>Bekijk hoe de wereldoorlogen echt gingen, met legers, plannen en pijlen op de kaart. Daarna kun je het zelf anders laten lopen.</p>
+    <div class="lab">Lessen</div>${Object.entries(LESSONS).map(([k, l]) => `<button class="big red" type="button" data-les="${k}">${l.icon} Les: ${E(l.naam)}</button>`).join("")}
+    <div class="lab">Scenario's</div>${Object.entries(PRESETS).map(([k, p]) => `<button class="big" type="button" data-pre="${k}" style="min-height:46px;font-size:14px">🎮 ${E(p.naam)}</button>`).join("")}
+    ${L.map((p, i) => `<div style="display:flex;gap:6px"><button class="big" type="button" data-my="${i}" style="min-height:46px;font-size:14px;flex:1">⭐ ${E(p.naam)}</button><button class="big" type="button" data-del="${i}" style="min-height:46px;width:52px;font-size:14px">🗑️</button></div>`).join("")}
+    <button class="big" type="button" id="hmB2">🛠️ Maak je eigen scenario</button><button class="big" type="button" id="hmB" style="min-height:44px;font-size:14px">↩️ Terug</button>`);
+  $("ovc").onclick = e => { const a = e.target.closest("[data-les]"), b = e.target.closest("[data-pre]"), c = e.target.closest("[data-my]"), d = e.target.closest("[data-del]");
+    if (a) startLesson(a.dataset.les); else if (b) startScenario(PRESETS[b.dataset.pre]); else if (c) startScenario(L[+c.dataset.my]); else if (d) { L.splice(+d.dataset.del, 1); scenSave(L); histMenu(); } };
+  $("hmB2").onclick = () => scenBuilder({ war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {} }); $("hmB").onclick = () => menu(null); }
+async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "normaal"; keepSet();
+  await loadMap("europa-normaal");
+  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "normaal", year: war.jaar, hist: "hist" }); s.me = 0;
+  // geschiedenis aanpassen
+  const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
+  for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && (e[1] === "join" || e[1] === "war"))); if (side !== "neutraal") list.push([90, "join", n, side, "", `${n} kiest de kant van ${side}.`]); }
+  list.sort((a, b) => a[0] - b[0]); if (s.scen) s.scen.list = list;
+  const me = natByName(sc.me); if (!me) { toast("❌ Land niet gevonden"); menu(null); return; }
+  fullPaint = true; paintAll(); startAs(me.id); labelT = -9;
+  const mf = s.factions.find(f => f.id === me.fac), enemies = [];
+  const OPP = { ww1: { "Entente": ["Centrale Mogendheden"], "Centrale Mogendheden": ["Entente"], "": ["Centrale Mogendheden"] }, ww2: { "Asmogendheden": ["Geallieerden", "Komintern"], "Geallieerden": ["Asmogendheden"], "Komintern": ["Asmogendheden"], "": ["Asmogendheden"] } }[sc.war] || {};
+  if (sc.goal === "win") for (const fn of OPP[mf ? mf.naam : ""] || OPP[""] || []) { const f = s.factions.find(x => x.naam === fn); if (!f) continue; const L0 = s.nations[f.leider]; if (L0 && L0.alive) enemies.push(L0); s.nations.filter(n => n && n.alive && n.fac === f.id && n.provs >= 8 && n.id !== me.id && n !== L0).sort((x, y) => y.provs - x.provs).slice(0, 1).forEach(n => enemies.push(n)); }
+  if (sc.goal === "win" && !enemies.length) { const big = s.nations.filter(n => n && n.alive && n.id !== me.id).sort((a, b) => b.provs - a.provs).slice(0, 2); enemies.push(...big); }
+  s.goal = { type: sc.goal, naam: sc.naam, until: war.eind, start: me.provs, targets: enemies.map(n => ({ id: n.id, naam: n.name, start: n.provs })) };
+  const tx = sc.goal === "win" ? "Versla " + s.goal.targets.map(t => t.naam).join(" en ") + "." : sc.goal === "survive" ? "Zorg dat je land aan het einde van de oorlog nog bestaat." : "Verover heel Europa.";
+  paused = true; ov(`<h2>🎮 ${E(sc.naam)}</h2><p>${E(sc.brief || "")}</p><p><b style="color:var(--ink)">Doel:</b> ${E(tx)}</p>${mf ? `<p style="font-size:13px">Jouw kant: ${E(mf.naam)}</p>` : ""}<p style="font-size:12.5px">Historische gebeurtenissen komen voorbij op hun moment. Jij kiest of je ze volgt.</p><button class="big red" type="button" id="scS">▶ Begin</button>`);
+  $("scS").onclick = () => { closeOv(); resumePlay(); if (sc.arrows) planArr = { arrows: sc.arrows, t0: performance.now(), until: performance.now() + 12000 }; }; }
+function goalTick() { const g = s && s.goal; if (!g || g.done || s.over || s.watch) return; const me = s.nations[s.me]; let win = false, lose = !me || !me.alive || me.provs < g.start * 0.25;
+  if (g.type === "win") win = g.targets.every(t => { const n = s.nations[t.id]; return !n || !n.alive || n.provs <= t.start * 0.35 || n.overlord === s.me || (n.fac && n.fac === me.fac); });
+  if (g.type === "survive") win = s.t >= g.until && me.alive && me.provs >= g.start * 0.5;
+  if (!win && !lose) return; g.done = true; paused = true; hideCard();
+  ov(win ? `<h2>🏆 Geschiedenis veranderd!</h2><p>${E(g.naam)}: je hebt je doel gehaald in ${Math.floor(s.t / 60)} minuten.</p><p>${g.type === "win" ? "Je tegenstanders zijn verslagen. In jouw versie van de geschiedenis loopt de oorlog heel anders af!" : "Je land heeft de oorlog overleefd."}</p><button class="big red" type="button" id="gC">▶ Verder spelen</button><button class="big" type="button" id="gM" style="min-height:44px;font-size:14px">📚 Terug naar Geschiedenis</button>`
+    : `<h2>💀 Verloren</h2><p>${E(g.naam)}: dit keer liep het slecht af. Probeer een andere aanpak, of zet een paar gebeurtenissen uit.</p><button class="big red" type="button" id="gC">▶ Toch verder spelen</button><button class="big" type="button" id="gM" style="min-height:44px;font-size:14px">📚 Terug naar Geschiedenis</button>`);
+  $("gC").onclick = () => { closeOv(); resumePlay(); }; $("gM").onclick = () => { clearSave(); menu(null); histMenu(); }; }
+
 // ---------- doelen: missies, uitdagingen, verhaal, prestaties, records ----------
 const CHAL = {
   geen: { naam: "Geen", icon: "⚪", info: "Gewoon spelen." },
@@ -4311,5 +4480,6 @@ q("opens");
 (async()=>{try{db=window.claude?await window.claude.use("db"):null}catch(e){db=null}if(!db){paint();return}errs=0;pend.splice(0).forEach(([f,m])=>q(f,m))})();
 })();</script>
 
+<div id="lesBox" class="hidden"></div>
 </body>
 </html>
