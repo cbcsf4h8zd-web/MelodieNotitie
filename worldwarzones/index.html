@@ -1544,6 +1544,10 @@ const WZ = (() => {
     recount(w, s);
     for (const f of formsFor(w)) if (!s.formedBy[f.naam]) for (const n of s.nations) if (n && formProgress(w, s, n.id, f).ok) { s.formedBy[f.naam] = -1; break; }
     setupScen(w, s, s.year, opts.hist !== false && opts.hist !== "rand");
+    // echte landen (HOI): niemand begint in een alliantie; eerst moet er één ontstaan, daarna volgen tegenbonden
+    for (const n of s.nations) if (n && n.fac) n.fac = 0; s.factions = [];
+    if (s.scen) s.scen.list = (SCEN[s.scen.y] ? SCEN[s.scen.y].ev : []).filter(e => e[1] !== "join");
+    s.freeFac = { wait: 90, lean: {}, neutral: [] };
     for (const n of s.nations) if (n) calcFx(n);
     s.core = Array.from(s.owner);
     recount(w, s);
