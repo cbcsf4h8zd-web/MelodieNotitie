@@ -1219,7 +1219,7 @@ const WZ = (() => {
     const adj = adjS.map(s => [...s]);
     const val = new Float32Array(P); for (let p = 0; p < P; p++) val[p] = 0.6 + Math.min(2.4, size[p] / PS);
     const L = Math.sqrt(PS) / 18; // schaal t.o.v. referentie
-    return { W, H, N, wrap, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
+    return { W, H, N, wrap, hist: G.hist || null, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
   }
 
   const pdist = (w, a, b) => { let dx = Math.abs(w.cx[a] - w.cx[b]); if (w.wrap) dx = Math.min(dx, w.W - dx); return Math.hypot(dx, w.cy[a] - w.cy[b]); };
@@ -1314,15 +1314,15 @@ const WZ = (() => {
       ["Verenigde Provinciën van La Plata", "Argentinië"], ["Joseon", "Noord-Korea,Zuid-Korea"], ["Brits Australië", "Australië,Nieuw-Zeeland"]] },
     "1914": { naam: "1914 · Eerste Wereldoorlog", focus: ["industrie"], u: [
       ["Duitse Keizerrijk", "Duitsland"], ["Oostenrijk-Hongarije", "Oostenrijk,Hongarije,Tsjechië,Slowakije,Slovenië,Kroatië,Bosnië-Herzegovina"],
-      ["Russisch Keizerrijk", "Rusland,Oekraïne,Wit-Rusland,Finland,Estland,Letland,Litouwen,Polen,Georgië,Armenië,Azerbeidzjan,Moldavië,Kazachstan,Oezbekistan,Turkmenistan,Kirgizië,Tadzjikistan"],
-      ["Ottomaanse Rijk", "Turkije,Syrië,Irak,Libanon,Jordanië,Israël,Palestina,Saudi-Arabië,Jemen"], ["Verenigd Koninkrijk", "Verenigd Koninkrijk,Ierland,Man Eiland,Jersey,Guernsey"],
+      ["Russisch Keizerrijk", "Rusland,Oekraïne,Wit-Rusland,Finland,Åland,Estland,Letland,Litouwen,Polen,Georgië,Armenië,Azerbeidzjan,Moldavië,Kazachstan,Oezbekistan,Turkmenistan,Kirgizië,Tadzjikistan"],
+      ["Ottomaanse Rijk", "Turkije,Syrië,Irak,Libanon,Jordanië,Israël,Palestina,Saudi-Arabië,Jemen"], ["Verenigd Koninkrijk", "Verenigd Koninkrijk,Ierland,Man Eiland,Jersey,Guernsey,Malta,Cyprus,N. Cyprus,Egypte,Gibraltar"],
       ["Brits-Indië", "India,Pakistan,Bangladesh,Myanmar,Sri Lanka"], ["Frans-Indochina", "Vietnam,Laos,Cambodja"], ["Frans-West-Afrika", "Senegal,Mali,Mauritanië,Guinea,Ivoorkust,Burkina Faso,Niger,Benin"],
       ["Frans-Noord-Afrika", "Algerije,Tunesië,Marokko"], ["Belgisch-Congo", "Congo-Kinshasa"], ["Japans Keizerrijk", "Japan,Zuid-Korea,Noord-Korea,Taiwan"],
       ["Republiek China", "China,Hong Kong"], ["Koninkrijk Servië", "Servië,Kosovo,Noord-Macedonië"], ["Koninkrijk Italië", "Italië,Libië,Eritrea,San Marino,Vaticaanstad"],
       ["Unie van Zuid-Afrika", "Zuid-Afrika,Lesotho,Eswatini"], ["Denemarken", "Denemarken,IJsland,Groenland,Faeröer"], ["Nederlands-Indië", "Indonesië"]] },
     "1936": { naam: "1936 · Tweede Wereldoorlog", focus: ["industrie", "fabrieken"], u: [
       ["Sovjet-Unie", "Rusland,Oekraïne,Wit-Rusland,Georgië,Armenië,Azerbeidzjan,Kazachstan,Oezbekistan,Turkmenistan,Kirgizië,Tadzjikistan"],
-      ["Duitse Rijk", "Duitsland"], ["Tsjecho-Slowakije", "Tsjechië,Slowakije"], ["Joegoslavië", "Slovenië,Kroatië,Bosnië-Herzegovina,Servië,Montenegro,Noord-Macedonië,Kosovo"],
+      ["Duitse Rijk", "Duitsland"], ["Verenigd Koninkrijk", "Verenigd Koninkrijk,Man Eiland,Jersey,Guernsey,Malta,Cyprus,N. Cyprus,Israël,Palestina,Jordanië,Gibraltar"], ["Finland", "Finland,Åland"], ["Tsjecho-Slowakije", "Tsjechië,Slowakije"], ["Joegoslavië", "Slovenië,Kroatië,Bosnië-Herzegovina,Servië,Montenegro,Noord-Macedonië,Kosovo"],
       ["Roemenië", "Roemenië,Moldavië"], ["Brits-Indië", "India,Pakistan,Bangladesh,Myanmar,Sri Lanka"], ["Frans-Indochina", "Vietnam,Laos,Cambodja"], ["Nederlands-Indië", "Indonesië"],
       ["Japans Keizerrijk", "Japan,Zuid-Korea,Noord-Korea,Taiwan"], ["Koninkrijk Italië", "Italië,Libië,San Marino,Vaticaanstad"], ["Italiaans Oost-Afrika", "Ethiopië,Eritrea,Somalië,Somaliland"],
       ["Frans-Noord-Afrika", "Algerije,Tunesië,Marokko"], ["Frans-West-Afrika", "Senegal,Mali,Mauritanië,Guinea,Ivoorkust,Burkina Faso,Niger,Benin"], ["Frans Mandaat", "Syrië,Libanon"],
@@ -1434,38 +1434,85 @@ const WZ = (() => {
     const [ax, bx] = fit(pts.map(p => p[0]), pts.map(p => p[2])), [ay, by] = fit(pts.map(p => p[1]), pts.map(p => p[3])); return (w._geo = { ax, bx, ay, by }); }
   function provLL(w, p) { const g = geoFit(w); return g ? [(w.cx[p] - g.bx) / g.ax, (w.cy[p] - g.by) / g.ay] : null; }
   function inPoly(pt, poly) { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const [xi, yi] = poly[i], [xj, yj] = poly[j]; if ((yi > pt[1]) !== (yj > pt[1]) && pt[0] < (xj - xi) * (pt[1] - yi) / (yj - yi) + xi) c = !c; } return c; }
+  // [eigenaar, moderne landen, veelhoek (lengte, breedte), naam van het gebied]
   const HB = {
     "1914": [
-      ["Duitse Keizerrijk", ["Frankrijk"], [[5.9, 49.55], [6.9, 49.2], [8.25, 49.05], [7.6, 47.55], [6.85, 47.5], [6.9, 48.3], [6.25, 48.6], [5.95, 49.1]]],
-      ["Duitse Keizerrijk", ["Polen", "Rusland"], [[14.1, 54.1], [14.6, 52.4], [14.8, 51.0], [15.0, 50.85], [16.4, 50.15], [17.7, 49.95], [18.6, 49.95], [19.2, 50.3], [18.5, 51.0], [18.2, 51.4], [17.95, 51.95], [18.2, 52.5], [18.6, 52.95], [19.3, 53.1], [19.9, 53.25], [20.6, 53.2], [21.5, 53.4], [22.4, 53.6], [22.8, 54.35], [22.9, 55.0], [21.2, 55.3], [19.6, 54.6], [16.0, 54.7]]],
-      ["Duitse Keizerrijk", ["Litouwen"], [[20.9, 55.25], [21.7, 55.2], [21.8, 55.95], [21.0, 56.0]]],
-      ["Duitse Keizerrijk", ["Denemarken"], [[8.4, 54.75], [10.1, 54.75], [10.0, 55.45], [8.4, 55.45]]],
-      ["Oostenrijk-Hongarije", ["Polen"], [[18.9, 49.1], [19.2, 50.3], [19.9, 50.08], [20.8, 50.25], [21.7, 50.65], [22.6, 50.55], [24.2, 50.6], [24.2, 48.9]]],
-      ["Oostenrijk-Hongarije", ["Oekraïne"], [[22.0, 50.5], [24.1, 50.65], [25.2, 50.2], [26.2, 49.6], [26.3, 48.5], [25.6, 47.9], [24.6, 47.7], [22.8, 47.9], [22.0, 48.4]]],
-      ["Oostenrijk-Hongarije", ["Roemenië"], [[20.2, 46.15], [20.7, 45.5], [21.5, 44.85], [22.6, 44.6], [22.7, 45.3], [23.5, 45.4], [24.5, 45.5], [25.3, 45.45], [25.9, 45.5], [26.3, 45.8], [26.4, 46.4], [26.1, 47.1], [26.6, 47.8], [26.5, 48.2], [24.5, 48.0], [22.9, 48.0], [21.5, 47.0]]],
-      ["Oostenrijk-Hongarije", ["Italië"], [[10.4, 46.6], [10.5, 45.8], [11.2, 45.7], [11.8, 45.95], [12.4, 46.5], [12.2, 47.1], [10.4, 46.95]]],
-      ["Oostenrijk-Hongarije", ["Italië"], [[13.3, 46.2], [13.7, 46.6], [14.0, 45.5], [13.5, 45.45], [13.2, 45.8]]],
-      ["Oostenrijk-Hongarije", ["Servië"], [[18.8, 45.1], [19.4, 44.9], [20.3, 44.85], [21.4, 44.75], [21.4, 45.2], [20.3, 46.2], [19.0, 46.2]]],
-      ["Bulgarije", ["Griekenland"], [[24.5, 40.85], [26.6, 40.85], [26.6, 41.7], [24.5, 41.6]]]
+      ["Duitse Keizerrijk", ["Frankrijk"], [[5.9, 49.55], [6.4, 49.47], [6.9, 49.2], [8.25, 49.0], [7.6, 47.55], [6.85, 47.45], [6.95, 47.9], [7.05, 48.4], [6.6, 48.6], [5.95, 48.95]], "Elzas-Lotharingen"],
+      ["Duitse Keizerrijk", ["Polen", "Rusland"], [[14.1, 54.1], [14.6, 52.4], [14.8, 51.0], [15.0, 50.85], [16.4, 50.15], [17.7, 49.95], [18.6, 49.95], [19.2, 50.3], [18.5, 51.0], [18.2, 51.4], [17.95, 51.95], [18.2, 52.5], [18.6, 52.95], [19.3, 53.1], [19.9, 53.25], [20.6, 53.2], [21.5, 53.4], [22.4, 53.6], [22.8, 54.35], [22.9, 55.0], [21.2, 55.3], [19.6, 54.6], [16.0, 54.7]], "Pruisisch Polen en Oost-Pruisen"],
+      ["Duitse Keizerrijk", ["Litouwen"], [[20.9, 55.25], [21.7, 55.2], [21.8, 55.95], [21.0, 56.0]], "Memelland"],
+      ["Duitse Keizerrijk", ["Denemarken"], [[8.0, 54.75], [10.1, 54.75], [10.0, 55.45], [8.0, 55.45]], "Noord-Sleeswijk"],
+      ["Duitse Keizerrijk", ["België"], [[5.95, 50.78], [6.45, 50.78], [6.45, 50.1], [5.95, 50.25]], "Eupen-Malmedy"],
+      ["Oostenrijk-Hongarije", ["Polen"], [[18.9, 49.1], [19.2, 50.3], [19.9, 50.08], [20.8, 50.25], [21.7, 50.65], [22.6, 50.55], [24.2, 50.6], [24.2, 48.9]], "Galicië"],
+      ["Oostenrijk-Hongarije", ["Oekraïne"], [[22.0, 50.5], [24.1, 50.65], [25.2, 50.2], [26.2, 49.6], [26.4, 48.5], [26.7, 48.25], [26.2, 47.9], [24.6, 47.7], [22.8, 47.9], [22.0, 48.4]], "Oost-Galicië en Boekovina"],
+      ["Oostenrijk-Hongarije", ["Roemenië"], [[20.2, 46.15], [20.7, 45.5], [21.5, 44.85], [22.6, 44.6], [22.7, 45.3], [23.5, 45.4], [24.5, 45.5], [25.3, 45.45], [25.9, 45.5], [26.3, 45.8], [26.4, 46.4], [26.1, 47.1], [26.6, 47.8], [26.5, 48.2], [24.5, 48.0], [22.9, 48.0], [21.5, 47.0]], "Transsylvanië"],
+      ["Oostenrijk-Hongarije", ["Italië"], [[10.4, 46.6], [10.5, 45.8], [11.2, 45.7], [11.8, 45.95], [12.4, 46.5], [12.2, 47.1], [10.4, 46.95]], "Trentino en Zuid-Tirol"],
+      ["Oostenrijk-Hongarije", ["Italië"], [[13.3, 46.2], [13.7, 46.6], [14.0, 45.5], [13.5, 45.45], [13.2, 45.8]], "Triëst en Görz"],
+      ["Oostenrijk-Hongarije", ["Servië"], [[18.8, 45.1], [19.4, 44.9], [20.3, 44.85], [21.4, 44.75], [21.4, 45.2], [20.3, 46.2], [19.0, 46.2]], "Vojvodina"],
+      ["Bulgarije", ["Griekenland"], [[24.5, 40.85], [26.6, 40.85], [26.6, 41.7], [24.5, 41.6]], "West-Thracië"],
+      ["Roemenië", ["Bulgarije"], [[26.1, 44.1], [28.7, 43.8], [28.6, 43.35], [27.6, 43.45], [26.9, 43.7], [26.2, 43.85]], "Zuid-Dobroedzja"],
+      ["Koninkrijk Italië", ["Griekenland"], [[26.6, 35.3], [28.5, 35.3], [28.5, 37.6], [26.5, 37.6]], "Dodekanesos"],
+      ["Russisch Keizerrijk", ["Turkije"], [[41.4, 41.5], [42.6, 41.6], [43.5, 41.2], [43.7, 40.4], [43.4, 40.1], [42.3, 40.3], [41.4, 40.9]], "Kars en Batoemi"],
+      ["Spanje", ["Marokko"], [[-6.3, 35.9], [-2.0, 35.4], [-2.9, 34.85], [-5.5, 34.85], [-6.4, 35.1]], "Spaans Marokko"]
     ],
     "1936": [
-      ["Duitse Rijk", ["Polen"], [[14.1, 54.1], [14.2, 53.0], [14.6, 52.5], [14.7, 51.0], [15.0, 50.8], [16.4, 50.15], [17.6, 50.0], [18.55, 50.05], [18.85, 50.35], [18.55, 50.6], [18.2, 51.15], [17.5, 51.4], [16.4, 51.75], [15.9, 52.2], [16.2, 52.9], [16.6, 53.5], [17.3, 54.0], [17.6, 54.75], [16.0, 54.6]]],
-      ["Duitse Rijk", ["Polen", "Rusland"], [[19.4, 54.45], [19.3, 54.0], [19.4, 53.5], [20.0, 53.25], [21.5, 53.35], [22.6, 53.55], [22.8, 54.35], [22.9, 54.95], [21.3, 55.3], [19.9, 54.95]]],
-      ["Polen", ["Wit-Rusland"], [[23.0, 51.4], [23.9, 53.9], [25.8, 54.3], [26.6, 55.7], [28.2, 55.6], [27.6, 54.6], [27.0, 53.95], [27.2, 53.0], [27.0, 52.3], [27.7, 51.6]]],
-      ["Polen", ["Oekraïne"], [[23.6, 51.6], [27.7, 51.6], [27.4, 50.5], [26.4, 50.2], [26.2, 49.5], [26.4, 48.6], [24.9, 48.2], [23.5, 48.7], [22.6, 49.0], [22.0, 49.2], [22.0, 50.5]]],
-      ["Polen", ["Litouwen"], [[24.4, 54.0], [24.5, 55.0], [25.2, 55.5], [26.8, 55.7], [26.0, 54.0]]],
-      ["Tsjecho-Slowakije", ["Oekraïne"], [[22.1, 48.4], [22.6, 49.1], [23.6, 48.95], [24.6, 48.1], [24.2, 47.9], [23.0, 47.95], [22.1, 48.1]]],
-      ["Roemenië", ["Oekraïne"], [[25.0, 47.9], [25.4, 48.45], [26.4, 48.55], [26.7, 48.25], [26.3, 47.9]]],
-      ["Roemenië", ["Oekraïne"], [[28.2, 45.3], [29.7, 45.2], [30.8, 46.1], [30.1, 46.5], [28.9, 46.5], [28.4, 45.6]]],
-      ["Koninkrijk Italië", ["Kroatië", "Slovenië"], [[13.5, 45.6], [14.6, 45.95], [14.5, 45.3], [13.9, 44.85], [13.5, 45.2]]],
-      ["Finland", ["Rusland"], [[27.8, 60.5], [29.0, 60.15], [30.0, 60.6], [31.0, 61.0], [32.6, 61.6], [31.6, 62.9], [30.0, 62.0], [28.8, 61.2]]]
+      ["Duitse Rijk", ["Polen"], [[14.1, 54.1], [14.2, 53.0], [14.6, 52.5], [14.7, 51.0], [15.0, 50.8], [16.4, 50.15], [17.6, 50.0], [18.55, 50.05], [18.85, 50.35], [18.55, 50.6], [18.2, 51.15], [17.5, 51.4], [16.4, 51.75], [15.9, 52.2], [16.2, 52.9], [16.6, 53.5], [17.3, 54.0], [17.6, 54.75], [16.0, 54.6]], "Pommeren en Silezië"],
+      ["Duitse Rijk", ["Polen", "Rusland"], [[19.4, 54.45], [19.3, 54.0], [19.4, 53.5], [20.0, 53.25], [21.5, 53.35], [22.6, 53.55], [22.8, 54.35], [22.9, 54.95], [21.3, 55.3], [19.9, 54.95]], "Oost-Pruisen"],
+      ["Polen", ["Wit-Rusland"], [[23.0, 51.4], [23.9, 53.9], [25.8, 54.3], [26.6, 55.7], [28.2, 55.6], [27.6, 54.6], [27.0, 53.95], [27.2, 53.0], [27.0, 52.3], [27.7, 51.6]], "Oost-Polen (noord)"],
+      ["Polen", ["Oekraïne"], [[23.6, 51.6], [27.7, 51.6], [27.4, 50.5], [26.4, 50.2], [26.2, 49.5], [26.4, 48.6], [24.9, 48.2], [23.5, 48.7], [22.6, 49.0], [22.0, 49.2], [22.0, 50.5]], "Oost-Polen (zuid)"],
+      ["Polen", ["Litouwen"], [[24.4, 54.0], [24.5, 55.0], [25.2, 55.5], [26.8, 55.7], [26.0, 54.0]], "Wilno"],
+      ["Tsjecho-Slowakije", ["Oekraïne"], [[22.1, 48.4], [22.6, 49.1], [23.6, 48.95], [24.6, 48.1], [24.2, 47.9], [23.0, 47.95], [22.1, 48.1]], "Karpaten-Oekraïne"],
+      ["Roemenië", ["Oekraïne"], [[25.0, 47.9], [25.4, 48.45], [26.4, 48.55], [26.7, 48.25], [26.3, 47.9]], "Noord-Boekovina"],
+      ["Roemenië", ["Oekraïne"], [[28.2, 45.3], [29.7, 45.2], [30.8, 46.1], [30.1, 46.5], [28.9, 46.5], [28.4, 45.6]], "Boedzjak"],
+      ["Roemenië", ["Bulgarije"], [[26.1, 44.1], [28.7, 43.8], [28.6, 43.35], [27.6, 43.45], [26.9, 43.7], [26.2, 43.85]], "Zuid-Dobroedzja"],
+      ["Koninkrijk Italië", ["Kroatië", "Slovenië"], [[13.5, 45.6], [14.6, 45.95], [14.5, 45.3], [13.9, 44.85], [13.5, 45.2]], "Istrië"],
+      ["Koninkrijk Italië", ["Griekenland"], [[26.6, 35.3], [28.5, 35.3], [28.5, 37.6], [26.5, 37.6]], "Dodekanesos"],
+      ["Finland", ["Rusland"], [[27.8, 60.5], [29.0, 60.15], [30.0, 60.6], [31.0, 61.0], [32.6, 61.6], [31.6, 62.9], [30.0, 62.0], [28.8, 61.2]], "Karelië"],
+      ["Finland", ["Rusland"], [[28.8, 69.2], [29.5, 69.95], [31.8, 69.8], [31.5, 69.1], [30.0, 68.85]], "Petsamo"],
+      ["Frans Mandaat", ["Turkije"], [[35.8, 36.0], [36.6, 35.9], [36.7, 36.9], [36.0, 37.0]], "Sandjak Alexandrette"],
+      ["Spanje", ["Marokko"], [[-6.3, 35.9], [-2.0, 35.4], [-2.9, 34.85], [-5.5, 34.85], [-6.4, 35.1]], "Spaans Marokko"]
     ]
   };
-  function histBorders(w, s) { const R = HB[s.year]; if (!R || !geoFit(w)) return;
-    for (const [owner, cs, poly] of R) { const A = s.nations.find(n => n && n.name === owner); if (!A) continue; const ids = cs.map(c => w.names.indexOf(c));
+  // kaart voor een historisch jaar: de echte grenzen worden in de kaart zelf getekend (eigen gebieden met eigen provincies)
+  function histG(G, year) {
+    const R = HB[year]; if (!R) return G;
+    const W = G.W, H = G.H, N = W * H;
+    const bin = typeof atob === "function" ? Uint8Array.from(atob(G.r), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(G.r, "base64"));
+    const runs = new Uint16Array(bin.buffer, bin.byteOffset, bin.byteLength >> 1);
+    const ctry = new Uint8Array(N); let p0 = 0;
+    for (let k = 0; k < runs.length; k += 2) { ctry.fill(runs[k], p0, p0 + runs[k + 1]); p0 += runs[k + 1]; }
+    const sx = new Float64Array(256), sy = new Float64Array(256), sn = new Float64Array(256);
+    for (let i = 0; i < N; i++) { const c = ctry[i]; if (c === 255) continue; sx[c] += i % W; sy[c] += (i / W) | 0; sn[c]++; }
+    const pts = [];
+    for (const [nm, [lo, la]] of Object.entries(GEO_REF)) { const c = G.n.indexOf(nm); if (c >= 0 && sn[c]) pts.push([lo, la, sx[c] / sn[c], sy[c] / sn[c]]); }
+    if (pts.length < 6) return G;
+    const fit = (us, vs) => { const n = us.length, mu = us.reduce((a, b) => a + b) / n, mv = vs.reduce((a, b) => a + b) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (us[i] - mu) * (vs[i] - mv); sxx += (us[i] - mu) ** 2; } const a = sxy / sxx; return [a, mv - a * mu]; };
+    const [ax, bx] = fit(pts.map(p => p[0]), pts.map(p => p[2])), [ay, by] = fit(pts.map(p => p[1]), pts.map(p => p[3]));
+    const names = G.n.slice(), base = {};
+    for (const [, srcs, poly, rn] of R) {
+      const ids = srcs.map(n => G.n.indexOf(n)).filter(c => c >= 0); if (!ids.length || names.length >= 254) continue;
+      let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9; for (const [lo, la] of poly) { const x = ax * lo + bx, y = ay * la + by; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+      const nid = names.length; let hit = 0;
+      for (let y = Math.max(0, y0 | 0); y <= Math.min(H - 1, y1 + 1); y++) for (let x = Math.max(0, x0 | 0); x <= Math.min(W - 1, x1 + 1); x++) {
+        const i = y * W + x; if (!ids.includes(ctry[i])) continue;
+        if (inPoly([(x + 0.5 - bx) / ax, (y + 0.5 - by) / ay], poly)) { ctry[i] = nid; hit++; }
+      }
+      if (hit) { names.push(rn); base[rn] = G.n[ids[0]]; }
+    }
+    const out = []; let cur = ctry[0], len = 0;
+    for (let i = 0; i < N; i++) { if (ctry[i] === cur && len < 65535) len++; else { out.push(cur, len); cur = ctry[i]; len = 1; } }
+    out.push(cur, len);
+    const u8 = new Uint8Array(new Uint16Array(out).buffer); let str = ""; for (let i = 0; i < u8.length; i += 8192) str += String.fromCharCode.apply(null, u8.subarray(i, i + 8192));
+    return Object.assign({}, G, { n: names, r: typeof btoa === "function" ? btoa(str) : Buffer.from(u8).toString("base64"), hist: { year, base } });
+  }
+  function histBorders(w, s) { const R = HB[s.year]; if (!R) return;
+    const H = w.hist && w.hist.year === s.year ? w.hist : null;
+    for (const [owner, cs, poly, rn] of R) { const A = s.nations.find(n => n && n.name === owner);
+      if (H) { const ci = w.names.indexOf(rn); if (ci < 0) continue; let id = A ? A.id : 0;
+        if (!id) { const bi = w.names.indexOf(H.base[rn]); for (let p = 0; p < w.P && !id; p++) if (w.pCtry[p] === bi && s.owner[p]) id = s.owner[p]; }
+        for (let p = 0; p < w.P; p++) if (w.pCtry[p] === ci) s.owner[p] = id; continue; }
+      if (!A || !geoFit(w)) continue; const ids = cs.map(c => w.names.indexOf(c));
       for (let p = 0; p < w.P; p++) { if (!ids.includes(w.pCtry[p])) continue; const ll = provLL(w, p); if (ll && inPoly(ll, poly)) s.owner[p] = A.id; } }
     for (const n of s.nations) if (n && s.owner[n.capital] !== n.id) { let b = -1, bs = -1; for (let p = 0; p < w.P; p++) if (s.owner[p] === n.id && w.size[p] > bs) { bs = w.size[p]; b = p; } if (b >= 0) n.capital = b; } }
-
   function newCountryGame(w, opts) {
     const diff = DIFF[opts.diff] ? opts.diff : "standaard";
     const s = { v: 2, mode: "landen", t: 0, diff, map: opts.map, size: opts.size, owner: new Int16Array(w.P), mil: new Float32Array(w.P), nations: [null], armies: [], factions: [], seq: 1, over: null, winner: 0, ev: [], me: 0, peaceUntil: PEACE, think: 0 };
@@ -1476,6 +1523,7 @@ const WZ = (() => {
     const idx = new Map(); w.names.forEach((n, i) => idx.set(n, i));
     const groups = new Map(); // hoofdland -> {name, cs}
     const taken = new Set();
+    if (w.hist && w.hist.year === s.year) for (const rn of Object.keys(w.hist.base)) { const c = idx.get(rn); if (c !== undefined) taken.add(c); }
     for (const [name, list] of era.u) {
       const cs = list.split(",").map(n => idx.get(n)).filter(c => c !== undefined && byC.has(c) && !taken.has(c));
       if (!cs.length) continue; cs.forEach(c => taken.add(c));
@@ -2408,7 +2456,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -3752,11 +3800,11 @@ function focusPanel() {
 
 // ---------- kaart laden ----------
 const mapCache = {}, mapG = {};
-const mapKey = () => settings.map === "mega" ? "wereld-giga" : settings.map + "-" + settings.size;
+const mapKey = () => (settings.map === "mega" ? "wereld-giga" : settings.map + "-" + settings.size) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
 async function loadMap(id) {
   $("loading").classList.remove("hidden");
   if (id.startsWith("eigen_") && !mapG[id]) { loadWorlds(); const wd = worlds.find(x => "eigen_" + x.id + "-normaal" === id); if (wd) mapG[id] = buildG(wd).G; }
-  if (!mapCache[id] || mapCache[id]._mut) { const G = mapG[id] || (mapG[id] = await (await fetch("maps/" + id + ".json")).json()); mapCache[id] = WZ.makeWorld(G, id.split("-")[1]); }
+  if (!mapCache[id] || mapCache[id]._mut) { const [bid, yr] = id.split("@"); let G = mapG[bid] || (mapG[bid] = await (await fetch("maps/" + bid + ".json")).json()); if (yr) G = WZ.histG(G, yr); mapCache[id] = WZ.makeWorld(G, bid.split("-")[1]); }
   w = mapCache[id]; mapId = id; W = w.W; H = w.H; N = w.N; pBox.clear(); sOrd.clear(); sieged = new Set();
   off = document.createElement("canvas"); off.width = W; off.height = H; octx = off.getContext("2d"); img = octx.createImageData(W, H); px = img.data;
   await loadKlimaat(); makeTerrain(); $("loading").classList.add("hidden");
@@ -4269,7 +4317,7 @@ function lesShow() { const L = LESSONS[LES.k], st = L.steps[LES.i]; LES.t0 = per
     ${st.arrows ? `<div class="lesLeg">${st.arrows.map(a => `<span><i style="background:${LES_C[a.c]}"></i>${E(a.l)}</span>`).join("")}</div>` : ""}
     <div class="lesNav"><button type="button" id="lesP" ${LES.i ? "" : "disabled"}>◀ Vorige</button>${LES.i < L.steps.length - 1 ? `<button type="button" class="red" id="lesN">Volgende ▶</button>` : `<button type="button" class="red" id="lesW">🤔 Wat als...?</button>`}</div>`;
   $("lesX").onclick = lesClose; $("lesP").onclick = () => { if (LES.i) { LES.i--; lesShow(); } }; if ($("lesN")) $("lesN").onclick = () => { LES.i++; lesShow(); }; if ($("lesW")) $("lesW").onclick = lesWhat; }
-async function startLesson(k) { closeOv(); const L = LESSONS[k]; await loadMap("europa-normaal");
+async function startLesson(k) { closeOv(); const L = LESSONS[k]; await loadMap("europa-groot@" + L.jaar);
   s = WZ.newGame(w, { mode: "landen", diff: "standaard", map: "europa", size: "normaal", year: L.jaar, hist: "rand" }); s.watch = true; s.me = 1; s.lesson = true; s.armies = [];
   LES = { k, i: 0, base: new Int16Array(s.owner) }; paused = true; picking = false; $("hud").classList.add("hidden"); $("bottom").classList.add("hidden"); $("pickHint").classList.add("hidden"); $("lesBox").classList.remove("hidden");
   scale = minScale(); clampView(); fullPaint = true; paintAll(); lesShow(); }
@@ -4323,7 +4371,7 @@ function histMenu() { const L = scenLoad();
     if (a) startLesson(a.dataset.les); else if (b) startScenario(PRESETS[b.dataset.pre]); else if (c) startScenario(L[+c.dataset.my]); else if (d) { L.splice(+d.dataset.del, 1); scenSave(L); histMenu(); } };
   $("hmB2").onclick = () => scenBuilder({ war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {} }); $("hmB").onclick = () => menu(null); }
 async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "normaal"; keepSet();
-  await loadMap("europa-normaal");
+  await loadMap("europa-normaal@" + war.jaar);
   s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "normaal", year: war.jaar, hist: "hist" }); s.me = 0;
   // geschiedenis aanpassen
   const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
