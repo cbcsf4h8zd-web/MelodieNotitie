@@ -1595,15 +1595,15 @@ const WZ = (() => {
     const nbs = [...neighbours(w, s, id).keys()].filter(o => s.nations[o] && s.nations[o].alive);
     const found = (naam, tegen) => { const f = makeFac(s, id, naam); if (tegen) f.tegen = tegen.id;
       const cand = nbs.concat(s.nations.filter(x => x && x.alive && F.lean[x.name] === naam).map(x => x.id)).filter(o => o !== s.me && !s.nations[o].fac && !s.nations[o].overlord && !F.neutral.includes(s.nations[o].name) && (!F.lean[s.nations[o].name] || F.lean[s.nations[o].name] === naam) && !s.armies.some(a => (a.o === o && a.fight === id) || (a.o === id && a.fight === o)));
-      cand.sort((a, b) => (F.lean[s.nations[b].name] === naam) - (F.lean[s.nations[a].name] === naam) || power(s, b) - power(s, a));
+      cand.sort((a, b) => (F.lean[s.nations[b].name] === naam) - (F.lean[s.nations[a].name] === naam) || Math.random() - 0.5);
       if (cand.length) joinFac(s, cand[0], f.id);
       news(tegen ? `${n.name} richt ${f.naam} op, als antwoord op ${tegen.naam}${cand.length ? " · " + s.nations[cand[0]].name + " doet mee" : ""}.` : `${n.name} richt ${f.naam} op${cand.length ? " samen met " + s.nations[cand[0]].name : ""}. Het eerste bondgenootschap is een feit!`);
       return f; };
     const nameFor = tegen => { const nm = lean && !s.factions.some(f => f.naam === lean) ? lean : null; return nm || (tegen ? "Tegenbond van " + n.name : "Bond van " + n.name); };
     if (!facs.length) {
       if (s.t < F.wait || id === s.me) return;
-      const pool = s.nations.filter(x => x && x.alive && x.bot && !x.overlord && !F.neutral.includes(x.name)), withLean = pool.filter(x => F.lean[x.name]); const big = (withLean.length ? withLean : pool).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 4);
-      if (big.includes(n) && Math.random() < 0.5) found(nameFor(null), null);
+      const pool = s.nations.filter(x => x && x.alive && x.bot && !x.overlord && !F.neutral.includes(x.name)), withLean = pool.filter(x => F.lean[x.name]); const big = (withLean.length ? withLean : pool).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 8);
+      if (big.includes(n) && Math.random() < 0.3) found(nameFor(null), null);
       return;
     }
     // neigt dit land naar een bond die al bestaat? dan sluit het zich daarbij aan
@@ -1615,10 +1615,10 @@ const WZ = (() => {
     // landen met een historische kant richten liever hun eigen bond op dan dat ze bij een vreemde aansluiten
     if (lean && !s.factions.some(f => f.naam === lean) && n.tiles > w.landN * 0.015) { found(lean, T); return; }
     const counter = facs.find(f => f.id !== T.id && f.tegen === T.id && members(s, f.id).length < maxM && (!lean || f.naam === lean)) || facs.find(f => f.id !== T.id && members(s, f.id).length < maxM && (!lean || f.naam === lean));
-    if (counter) { if (Math.random() < acceptChance(s, id, counter.leider) * (lean ? 1 : 0.35)) { joinFac(s, id, counter.id); news(`${n.name} sluit zich aan bij ${counter.naam} tegen ${T.naam}.`); } return; }
+    if (counter) { if (Math.random() < acceptChance(s, id, counter.leider) * (lean ? 1 : 0.6)) { joinFac(s, id, counter.id); news(`${n.name} sluit zich aan bij ${counter.naam} tegen ${T.naam}.`); } return; }
     if (lean) return;
     // alleen een van de sterkste bedreigde landen richt een tegenbond op
-    const thr = s.nations.filter(x => x && x.alive && x.bot && !x.fac && !x.overlord && !F.neutral.includes(x.name)).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 3);
+    const thr = s.nations.filter(x => x && x.alive && x.bot && !x.fac && !x.overlord && !F.neutral.includes(x.name)).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 6);
     if (thr.includes(n) && n.tiles > w.landN * 0.02) found(nameFor(T), T);
   }
   function makeFac(s, id, naam) { const f = { id: s.seq++, naam: String(naam).slice(0, 40), leider: id }; s.factions.push(f); joinFac(s, id, f.id); return f; }
@@ -4431,12 +4431,13 @@ async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.wa
   const lean = {}, neutral = [];
   for (const [naam, lead, rest] of WZ.SCEN[war.jaar].facs) for (const n of [lead, ...rest]) lean[n] = naam;
   for (const e of WZ.SCEN[war.jaar].ev) if (e[1] === "join" && !lean[e[2]]) lean[e[2]] = e[3];
-  for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && e[1] === "war")); if (side === "neutraal") { delete lean[n]; neutral.push(n); } else lean[n] = side; }
+  const pick = {}; // landen kiezen zelf (willekeurig); alleen wat jij in je scenario instelt telt
+  for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && e[1] === "war")); if (side === "neutraal") { delete lean[n]; neutral.push(n); } else { lean[n] = side; pick[n] = side; } }
   list = list.filter(e => e[1] !== "join");
   list.sort((a, b) => a[0] - b[0]); if (s.scen) { s.scen.list = list; s.scen.slow = SC_SLOW; }
   const me = natByName(sc.me); if (!me) { toast("❌ Land niet gevonden"); menu(null); return; }
   for (const n of s.nations) if (n && n.fac) n.fac = 0; s.factions = [];
-  s.freeFac = { wait: 45 * SC_SLOW, lean, neutral };
+  s.freeFac = { wait: 45 * SC_SLOW, lean: pick, neutral };
   const mf = lean[me.name] ? { naam: lean[me.name] } : null, enemies = [];
   fullPaint = true; paintAll(); startAs(me.id); labelT = -9;
   const OPP = { ww1: { "Entente": ["Centrale Mogendheden"], "Centrale Mogendheden": ["Entente"], "": ["Centrale Mogendheden"] }, ww2: { "Asmogendheden": ["Geallieerden", "Komintern"], "Geallieerden": ["Asmogendheden"], "Komintern": ["Asmogendheden"], "": ["Asmogendheden"] } }[sc.war] || {};
@@ -4444,7 +4445,7 @@ async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.wa
   if (sc.goal === "win" && !enemies.length) { const big = s.nations.filter(n => n && n.alive && n.id !== me.id).sort((a, b) => b.provs - a.provs).slice(0, 2); enemies.push(...big); }
   s.goal = { type: sc.goal, naam: sc.naam, until: war.eind * SC_SLOW, start: me.provs, targets: enemies.map(n => ({ id: n.id, naam: n.name, start: n.provs })) };
   const tx = sc.goal === "win" ? "Versla " + s.goal.targets.map(t => t.naam).join(" en ") + "." : sc.goal === "survive" ? "Zorg dat je land aan het einde van de oorlog nog bestaat." : "Verover heel Europa.";
-  paused = true; ov(`<h2>🎮 ${E(sc.naam)}</h2><p>${E(sc.brief || "")}</p><p><b style="color:var(--ink)">Doel:</b> ${E(tx)}</p>${mf ? `<p style="font-size:13px">Historisch hoorde je bij: ${E(mf.naam)}</p>` : ""}<p style="font-size:12.5px">Er bestaan nog geen allianties. Zodra het eerste bondgenootschap ontstaat, richten de andere landen er iets tegen op. Jij mag ook zelf een alliantie beginnen. Historische gebeurtenissen komen voorbij op hun moment.</p><button class="big red" type="button" id="scS">▶ Begin</button>`);
+  paused = true; ov(`<h2>🎮 ${E(sc.naam)}</h2><p>${E(sc.brief || "")}</p><p><b style="color:var(--ink)">Doel:</b> ${E(tx)}</p><p style="font-size:12.5px">Er bestaan nog geen allianties. Zodra het eerste bondgenootschap ontstaat, richten de andere landen er iets tegen op. Jij mag ook zelf een alliantie beginnen. Historische gebeurtenissen komen voorbij op hun moment.</p><button class="big red" type="button" id="scS">▶ Begin</button>`);
   $("scS").onclick = () => { closeOv(); resumePlay(); speed = 0.5; if (sc.arrows) planArr = { arrows: sc.arrows, t0: performance.now(), until: performance.now() + 12000 }; }; }
 function goalTick() { const g = s && s.goal; if (!g || g.done || s.over || s.watch) return; const me = s.nations[s.me]; let win = false, lose = !me || !me.alive || me.provs < g.start * 0.25;
   if (g.type === "win") win = g.targets.every(t => { const n = s.nations[t.id]; return !n || !n.alive || n.provs <= t.start * 0.35 || n.overlord === s.me || (n.fac && n.fac === me.fac); });
