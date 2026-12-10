@@ -4370,9 +4370,9 @@ function histMenu() { const L = scenLoad();
   $("ovc").onclick = e => { const a = e.target.closest("[data-les]"), b = e.target.closest("[data-pre]"), c = e.target.closest("[data-my]"), d = e.target.closest("[data-del]");
     if (a) startLesson(a.dataset.les); else if (b) startScenario(PRESETS[b.dataset.pre]); else if (c) startScenario(L[+c.dataset.my]); else if (d) { L.splice(+d.dataset.del, 1); scenSave(L); histMenu(); } };
   $("hmB2").onclick = () => scenBuilder({ war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {} }); $("hmB").onclick = () => menu(null); }
-async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "normaal"; keepSet();
-  await loadMap("europa-normaal@" + war.jaar);
-  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "normaal", year: war.jaar, hist: "hist" }); s.me = 0;
+async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "groot"; keepSet();
+  await loadMap("europa-groot@" + war.jaar);
+  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "groot", year: war.jaar, hist: "hist" }); s.me = 0;
   // geschiedenis aanpassen
   const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
   for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && (e[1] === "join" || e[1] === "war"))); if (side !== "neutraal") list.push([90, "join", n, side, "", `${n} kiest de kant van ${side}.`]); }
