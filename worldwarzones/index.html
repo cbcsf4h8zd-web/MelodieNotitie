@@ -1404,7 +1404,7 @@ const WZ = (() => {
   }
   function scenTick(w, s) {
     const sc = s.scen && SCEN[s.scen.y]; if (!sc || !s.scen.hist) return; const EV = s.scen.list || sc.ev;
-    while (s.scen.i < EV.length && EV[s.scen.i][0] <= s.t) {
+    while (s.scen.i < EV.length && EV[s.scen.i][0] * (s.scen.slow || 1) <= s.t) {
       const [, kind, who, what, datum, tekst] = EV[s.scen.i++]; const A = byName(s, who); if (!A) continue;
       const targets = Array.isArray(what) ? what.map(n => byName(s, n)).filter(Boolean) : [];
       if (A.id === s.me) { (s.histPend = s.histPend || []).push({ kind, who, what, datum, tekst }); continue; }
@@ -3301,7 +3301,7 @@ function hud() {
   const cap = WZ.poolCap(w, s, s.me);
   $("pool").textContent = fmt(me.pool); $("poolBar").style.width = Math.min(100, me.pool / cap * 100) + "%";
   { const sh = WZ.share(w, s, s.me) * 100; $("share").textContent = sh.toFixed(sh < 1 ? 2 : 1).replace(".", ",") + "%"; }; $("goal").textContent = Math.round(me.goal * 100) + "%";
-  const t = Math.floor(s.t); $("clock").textContent = "⏱ " + Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
+  const t = Math.floor(s.t), dd = scenDate(); $("clock").textContent = dd ? "📅 " + dd : "⏱ " + Math.floor(t / 60) + ":" + String(t % 60).padStart(2, "0");
   const fo = me.focus, fl = $("focusLine");
   if (fo && fo.cur) { const F = WZ.FOCUS[fo.cur]; fl.className = ""; fl.textContent = `🎯 ${F.icon} ${F.naam} · nog ${Math.ceil(fo.left)}s${fo.queue && fo.queue.length ? " · 📋 " + fo.queue.length : ""}`; $("bFocus").classList.remove("glow"); }
   else if (fo && Object.keys(WZ.FOCUS).some(k => WZ.focusOk(me, k))) { fl.className = "pick"; fl.textContent = "🎯 Geen focus bezig · tik op 🎯 Focus"; $("bFocus").classList.toggle("glow", !(focusSnooze > s.t)); }
@@ -3720,7 +3720,7 @@ function pauseMenu() {
   if (!s || s.over) return; paused = true; $("bPause").textContent = "▶";
   ov(`<h2>⏸ Gepauzeerd</h2><p>${(WZ.share(w, s, s.me) * 100).toFixed(1)}% veroverd · ${Math.floor(s.t / 60)} min gespeeld</p>
     <button class="big red" id="pC" type="button">▶ Verder spelen</button>
-    <div class="lab">Snelheid</div>${opts("pS", [["1", "1×"], ["2", "2×"], ["3", "3×"]], String(speed))}
+    <div class="lab">Snelheid</div>${opts("pS", [["0.5", "½×"], ["1", "1×"], ["2", "2×"], ["3", "3×"]], String(speed))}
     <button class="big" id="pM" type="button">📋 Missies en prestaties</button>
     <button class="big" id="pA" type="button">🧑‍💼 Adviseur en strategie</button>
     <button class="big" id="pE" type="button">📊 Economie en leger</button>
@@ -4370,23 +4370,38 @@ function histMenu() { const L = scenLoad();
   $("ovc").onclick = e => { const a = e.target.closest("[data-les]"), b = e.target.closest("[data-pre]"), c = e.target.closest("[data-my]"), d = e.target.closest("[data-del]");
     if (a) startLesson(a.dataset.les); else if (b) startScenario(PRESETS[b.dataset.pre]); else if (c) startScenario(L[+c.dataset.my]); else if (d) { L.splice(+d.dataset.del, 1); scenSave(L); histMenu(); } };
   $("hmB2").onclick = () => scenBuilder({ war: "ww1", me: "Duitse Keizerrijk", goal: "win", off: [], side: {} }); $("hmB").onclick = () => menu(null); }
+// scenario rustiger: gebeurtenissen 2× zo ver uit elkaar, en een lopende datum in beeld
+const SC_SLOW = 2;
+const MAANDEN = ["jan", "feb", "mrt", "apr", "mei", "jun", "jul", "aug", "sep", "okt", "nov", "dec"];
+const MAAND_LANG = ["januari", "februari", "maart", "april", "mei", "juni", "juli", "augustus", "september", "oktober", "november", "december"];
+const WAR_DATES = { "1914": ["1914-06-28", "1918-11-11"], "1936": ["1936-01-01", "1945-05-08"] };
+function parseDatum(d) { const m = String(d || "").toLowerCase().match(/^(?:(\d{1,2}) )?([a-z]+) (\d{4})$/) || String(d || "").match(/^(\d{4})$/); if (!m) return null;
+  if (m.length === 2) return Date.UTC(+m[1], 6, 1); const mi = MAANDEN.findIndex(x => m[2].startsWith(x) || (x === "mrt" && m[2].startsWith("maa"))); if (mi < 0) return null; return Date.UTC(+m[3], mi, m[1] ? +m[1] : 15); }
+let dateCache = null;
+function scenDate() { if (!s || !s.scen || !WAR_DATES[s.scen.y]) return null; const k = s.scen.slow || 1, y = s.scen.y;
+  if (!dateCache || dateCache.y !== y || dateCache.k !== k) { const war = Object.values(WAR).find(x => x.jaar === y), D = WAR_DATES[y];
+    const pts = [[0, Date.parse(D[0])]]; for (const e of WZ.SCEN[y].ev) { const ms = parseDatum(e[4]); if (ms && ms > pts[pts.length - 1][1] && e[0] * k > pts[pts.length - 1][0]) pts.push([e[0] * k, ms]); }
+    const endT = (war ? war.eind : 360) * k, endMs = Date.parse(D[1]); if (endT > pts[pts.length - 1][0] && endMs > pts[pts.length - 1][1]) pts.push([endT, endMs]); dateCache = { y, k, pts }; }
+  const P = dateCache.pts; let i = 0; while (i < P.length - 2 && s.t > P[i + 1][0]) i++;
+  const [t0, d0] = P[i], [t1, d1] = P[Math.min(i + 1, P.length - 1)]; const ms = t1 > t0 ? d0 + (d1 - d0) * Math.min(1, Math.max(0, (s.t - t0) / (t1 - t0))) : d0;
+  const dt = new Date(ms); return dt.getUTCDate() + " " + MAANDEN[dt.getUTCMonth()] + " " + dt.getUTCFullYear(); }
 async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "groot"; keepSet();
   await loadMap("europa-groot@" + war.jaar);
   s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "groot", year: war.jaar, hist: "hist" }); s.me = 0;
   // geschiedenis aanpassen
   const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
   for (const [n, side] of Object.entries(sc.side || {})) { list = list.filter(e => !(e[2] === n && (e[1] === "join" || e[1] === "war"))); if (side !== "neutraal") list.push([90, "join", n, side, "", `${n} kiest de kant van ${side}.`]); }
-  list.sort((a, b) => a[0] - b[0]); if (s.scen) s.scen.list = list;
+  list.sort((a, b) => a[0] - b[0]); if (s.scen) { s.scen.list = list; s.scen.slow = SC_SLOW; }
   const me = natByName(sc.me); if (!me) { toast("❌ Land niet gevonden"); menu(null); return; }
   fullPaint = true; paintAll(); startAs(me.id); labelT = -9;
   const mf = s.factions.find(f => f.id === me.fac), enemies = [];
   const OPP = { ww1: { "Entente": ["Centrale Mogendheden"], "Centrale Mogendheden": ["Entente"], "": ["Centrale Mogendheden"] }, ww2: { "Asmogendheden": ["Geallieerden", "Komintern"], "Geallieerden": ["Asmogendheden"], "Komintern": ["Asmogendheden"], "": ["Asmogendheden"] } }[sc.war] || {};
   if (sc.goal === "win") for (const fn of OPP[mf ? mf.naam : ""] || OPP[""] || []) { const f = s.factions.find(x => x.naam === fn); if (!f) continue; const L0 = s.nations[f.leider]; if (L0 && L0.alive) enemies.push(L0); s.nations.filter(n => n && n.alive && n.fac === f.id && n.provs >= 8 && n.id !== me.id && n !== L0).sort((x, y) => y.provs - x.provs).slice(0, 1).forEach(n => enemies.push(n)); }
   if (sc.goal === "win" && !enemies.length) { const big = s.nations.filter(n => n && n.alive && n.id !== me.id).sort((a, b) => b.provs - a.provs).slice(0, 2); enemies.push(...big); }
-  s.goal = { type: sc.goal, naam: sc.naam, until: war.eind, start: me.provs, targets: enemies.map(n => ({ id: n.id, naam: n.name, start: n.provs })) };
+  s.goal = { type: sc.goal, naam: sc.naam, until: war.eind * SC_SLOW, start: me.provs, targets: enemies.map(n => ({ id: n.id, naam: n.name, start: n.provs })) };
   const tx = sc.goal === "win" ? "Versla " + s.goal.targets.map(t => t.naam).join(" en ") + "." : sc.goal === "survive" ? "Zorg dat je land aan het einde van de oorlog nog bestaat." : "Verover heel Europa.";
   paused = true; ov(`<h2>🎮 ${E(sc.naam)}</h2><p>${E(sc.brief || "")}</p><p><b style="color:var(--ink)">Doel:</b> ${E(tx)}</p>${mf ? `<p style="font-size:13px">Jouw kant: ${E(mf.naam)}</p>` : ""}<p style="font-size:12.5px">Historische gebeurtenissen komen voorbij op hun moment. Jij kiest of je ze volgt.</p><button class="big red" type="button" id="scS">▶ Begin</button>`);
-  $("scS").onclick = () => { closeOv(); resumePlay(); if (sc.arrows) planArr = { arrows: sc.arrows, t0: performance.now(), until: performance.now() + 12000 }; }; }
+  $("scS").onclick = () => { closeOv(); resumePlay(); speed = 0.5; if (sc.arrows) planArr = { arrows: sc.arrows, t0: performance.now(), until: performance.now() + 12000 }; }; }
 function goalTick() { const g = s && s.goal; if (!g || g.done || s.over || s.watch) return; const me = s.nations[s.me]; let win = false, lose = !me || !me.alive || me.provs < g.start * 0.25;
   if (g.type === "win") win = g.targets.every(t => { const n = s.nations[t.id]; return !n || !n.alive || n.provs <= t.start * 0.35 || n.overlord === s.me || (n.fac && n.fac === me.fac); });
   if (g.type === "survive") win = s.t >= g.until && me.alive && me.provs >= g.start * 0.5;
