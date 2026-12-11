@@ -1193,7 +1193,7 @@ const WZ = (() => {
       const par = new Int32Array(nc).map((_, i) => i), find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
       const nbs = Array.from({ length: nc }, () => new Set());
       for (let i = 0; i < N; i++) if (land[i]) { const m = nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (land[j] && comp[j] !== comp[i] && cc[comp[j]] === cc[comp[i]]) nbs[comp[i]].add(comp[j]); } }
-      const sz = cs.slice(), MIN = PS * 0.7; let changed = true;
+      const sz = cs.slice(), MIN = PS * 0.5; let changed = true;
       while (changed) { changed = false; const order = [...Array(nc).keys()].filter(x => find(x) === x && sz[x] < MIN).sort((a2, b2) => sz[a2] - sz[b2]);
         for (const x of order) { if (find(x) !== x || sz[x] >= MIN) continue; let best = -1, bs = 1e18; for (const y0 of nbs[x]) { const y = find(y0); if (y === x) continue; if (sz[y] < bs) { bs = sz[y]; best = y; } } if (best < 0) continue;
           par[x] = best; sz[best] += sz[x]; for (const y0 of nbs[x]) nbs[best].add(y0); changed = true; } }
@@ -1201,7 +1201,7 @@ const WZ = (() => {
       // 3. elk samengevoegd gebied wordt een of meer provincies
       const tilesOf = new Map(); for (let i = 0; i < N; i++) if (comp[i] >= 0) { let a2 = tilesOf.get(comp[i]); if (!a2) tilesOf.set(comp[i], a2 = []); a2.push(i); }
       for (const [cid, tiles] of tilesOf) {
-        const k = Math.max(1, Math.round(tiles.length / (PS * 1.5))), seeds = [tiles[(rnd() * tiles.length) | 0]];
+        const k = Math.max(1, Math.round(tiles.length / (PS * 1.1))), seeds = [tiles[(rnd() * tiles.length) | 0]];
         while (seeds.length < k) { let best = -1, bd = -1; for (let z = 0; z < 30; z++) { const t2 = tiles[(rnd() * tiles.length) | 0]; let d = 1e18; for (const u of seeds) { const e = dist2(t2, u); if (e < d) d = e; } if (d > bd) { bd = d; best = t2; } } seeds.push(best); }
         for (const sd of seeds) if (prov[sd] < 0) { prov[sd] = pn++; pc.push(ctry[sd]); q[qt++] = sd; }
       }
@@ -1273,7 +1273,7 @@ const WZ = (() => {
     let pName = null; if (adm && admNames) { pName = new Array(P).fill(""); for (let p = 0; p < P; p++) { const cnt2 = new Map(); for (let k = start[p]; k < start[p + 1]; k++) { const v = adm[list[k]]; if (v) cnt2.set(v, (cnt2.get(v) || 0) + 1); } let bv = 0, bc2 = 0; for (const [v, c2] of cnt2) if (c2 > bc2) { bc2 = c2; bv = v; } if (bv) pName[p] = admNames[bv - 1]; }
       const seenN = new Map(); for (let p = 0; p < P; p++) if (pName[p]) { const k2 = pCtry[p] + "|" + pName[p]; seenN.set(k2, (seenN.get(k2) || 0) + 1); }
       const nr = new Map(); for (let p = 0; p < P; p++) if (pName[p] && seenN.get(pCtry[p] + "|" + pName[p]) > 1) { const k2 = pCtry[p] + "|" + pName[p], i2 = (nr.get(k2) || 0) + 1; nr.set(k2, i2); pName[p] += " " + ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][Math.min(9, i2 - 1)]; } }
-    return { W, H, N, wrap, hist: G.hist || null, pName, pv: G.a ? 2 : 0, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
+    return { W, H, N, wrap, hist: G.hist || null, pName, pv: G.a ? 3 : 0, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
   }
 
   const pdist = (w, a, b) => { let dx = Math.abs(w.cx[a] - w.cx[b]); if (w.wrap) dx = Math.min(dx, w.W - dx); return Math.hypot(dx, w.cy[a] - w.cy[b]); };
@@ -4791,8 +4791,8 @@ const PRESETS = {
   ww2_uk: { naam: "Groot-Brittannië verslaat de As", war: "ww2", me: "Verenigd Koninkrijk", goal: "win", off: [], side: {}, brief: "Bescherm je eiland, help Frankrijk en versla Duitsland en Italië.", arrows: [{ p: ["Verenigd Koninkrijk", ["Frankrijk", "Verenigd Koninkrijk", 0.38]], c: "e", l: "Naar het vasteland" }] },
   ww2_nl: { naam: "Nederland overleeft", war: "ww2", me: "Nederland", goal: "survive", off: [], side: {}, brief: "Neutraal zijn helpt misschien niet. Bouw bunkers, zoek bondgenoten en zorg dat Nederland aan het einde nog bestaat." }
 };
-const WAR = { ww1: { jaar: "1914", eind: 340, naam: "WO1 (1914)", nations: ["Duitse Keizerrijk", "Oostenrijk-Hongarije", "Ottomaanse Rijk", "Frankrijk", "Verenigd Koninkrijk", "Russisch Keizerrijk", "Koninkrijk Italië", "Koninkrijk Servië", "België", "Nederland", "Bulgarije", "Roemenië"], sides: { "Koninkrijk Italië": ["Entente", "Centrale Mogendheden"], "Ottomaanse Rijk": ["Centrale Mogendheden", "Entente"], "Bulgarije": ["Centrale Mogendheden", "Entente"], "Roemenië": ["Entente", "Centrale Mogendheden"] } },
-  ww2: { jaar: "1936", eind: 360, naam: "WO2 (1936)", nations: ["Verenigd Koninkrijk", "Frankrijk", "Sovjet-Unie", "Polen", "Nederland", "België", "Koninkrijk Italië", "Duitse Rijk", "Finland", "Zweden", "Spanje", "Joegoslavië"], sides: { "Koninkrijk Italië": ["Asmogendheden", "Geallieerden"], "Hongarije": ["Asmogendheden", "Geallieerden"], "Roemenië": ["Asmogendheden", "Geallieerden"], "Sovjet-Unie": ["Geallieerden", "Asmogendheden"] } } };
+const WAR = { ww1: { jaar: "1914", eind: 340, naam: "WO1 (1914)", nations: ["Duitse Keizerrijk", "Oostenrijk-Hongarije", "Ottomaanse Rijk", "Frankrijk", "Verenigd Koninkrijk", "Russisch Keizerrijk", "Koninkrijk Italië", "Koninkrijk Servië", "België", "Nederland", "Bulgarije", "Roemenië", "Griekenland", "Montenegro", "Albanië", "Spanje", "Portugal", "Zwitserland", "Luxemburg", "Denemarken", "Noorwegen", "Zweden", "Frans-Noord-Afrika", "Iran"], sides: { "Koninkrijk Italië": ["Entente", "Centrale Mogendheden"], "Ottomaanse Rijk": ["Centrale Mogendheden", "Entente"], "Bulgarije": ["Centrale Mogendheden", "Entente"], "Roemenië": ["Entente", "Centrale Mogendheden"] } },
+  ww2: { jaar: "1936", eind: 360, naam: "WO2 (1936)", nations: ["Duitse Rijk", "Verenigd Koninkrijk", "Frankrijk", "Sovjet-Unie", "Koninkrijk Italië", "Polen", "Nederland", "België", "Finland", "Zweden", "Noorwegen", "Denemarken", "Spanje", "Portugal", "Joegoslavië", "Roemenië", "Hongarije", "Bulgarije", "Griekenland", "Tsjecho-Slowakije", "Oostenrijk", "Zwitserland", "Ierland", "Turkije", "Estland", "Letland", "Litouwen", "Albanië", "Luxemburg", "Irak", "Iran"], sides: { "Koninkrijk Italië": ["Asmogendheden", "Geallieerden"], "Hongarije": ["Asmogendheden", "Geallieerden"], "Roemenië": ["Asmogendheden", "Geallieerden"], "Sovjet-Unie": ["Geallieerden", "Asmogendheden"] } } };
 let LES = null, planArr = null;
 function cIdx(name) { return w.names.indexOf(name); }
 function ctryCenter(name) { const ci = cIdx(name); let x = 0, y = 0, n = 0; if (ci < 0) return null; for (let p = 0; p < w.P; p++) if (w.pCtry[p] === ci) { const k = w.size[p]; x += w.cx[p] * k; y += w.cy[p] * k; n += k; } return n ? [x / n, y / n] : null; }
@@ -4848,13 +4848,13 @@ function scenBuilder(sc) { const war = WAR[sc.war], evs = WZ.SCEN[war.jaar].ev;
   const sideRows = Object.entries(war.sides).map(([n, opts2]) => `<div class="lab" style="margin-top:6px">${E(n)} kiest</div>${opts("sd_" + n.replace(/\W/g, ""), [["hist", "📜 Zoals echt"], ...opts2.map(o => [o, o]), ["neutraal", "🏳️ Neutraal"]], sc.side[n] || "hist")}`).join("");
   ov(`<h2>🛠️ Eigen scenario</h2><p>Kies je oorlog en je land, zet gebeurtenissen aan of uit, en laat landen een andere kant kiezen.</p>
     <div class="lab">Oorlog</div>${opts("scW", [["ww1", "🪖 WO1 · 1914"], ["ww2", "✈️ WO2 · 1936"]], sc.war)}
-    <div class="lab">Jij speelt als</div>${opts("scMe", war.nations.map(n => [n, n]), sc.me)}
+    <div class="lab">Jij speelt als (${war.nations.length} landen)</div><select id="scMe" style="width:100%;padding:12px;border-radius:10px;background:#13233a;color:var(--ink);border:1px solid #2b4566;font-size:16px">${war.nations.map(n => `<option value="${E(n)}" ${n === sc.me ? "selected" : ""}>${E(n)}</option>`).join("")}</select>
     <div class="lab">Doel</div>${opts("scG", [["win", "🏆 Win de oorlog"], ["survive", "🛡️ Overleef tot het einde"], ["world", "🌍 Verover heel Europa"]], sc.goal)}
     ${sideRows}<div class="lab" style="margin-top:6px">Gebeurtenissen (vinkje uit = gebeurt niet)</div><div class="scList">${evRows}</div>
     <div class="lab">Naam</div><input id="scN" maxlength="40" value="${E(sc.naam || "Mijn scenario")}" style="width:100%;padding:10px;border-radius:10px;border:1px solid var(--line);background:rgba(255,255,255,.06);color:var(--ink);font:inherit">
     <button class="big red" type="button" id="scGo">▶ Start scenario</button><button class="big" type="button" id="scSv" style="min-height:44px;font-size:14px">💾 Opslaan en starten</button><button class="big" type="button" id="scB" style="min-height:44px;font-size:14px">↩️ Terug</button>`);
   const read = () => { sc.naam = $("scN").value.trim() || "Mijn scenario"; sc.off = [...document.querySelectorAll("[data-ev]")].filter(c => !c.checked).map(c => +c.dataset.ev); };
-  bindOpts("scW", v => { read(); scenBuilder({ war: v, me: WAR[v].nations[0], goal: sc.goal, off: [], side: {}, naam: sc.naam }); }); bindOpts("scMe", v => sc.me = v); bindOpts("scG", v => sc.goal = v);
+  bindOpts("scW", v => { read(); scenBuilder({ war: v, me: WAR[v].nations[0], goal: sc.goal, off: [], side: {}, naam: sc.naam }); }); $("scMe").onchange = e => { sc.me = e.target.value; }; bindOpts("scG", v => sc.goal = v);
   for (const n of Object.keys(war.sides)) bindOpts("sd_" + n.replace(/\W/g, ""), v => { if (v === "hist") delete sc.side[n]; else sc.side[n] = v; });
   $("scGo").onclick = () => { read(); startScenario(sc); }; $("scSv").onclick = () => { read(); const L = scenLoad().filter(x => x.naam !== sc.naam); L.unshift(JSON.parse(JSON.stringify(sc))); scenSave(L.slice(0, 20)); startScenario(sc); }; $("scB").onclick = () => histMenu(); }
 function histMenu() { const L = scenLoad();
