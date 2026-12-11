@@ -1999,6 +1999,7 @@ const WZ = (() => {
       const m = s.mil[q];
       if (!s.siege) s.siege = {}; const sg = s.siege[q]; if (!sg || sg.by !== attackers[0].o || s.t - sg.t > 1) s.siege[q] = { by: attackers[0].o, m0: Math.max(m, 1), t: s.t }; else sg.t = s.t;
       const hit = A * K * 1.6 * seaPen * am * dt / TERR[terOf(w, q)].def; s.mil[q] = m - hit;
+      if (!s.battles) s.battles = {}; s.battles[q] = s.t; if (!s.bWho) s.bWho = {}; s.bWho[q] = [attackers[0].o, o];
       if (attackers.some(a => a.o === s.me)) { s.psiege = s.psiege || {}; const ps = s.psiege[q] || (s.psiege[q] = { dmg: 0 }); ps.dmg += hit * attackers.filter(a => a.o === s.me).reduce((x, a) => x + a.n, 0) / A; ps.t = s.t; }
       // reserve schiet automatisch te hulp bij een aanval op eigen land
       const Od = s.nations[o]; if (Od && Od.pool > 0) { const give = Math.min(Od.pool, poolCap(w, s, o) * (o === s.me ? 0.03 : 0.012) * dt, Math.max(0, milMax(w, s, q) - s.mil[q])); Od.pool -= give; s.mil[q] += give; }
@@ -3341,6 +3342,26 @@ function drawBall(n, x, y, r, faceRight, angry, t) {
     ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(ex * r + 0.08 * r, -0.1 * r, 0.08 * r, 0, 7); ctx.fill(); }
   if (angry) { ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.12 * r, -0.42 * r); ctx.lineTo(0.22 * r, -0.3 * r); ctx.moveTo(0.62 * r, -0.42 * r); ctx.lineTo(0.3 * r, -0.3 * r); ctx.stroke(); }
   ctx.restore(); }
+// ---------- pixel-front: een aangevallen provincie kleurt pixel voor pixel naar de aanvaller ----------
+const fronts = new Map(); window.__fronts = fronts;
+function drawFronts() {
+  if (!s.battles || !s.bWho) return; const seen = new Set();
+  for (const q0 in s.battles) { const q = +q0, who = s.bWho[q]; if (!who || s.t - s.battles[q] > 1.5) continue; const [a, d] = who; if (s.owner[q] !== d) continue;
+    const atk = s.armies.find(x => x.o === a && x.path.length && x.path[0].q === q) || s.armies.find(x => x.o === a && x.p !== q && w.adj[q].includes(x.p)); const from = atk ? atk.p : w.adj[q].find(r => s.owner[r] === a);
+    if (from === undefined) continue; seen.add(q);
+    const def = s.mil[q] + WZ.armiesIn(s, q).filter(x => x.o === d).reduce((m, x) => m + x.n, 0);
+    let F = fronts.get(q); if (!F || F.a !== a || F.d !== d) { F = { a, d, max: def, from, k: -1 }; fronts.set(q, F); }
+    F.max = Math.max(F.max, def); const prog = Math.max(0, Math.min(0.96, 1 - def / Math.max(1, F.max)));
+    if (!F.c) { const i0 = w.start[q], i1 = w.start[q + 1]; let x0 = 1e9, y0 = 1e9, x1 = -1, y1 = -1; const T = [];
+      const dx = w.cx[q] - w.cx[from], dy = w.cy[q] - w.cy[from];
+      for (let i = i0; i < i1; i++) { const tt = w.list[i], x = tt % W, y = (tt / W) | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); T.push([x, y, (x - w.cx[from]) * dx + (y - w.cy[from]) * dy + (Math.random() - 0.5) * (Math.abs(dx) + Math.abs(dy)) * 2]); }
+      if (x1 - x0 > W / 2) continue; T.sort((p1, p2) => p1[2] - p2[2]); F.T = T; F.x0 = x0; F.y0 = y0; F.c = document.createElement("canvas"); F.c.width = x1 - x0 + 1; F.c.height = y1 - y0 + 1; F.g = F.c.getContext("2d"); F.img = F.g.createImageData(F.c.width, F.c.height); }
+    if (!F.fl) { const fc = document.createElement("canvas"); fc.width = F.c.width; fc.height = F.c.height; const fg = fc.getContext("2d"); try { drawFlag(fg, flagOf(s.nations[a]), fc.width, fc.height); } catch (e) { const [r, g, b] = col(a); fg.fillStyle = `rgb(${r},${g},${b})`; fg.fillRect(0, 0, fc.width, fc.height); } F.fl = fg.getImageData(0, 0, fc.width, fc.height).data; }
+    const k = Math.floor(prog * F.T.length); if (k !== F.k) { const D = F.img.data, L = F.fl; for (let i = Math.max(0, F.k); i < k; i++) { const [x, y] = F.T[i], o = ((y - F.y0) * F.c.width + (x - F.x0)) * 4; const st = ((x + y) & 3) === 0 ? 0.72 : 1; D[o] = L[o] * st; D[o + 1] = L[o + 1] * st; D[o + 2] = L[o + 2] * st; D[o + 3] = 240; } F.k = k; F.g.putImageData(F.img, 0, 0); }
+    if (F.k > 0) { ctx.save(); ctx.imageSmoothingEnabled = false; ctx.drawImage(F.c, scrX(F.x0), scrY(F.y0), F.c.width * scale, F.c.height * scale); ctx.restore(); }
+  }
+  for (const q of fronts.keys()) if (!seen.has(q)) fronts.delete(q);
+}
 function drawBalls() {
   if (!s.battles || !s.bWho) return; const t = performance.now(); let shown = 0;
   for (const q in s.battles) { const who = s.bWho[q]; if (!who || s.t - s.battles[q] > 0.6) continue; const [a, d] = who; if (a !== s.me && d !== s.me && scale < 3) continue;
@@ -3357,7 +3378,7 @@ function render() {
   if (w.wrap) for (let X = ox; X < VW; X += span) ctx.drawImage(off, X, oy, span, H * scale);
   else ctx.drawImage(off, ox, oy, span, H * scale);
   if (!s) return;
-  drawFlags();
+  drawFlags(); drawFronts();
   const now = performance.now(), pulse = 0.5 + 0.5 * Math.sin(now / 160);
   ctx.lineJoin = "round"; ctx.miterLimit = 2;
   // hoofdsteden
