@@ -1426,7 +1426,7 @@ const WZ = (() => {
     applyHist(w, s, A, h.kind, h.what, targets); return h;
   }
   // ---------- echte historische grenzen (lengte- en breedtegraden) ----------
-  const GEO_REF = { "Frankrijk": [2.5, 46.6], "Spanje": [-3.7, 40.2], "Duitsland": [10.4, 51.1], "Polen": [19.4, 52.1], "Oekraïne": [31.2, 49.0], "Roemenië": [25.0, 45.9], "Zweden": [16.7, 62.0], "Finland": [26.0, 64.0], "Verenigd Koninkrijk": [-2.0, 54.0], "Ierland": [-8.2, 53.2], "Turkije": [35.2, 39.0], "Griekenland": [22.6, 39.3], "Wit-Rusland": [28.0, 53.5], "Hongarije": [19.4, 47.2], "Portugal": [-8.0, 39.6], "Tsjechië": [15.3, 49.8], "Oostenrijk": [14.1, 47.6], "Bulgarije": [25.2, 42.7], "Servië": [20.8, 44.0], "Nederland": [5.6, 52.2], "België": [4.7, 50.6], "Litouwen": [23.9, 55.3], "Letland": [24.9, 56.9], "Estland": [25.5, 58.7], "Zwitserland": [8.2, 46.8], "Slowakije": [19.5, 48.7], "Moldavië": [28.4, 47.2] };
+  const GEO_REF = { "Frankrijk": [2.5, 46.6], "Spanje": [-3.7, 40.2], "Duitsland": [10.4, 51.1], "Polen": [19.4, 52.1], "Oekraïne": [31.2, 49.0], "Roemenië": [25.0, 45.9], "Zweden": [16.7, 62.0], "Finland": [26.0, 64.0], "Verenigd Koninkrijk": [-2.0, 54.0], "Ierland": [-8.2, 53.2], "Turkije": [35.2, 39.0], "Griekenland": [22.6, 39.3], "Wit-Rusland": [28.0, 53.5], "Hongarije": [19.4, 47.2], "Portugal": [-8.0, 39.6], "Tsjechië": [15.3, 49.8], "Oostenrijk": [14.1, 47.6], "Bulgarije": [25.2, 42.7], "Servië": [20.8, 44.0], "Nederland": [5.6, 52.2], "België": [4.7, 50.6], "Litouwen": [23.9, 55.3], "Letland": [24.9, 56.9], "Estland": [25.5, 58.7], "Zwitserland": [8.2, 46.8], "Slowakije": [19.5, 48.7], "Moldavië": [28.4, 47.2], "Brazilië": [-53, -10], "China": [104, 35], "India": [79, 22], "Australië": [134, -25], "Egypte": [30, 26.5], "Nigeria": [8, 9.5], "Zuid-Afrika": [24.5, -29], "Argentinië": [-64, -35], "Mexico": [-102, 23.5], "Iran": [53.5, 32.5], "Saudi-Arabië": [45, 24], "Algerije": [2.6, 28], "Kazachstan": [67, 48], "Mongolië": [103, 46.8], "Peru": [-75, -9.5], "Colombia": [-73, 4], "Ethiopië": [39.5, 8.6], "Congo-Kinshasa": [23.6, -2.9], "Pakistan": [69.3, 30], "Japan": [138, 37] };
   function geoFit(w) { if (w._geo !== undefined) return w._geo; const pts = [];
     for (const [nm, [lo, la]] of Object.entries(GEO_REF)) { const ci = w.names.indexOf(nm); if (ci < 0) continue; let x = 0, y = 0, n = 0; for (let p = 0; p < w.P; p++) if (w.pCtry[p] === ci) { const k = w.size[p]; x += w.cx[p] * k; y += w.cy[p] * k; n += k; } if (n) pts.push([lo, la, x / n, y / n]); }
     if (pts.length < 6) return (w._geo = null);
@@ -1625,6 +1625,10 @@ const WZ = (() => {
     const thr = s.nations.filter(x => x && x.alive && x.bot && !x.fac && !x.overlord && !F.neutral.includes(x.name)).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 6);
     if (thr.includes(n) && n.tiles > w.landN * 0.02) found(nameFor(T), T);
   }
+  // hoofdstad verplaatsen: kost 25% van je reserve en stabiliteit, daarna 3 minuten wachten
+  function moveCapital(w, s, id, p) { const n = s.nations[id]; if (!n || s.owner[p] !== id) return { err: "dit is niet jouw provincie" }; if (p === n.capital) return { err: "dit is al je hoofdstad" };
+    const wait = 180 - (s.t - (n.capMoved ?? -1e9)); if (wait > 0) return { err: "pas over " + Math.ceil(wait) + "s" };
+    const cost = n.pool * 0.25; n.pool -= cost; n.capital = p; n.capMoved = s.t; n.stab = Math.max(0, (n.stab ?? 60) - 8); return { ok: true, cost }; }
   function makeFac(s, id, naam) { const f = { id: s.seq++, naam: String(naam).slice(0, 40), leider: id }; s.factions.push(f); joinFac(s, id, f.id); return f; }
   function leaveFac(s, id) {
     const n = s.nations[id], f = facOf(s, n.fac); n.fac = 0; if (!f) return;
@@ -1926,7 +1930,7 @@ const WZ = (() => {
       for (const d of defs) d.n -= toDef * d.n / Dn;
       for (const a of attackers) a.n -= toAtt / meL * a.n / A;
       if (!s.battles) s.battles = {};
-      s.battles[q] = s.t;
+      s.battles[q] = s.t; if (!s.bWho) s.bWho = {}; s.bWho[q] = [attackers[0].o, o];
       if (o === s.me || attackers.some(a => a.o === s.me)) s.ev.push({ type: "battle", q, by: attackers[0].o, o });
     } else {
       const m = s.mil[q];
@@ -2497,7 +2501,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -2514,7 +2518,7 @@ let scale = 1, ox = 0, oy = 0, hlProv = null;
 let speed = 1, paused = false, frac = 0.5, armyFrac = 1, mode = "cmd";
 let sel = null, card = null, picking = false, dirty = new Set(), fullPaint = false;
 let db = null, uid = null;
-let settings = { chal: "geen", map: "europa", size: "normaal", diff: "standaard", mode: "spawn", bots: "20", flag: "alle", year: "2026", hist: "hist" };
+let settings = { tempo: "lang", chal: "geen", map: "europa", size: "normaal", diff: "standaard", mode: "spawn", bots: "20", flag: "alle", year: "2026", hist: "hist" };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("wwz2set") || "{}")); } catch (e) { }
 if (!settings.v3) { settings.map = "mega"; settings.v3 = 1; }
 if (settings.flag === true) settings.flag = "alle"; if (settings.flag === false) settings.flag = "uit";
@@ -2982,6 +2986,305 @@ function pathPts(a) {
   return pts;
 }
 let drag = null, frontPts = null;
+// ---------- steden, havens en luchthavens (echte plekken op de kaart) ----------
+const CITIES = `Amsterdam|4.90|52.37|Nederland|HA
+Rotterdam|4.48|51.92|Nederland|PS
+Den Haag|4.30|52.08|Nederland|S
+Utrecht|5.12|52.09|Nederland|S
+Eindhoven|5.47|51.44|Nederland|S
+Groningen|6.57|53.22|Nederland|S
+Brussel|4.35|50.85|België|HA
+Antwerpen|4.40|51.22|België|PS
+Luik|5.57|50.63|België|S
+Gent|3.72|51.05|België|S
+Luxemburg|6.13|49.61|Luxemburg|H
+Parijs|2.35|48.86|Frankrijk|HA
+Marseille|5.37|43.30|Frankrijk|PS
+Lyon|4.83|45.76|Frankrijk|S
+Bordeaux|-0.58|44.84|Frankrijk|PS
+Le Havre|0.11|49.49|Frankrijk|P
+Brest|-4.49|48.39|Frankrijk|P
+Toulon|5.93|43.12|Frankrijk|P
+Lille|3.06|50.63|Frankrijk|S
+Straatsburg|7.75|48.57|Frankrijk|S
+Nantes|-1.55|47.22|Frankrijk|S
+Nice|7.26|43.70|Frankrijk|A
+Londen|-0.13|51.51|Verenigd Koninkrijk|HA
+Liverpool|-2.98|53.41|Verenigd Koninkrijk|PS
+Manchester|-2.24|53.48|Verenigd Koninkrijk|SA
+Birmingham|-1.90|52.49|Verenigd Koninkrijk|S
+Glasgow|-4.25|55.86|Verenigd Koninkrijk|PS
+Edinburgh|-3.19|55.95|Verenigd Koninkrijk|S
+Portsmouth|-1.09|50.80|Verenigd Koninkrijk|P
+Belfast|-5.93|54.60|Verenigd Koninkrijk|P
+Dublin|-6.26|53.35|Ierland|HPA
+Cork|-8.47|51.90|Ierland|P
+Berlijn|13.40|52.52|Duitsland|HA
+Hamburg|9.99|53.55|Duitsland|PS
+München|11.58|48.14|Duitsland|SA
+Frankfurt|8.68|50.11|Duitsland|SA
+Keulen|6.96|50.94|Duitsland|S
+Bremen|8.80|53.08|Duitsland|P
+Kiel|10.14|54.32|Duitsland|P
+Stuttgart|9.18|48.78|Duitsland|S
+Dresden|13.74|51.05|Duitsland|S
+Leipzig|12.37|51.34|Duitsland|S
+Essen|7.01|51.46|Duitsland|S
+Wenen|16.37|48.21|Oostenrijk|HA
+Salzburg|13.04|47.81|Oostenrijk|S
+Bern|7.45|46.95|Zwitserland|H
+Zürich|8.54|47.38|Zwitserland|SA
+Genève|6.14|46.20|Zwitserland|S
+Rome|12.50|41.90|Italië|HA
+Milaan|9.19|45.46|Italië|SA
+Napels|14.27|40.85|Italië|PS
+Genua|8.95|44.41|Italië|P
+Venetië|12.33|45.44|Italië|P
+Turijn|7.69|45.07|Italië|S
+Palermo|13.36|38.12|Italië|P
+Triëst|13.78|45.65|Italië|P
+Madrid|-3.70|40.42|Spanje|HA
+Barcelona|2.17|41.39|Spanje|PSA
+Valencia|-0.38|39.47|Spanje|PS
+Sevilla|-5.98|37.39|Spanje|S
+Bilbao|-2.93|43.26|Spanje|P
+Málaga|-4.42|36.72|Spanje|PA
+Cádiz|-6.29|36.53|Spanje|P
+Zaragoza|-0.88|41.65|Spanje|S
+Lissabon|-9.14|38.72|Portugal|HPA
+Porto|-8.61|41.15|Portugal|PS
+Kopenhagen|12.57|55.68|Denemarken|HPA
+Aarhus|10.20|56.16|Denemarken|P
+Oslo|10.75|59.91|Noorwegen|HPA
+Bergen|5.32|60.39|Noorwegen|P
+Narvik|17.43|68.44|Noorwegen|P
+Stockholm|18.07|59.33|Zweden|HPA
+Göteborg|11.97|57.71|Zweden|PS
+Malmö|13.00|55.60|Zweden|S
+Helsinki|24.94|60.17|Finland|HPA
+Turku|22.27|60.45|Finland|P
+Reykjavik|-21.94|64.15|IJsland|HP
+Tallinn|24.75|59.44|Estland|HP
+Riga|24.11|56.95|Letland|HP
+Vilnius|25.28|54.69|Litouwen|H
+Kaunas|23.90|54.90|Litouwen|S
+Klaipėda|21.14|55.71|Litouwen|P
+Warschau|21.01|52.23|Polen|HA
+Krakau|19.94|50.06|Polen|S
+Gdańsk|18.65|54.35|Polen|PS
+Poznań|16.93|52.41|Polen|S
+Wrocław|17.04|51.11|Polen|S
+Łódź|19.46|51.76|Polen|S
+Szczecin|14.55|53.43|Polen|P
+Praag|14.42|50.08|Tsjechië|HA
+Brno|16.61|49.20|Tsjechië|S
+Bratislava|17.11|48.15|Slowakije|H
+Boedapest|19.04|47.50|Hongarije|HA
+Ljubljana|14.51|46.06|Slovenië|H
+Zagreb|15.98|45.81|Kroatië|H
+Split|16.44|43.51|Kroatië|P
+Rijeka|14.44|45.33|Kroatië|P
+Sarajevo|18.41|43.86|Bosnië-Herzegovina|H
+Belgrado|20.46|44.82|Servië|HA
+Novi Sad|19.84|45.27|Servië|S
+Podgorica|19.26|42.44|Montenegro|H
+Tirana|19.82|41.33|Albanië|H
+Durrës|19.45|41.32|Albanië|P
+Skopje|21.43|42.00|Noord-Macedonië|H
+Pristina|21.17|42.66|Kosovo|H
+Sofia|23.32|42.70|Bulgarije|HA
+Varna|27.91|43.21|Bulgarije|P
+Boekarest|26.10|44.43|Roemenië|HA
+Constanța|28.63|44.18|Roemenië|P
+Cluj|23.59|46.77|Roemenië|S
+Chisinau|28.86|47.01|Moldavië|H
+Athene|23.73|37.98|Griekenland|HA
+Piraeus|23.65|37.94|Griekenland|P
+Thessaloniki|22.94|40.64|Griekenland|PS
+Kiev|30.52|50.45|Oekraïne|HA
+Charkov|36.23|49.99|Oekraïne|S
+Odessa|30.73|46.48|Oekraïne|PS
+Lviv|24.03|49.84|Oekraïne|S
+Dnipro|35.05|48.46|Oekraïne|S
+Sebastopol|33.52|44.62|Oekraïne|P
+Minsk|27.56|53.90|Wit-Rusland|HA
+Brest-Litovsk|23.69|52.10|Wit-Rusland|S
+Moskou|37.62|55.76|Rusland|HA
+Sint-Petersburg|30.32|59.94|Rusland|PSA
+Stalingrad|44.52|48.71|Rusland|S
+Moermansk|33.08|68.97|Rusland|P
+Archangelsk|40.54|64.54|Rusland|P
+Smolensk|32.05|54.78|Rusland|S
+Kaliningrad|20.51|54.71|Rusland|P
+Rostov|39.72|47.24|Rusland|S
+Kazan|49.11|55.80|Rusland|S
+Samara|50.10|53.20|Rusland|S
+Jekaterinenburg|60.60|56.84|Rusland|S
+Novosibirsk|82.92|55.03|Rusland|S
+Vladivostok|131.89|43.12|Rusland|P
+Ankara|32.86|39.93|Turkije|HA
+Istanbul|28.98|41.01|Turkije|PSA
+Izmir|27.14|38.42|Turkije|P
+Tbilisi|44.79|41.72|Georgië|H
+Jerevan|44.51|40.18|Armenië|H
+Bakoe|49.87|40.41|Azerbeidzjan|HP
+Nicosia|33.36|35.18|Cyprus|H
+Valletta|14.51|35.90|Malta|HP
+Rabat|-6.84|34.02|Marokko|H
+Casablanca|-7.59|33.57|Marokko|PSA
+Algiers|3.06|36.75|Algerije|HP
+Tunis|10.18|36.81|Tunesië|HP
+Tripoli|13.19|32.89|Libië|HP
+Kaïro|31.24|30.04|Egypte|HA
+Alexandrië|29.92|31.20|Egypte|PS
+Suez|32.55|29.97|Egypte|P
+Jeruzalem|35.21|31.77|Israël|H
+Tel Aviv|34.78|32.09|Israël|PA
+Beiroet|35.50|33.89|Libanon|HP
+Damascus|36.29|33.51|Syrië|H
+Amman|35.93|31.95|Jordanië|H
+Bagdad|44.37|33.31|Irak|H
+Basra|47.78|30.51|Irak|P
+Teheran|51.39|35.69|Iran|HA
+Riyad|46.72|24.71|Saudi-Arabië|H
+Djedda|39.17|21.49|Saudi-Arabië|P
+Dubai|55.27|25.20|Verenigde Arabische Emiraten|PA
+Koeweit|47.98|29.38|Koeweit|HP
+Doha|51.53|25.29|Qatar|HA
+Washington|-77.04|38.91|Verenigde Staten|HA
+New York|-74.01|40.71|Verenigde Staten|PSA
+Los Angeles|-118.24|34.05|Verenigde Staten|PSA
+Chicago|-87.63|41.88|Verenigde Staten|SA
+San Francisco|-122.42|37.77|Verenigde Staten|P
+Houston|-95.37|29.76|Verenigde Staten|PS
+Seattle|-122.33|47.61|Verenigde Staten|P
+Miami|-80.19|25.76|Verenigde Staten|PA
+Boston|-71.06|42.36|Verenigde Staten|P
+Norfolk|-76.29|36.85|Verenigde Staten|P
+Ottawa|-75.70|45.42|Canada|H
+Toronto|-79.38|43.65|Canada|SA
+Montreal|-73.57|45.50|Canada|PS
+Vancouver|-123.12|49.28|Canada|P
+Halifax|-63.58|44.65|Canada|P
+Mexico-Stad|-99.13|19.43|Mexico|HA
+Havana|-82.38|23.11|Cuba|HP
+Panama-Stad|-79.52|8.98|Panama|HP
+Bogotá|-74.07|4.71|Colombia|H
+Caracas|-66.90|10.48|Venezuela|H
+Lima|-77.04|-12.05|Peru|HP
+Brasília|-47.93|-15.78|Brazilië|H
+Rio de Janeiro|-43.17|-22.91|Brazilië|PSA
+São Paulo|-46.63|-23.55|Brazilië|SA
+Buenos Aires|-58.38|-34.60|Argentinië|HPA
+Santiago|-70.67|-33.45|Chili|H
+Valparaíso|-71.62|-33.05|Chili|P
+Montevideo|-56.16|-34.90|Uruguay|HP
+Dakar|-17.47|14.72|Senegal|HP
+Lagos|3.38|6.52|Nigeria|PS
+Abuja|7.40|9.08|Nigeria|H
+Accra|-0.19|5.60|Ghana|HP
+Kinshasa|15.27|-4.44|Congo-Kinshasa|H
+Luanda|13.23|-8.84|Angola|HP
+Nairobi|36.82|-1.29|Kenia|HA
+Mombasa|39.67|-4.04|Kenia|P
+Addis Abeba|38.76|9.03|Ethiopië|HA
+Khartoem|32.53|15.50|Soedan|H
+Dar es Salaam|39.21|-6.79|Tanzania|P
+Pretoria|28.19|-25.75|Zuid-Afrika|H
+Johannesburg|28.05|-26.20|Zuid-Afrika|SA
+Kaapstad|18.42|-33.92|Zuid-Afrika|PS
+Durban|31.03|-29.86|Zuid-Afrika|P
+New Delhi|77.21|28.61|India|HA
+Mumbai|72.88|19.08|India|PSA
+Kolkata|88.36|22.57|India|PS
+Chennai|80.27|13.08|India|P
+Karachi|67.01|24.86|Pakistan|PS
+Islamabad|73.05|33.68|Pakistan|H
+Kaboel|69.17|34.53|Afghanistan|H
+Dhaka|90.41|23.81|Bangladesh|H
+Peking|116.40|39.90|China|HA
+Shanghai|121.47|31.23|China|PSA
+Hongkong|114.17|22.32|Hong Kong|PA
+Kanton|113.26|23.13|China|PS
+Wuhan|114.31|30.59|China|S
+Chongqing|106.55|29.56|China|S
+Tianjin|117.20|39.13|China|P
+Harbin|126.53|45.80|China|S
+Tokio|139.69|35.69|Japan|HA
+Osaka|135.50|34.69|Japan|PS
+Yokohama|139.64|35.44|Japan|P
+Seoel|126.98|37.57|Zuid-Korea|HA
+Busan|129.08|35.18|Zuid-Korea|P
+Pyongyang|125.76|39.04|Noord-Korea|H
+Taipei|121.56|25.03|Taiwan|H
+Hanoi|105.85|21.03|Vietnam|H
+Ho Chi Minhstad|106.63|10.82|Vietnam|PS
+Bangkok|100.50|13.76|Thailand|HPA
+Singapore|103.82|1.35|Singapore|HPA
+Kuala Lumpur|101.69|3.14|Maleisië|H
+Jakarta|106.85|-6.21|Indonesië|HP
+Manilla|120.98|14.60|Filipijnen|HP
+Ulaanbaatar|106.92|47.92|Mongolië|H
+Astana|71.43|51.13|Kazachstan|H
+Tasjkent|69.24|41.30|Oezbekistan|H
+Canberra|149.13|-35.28|Australië|H
+Sydney|151.21|-33.87|Australië|PSA
+Melbourne|144.96|-37.81|Australië|PS
+Perth|115.86|-31.95|Australië|P
+Darwin|130.84|-12.46|Australië|P
+Wellington|174.78|-41.29|Nieuw-Zeeland|HP
+Auckland|174.76|-36.85|Nieuw-Zeeland|PA`.split("\n").map(l => { const [n, lo, la, c, f] = l.split("|"); return { n, lo: +lo, la: +la, c, f }; });
+function mapCities() {
+  if (w._cities) return w._cities; const out = [], g = WZ.geoFit(w); w._cities = out; if (!g) return out;
+  const ci = new Map(w.names.map((n, i) => [n, i])), R = Math.sqrt(w.PS);
+  for (const c of CITIES) { const k = ci.get(c.c); if (k === undefined) continue;
+    let x = g.ax * c.lo + g.bx, y = g.ay * c.la + g.by; if (w.wrap) x = ((x % W) + W) % W; if (x < 0 || y < 0 || x >= W || y >= H) continue;
+    let p = w.prov[(y | 0) * W + (x | 0)];
+    if (p < 0 || p === undefined || w.pCtry[p] !== k) { let best = -1, bd = 1e18; for (let q = 0; q < w.P; q++) if (w.pCtry[q] === k) { const d = (w.cx[q] - x) ** 2 + (w.cy[q] - y) ** 2; if (d < bd) { bd = d; best = q; } }
+      if (best < 0 || Math.sqrt(bd) > R * 2.5) continue; if (p >= 0 && p !== undefined) { x = w.cx[best]; y = w.cy[best]; } p = best; }
+    out.push(Object.assign({ x, y, p }, c)); }
+  return out;
+}
+const provCities = p => mapCities().filter(c => c.p === p);
+const cityTxt = p => { const cs = provCities(p); return cs.length ? `<div class="info">🏙️ ${cs.map(c => E(c.n) + (c.f.includes("H") ? " 🏛️" : "") + (c.f.includes("P") ? " ⚓" : "") + (c.f.includes("A") ? " ✈️" : "")).join(" · ")}</div>` : ""; };
+function drawCities(provPx) {
+  if (picking && provPx < 20) return; const cs = mapCities(); if (!cs.length) return;
+  ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "top";
+  for (const c of cs) {
+    const big = c.f.includes("H") || c.f.includes("S"); if (provPx < 22 || (provPx < 44 && !big)) continue;
+    const x = scrX(c.x), y = scrY(c.y); if (x < -60 || x > VW + 60 || y < -20 || y > VH + 30) continue;
+    const isCap = s.nations[s.owner[c.p]] && s.nations[s.owner[c.p]].capital === c.p && c.f.includes("H");
+    ctx.lineWidth = 2; ctx.strokeStyle = "#000"; ctx.fillStyle = isCap ? "#f5b531" : c.f.includes("H") ? "#fff" : "#e5e7eb";
+    if (c.f.includes("H")) { ctx.beginPath(); ctx.rect(x - 4, y - 4, 8, 8); ctx.fill(); ctx.stroke(); } else { ctx.beginPath(); ctx.arc(x, y, 3.5, 0, 7); ctx.fill(); ctx.stroke(); }
+    const ic = (c.f.includes("P") ? "⚓" : "") + (c.f.includes("A") ? "✈️" : "");
+    ctx.font = `${c.f.includes("H") ? 800 : 700} ${c.f.includes("H") ? 11.5 : 10.5}px -apple-system,sans-serif`; ctx.lineWidth = 3; ctx.strokeStyle = "rgba(0,0,0,.8)"; ctx.fillStyle = "#fff";
+    const lab = c.n; ctx.strokeText(lab, x, y + 6); ctx.fillText(lab, x, y + 6);
+    if (ic) { ctx.font = "10px sans-serif"; ctx.fillText(ic, x + 4 + ctx.measureText(ic).width / 2 + 3, y - 13 + 6); }
+  }
+  ctx.restore();
+}
+// ---------- countryballs bij gevechten ----------
+const ballCache = new Map();
+function ballCanvas(n) { const key = flagOf(n); if (ballCache.has(key)) return ballCache.get(key);
+  const S = 64, c = document.createElement("canvas"); c.width = S; c.height = S; const g = c.getContext("2d");
+  g.save(); g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, 7); g.clip(); drawFlag(g, key, S, S);
+  const gr = g.createRadialGradient(S * 0.35, S * 0.3, 2, S / 2, S / 2, S / 2); gr.addColorStop(0, "rgba(255,255,255,.35)"); gr.addColorStop(0.5, "rgba(255,255,255,0)"); gr.addColorStop(1, "rgba(0,0,0,.25)"); g.fillStyle = gr; g.fillRect(0, 0, S, S); g.restore();
+  g.lineWidth = 3; g.strokeStyle = "#111"; g.beginPath(); g.arc(S / 2, S / 2, S / 2 - 3, 0, 7); g.stroke(); ballCache.set(key, c); return c; }
+function drawBall(n, x, y, r, faceRight, angry, t) {
+  const c = ballCanvas(n), bob = Math.sin(t / 110 + x) * 2.5; y += bob;
+  ctx.save(); ctx.translate(x, y); ctx.drawImage(c, -r, -r, r * 2, r * 2); if (!faceRight) ctx.scale(-1, 1);
+  for (const ex of [0.05, 0.42]) { ctx.fillStyle = "#fff"; ctx.strokeStyle = "#111"; ctx.lineWidth = 1.4; ctx.beginPath(); ctx.ellipse(ex * r, -0.12 * r, 0.2 * r, angry ? 0.15 * r : 0.24 * r, 0, 0, 7); ctx.fill(); ctx.stroke();
+    ctx.fillStyle = "#111"; ctx.beginPath(); ctx.arc(ex * r + 0.08 * r, -0.1 * r, 0.08 * r, 0, 7); ctx.fill(); }
+  if (angry) { ctx.strokeStyle = "#111"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-0.12 * r, -0.42 * r); ctx.lineTo(0.22 * r, -0.3 * r); ctx.moveTo(0.62 * r, -0.42 * r); ctx.lineTo(0.3 * r, -0.3 * r); ctx.stroke(); }
+  ctx.restore(); }
+function drawBalls() {
+  if (!s.battles || !s.bWho) return; const t = performance.now(); let shown = 0;
+  for (const q in s.battles) { const who = s.bWho[q]; if (!who || s.t - s.battles[q] > 0.6) continue; const [a, d] = who; if (a !== s.me && d !== s.me && scale < 3) continue;
+    const A = s.nations[a], D = s.nations[d]; if (!A || !D) continue; const x = scrX(w.cx[q]), y = scrY(w.cy[q]); if (x < -50 || x > VW + 50 || y < -50 || y > VH + 50) continue;
+    const r = Math.max(13, Math.min(24, Math.sqrt(w.PS) * scale * 0.18)), hit = Math.sin(t / 90) * 4;
+    drawBall(A, x - r * 1.25 + hit, y - r * 1.6, r, true, true, t); drawBall(D, x + r * 1.25 - hit, y - r * 1.6, r, false, true, t);
+    if (++shown > 12) break; }
+}
 function render() {
   ctx.fillStyle = "#0b1728"; ctx.fillRect(0, 0, VW, VH);
   if (!w || !off) return;
@@ -3011,12 +3314,14 @@ function render() {
     ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.fillStyle = l.o === s.me ? "#ffe28a" : "rgba(255,255,255,.92)";
     lines.forEach((ln, k) => { const yy = y + fs * 1.1 + (k - (lines.length - 1) / 2) * fs * 1.05; ctx.strokeText(ln, x, yy); ctx.fillText(ln, x, yy); });
   }
+  drawCities(provPx);
   // routes van mijn legers
   for (const a of s.armies) if (a.o === s.me && a.path.length) arrowLine(pathPts(a), a === sel ? "#f5b531" : a.front ? "#fbbf24" : "#ffffff", a === sel ? 4 : 3, a.front ? [8, 6] : []);
   // vijandelijke aanvallen op mij
   for (const a of s.armies) if (a.o !== s.me && a.path.length && s.owner[a.path[0].q] === s.me) arrowLine(pathPts(a).slice(0, 2), "#ef4444", 3);
   // veldslagen
   if (s.battles) for (const q in s.battles) { if (s.t - s.battles[q] > 0.6) { delete s.battles[q]; continue; } const x = scrX(w.cx[q]), y = scrY(w.cy[q]); ctx.font = `${16 + pulse * 6}px sans-serif`; ctx.fillText("⚔️", x + 14, y - 16); }
+  drawBalls();
   // legers
   const stack = new Map(), near = new Uint8Array(w.P);
   if (s.me) for (let p = 0; p < w.P; p++) if (s.owner[p] === s.me) { near[p] = 1; for (const q of w.adj[p]) near[q] = 1; }
@@ -3203,9 +3508,9 @@ function provCard(p) {
   const amt = () => Math.floor(s.nations[s.me].pool * frac);
   if (o === s.me) {
     showCard(`<div class="hd">${fIcon(o)}<div class="ttl">Jouw provincie${regionName(p) && regionName(p) !== me.name ? " · " + E(regionName(p)) : ""}</div><div class="rel">${p === me.capital ? "★ Hoofdstad" : "Eigen"}</div></div>
-      <div class="info">${terrTxt(p)} · 🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` · 🪖 ${fmt(defs())} in je legers hier` : ""}</div>
+      <div class="info">${terrTxt(p)} · 🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` · 🪖 ${fmt(defs())} in je legers hier` : ""}</div>${cityTxt(p)}
       ${trpRow("pool")}
-      <div class="btns"><button type="button" class="go" data-a="new">➕ Nieuw leger · <span data-amt></span></button><button type="button" data-a="flag">🏳️ Vlag kiezen</button></div>
+      <div class="btns"><button type="button" class="go" data-a="new">➕ Nieuw leger · <span data-amt></span></button><button type="button" data-a="flag">🏳️ Vlag kiezen</button>${p !== me.capital ? `<button type="button" class="wide" data-a="cap">🏛️ Maak hier je hoofdstad · kost 25% reserve</button>` : ""}</div>
       <div class="dip">${p !== me.capital ? `<button type="button" data-a="sell">💰 Verkoop<small>+${fmt(WZ.provPrice(w, s, p))} troepen</small></button>` : `<button type="button" disabled>★ Hoofdstad<small>niet te koop</small></button>`}<button type="button" data-a="int">🏛️ Regering<small>⚜️ ${Math.floor(me.pp || 0)} macht</small></button><button type="button" data-a="x">✖️ Sluiten</button></div>
       <div class="dip">${Object.entries(WZ.BLD).map(([k, B]) => { const have = (s.bld && s.bld[p] && s.bld[p][k]) || 0, cost = WZ.poolCap(w, s, s.me) * B.kost, kust = B.kust && !w.coastP[p];
         return `<button type="button" data-b="${k}" ${have >= B.max || kust ? "disabled" : ""}>${B.icon} ${E(B.naam)} ${have}/${B.max}<small>${kust ? "alleen aan kust" : have >= B.max ? "vol" : fmt(cost) + " troepen"}</small></button>`; }).join("")}</div>${deepProv(p)}`, { p });
@@ -3227,7 +3532,7 @@ function provCard(p) {
     const nearest = nearestArmy(p);
     showCard(`<div class="hd">${fIcon(o)}<div class="ttl">${E(n ? n.name : "?")}</div><div class="rel">${n && n.overlord ? "👑 Vazal van " + E(nm(n.overlord)) : al ? "🤝 Bondgenoot" : WZ.nap(s, s.me, o) ? "🕊️ Verdrag" : atkMe ? "⚔️ Valt jou aan" : f ? E(f.naam) : "Neutraal"}</div></div>
       <div class="info">${n && n.leader ? WZ.LEADERS[n.leader.type].icon + " " + E(WZ.LEADERS[n.leader.type].naam) + " " + E(n.leader.naam) + " · " : ""}🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` + 🪖 ${fmt(defs())} soldaten` : ""}${bunkTxt(p)} · ${n ? (WZ.share(w, s, o) * 100).toFixed(1) + "% van de kaart" : ""}${al ? "" : ` · <span id="trpW"></span>`}</div>
-      ${al ? "" : trpRow("pool")}
+      ${cityTxt(p)}${al ? "" : trpRow("pool")}
       <div class="btns">${al ? `<button type="button" disabled>🤝 Bondgenoot</button><button type="button" data-a="betray">🗡️ Verraad</button>` :
         `<button type="button" class="atk" data-a="atk">⚔️ Aanvallen · <span data-amt></span></button>${nearest ? `<button type="button" data-a="send">🪖 Stuur leger · ${fmt(nearest.n)}</button>` : `<button type="button" data-a="ally" class="ally">🤝 Alliantie vragen</button>`}`}
         ${!al && nearest ? `<button type="button" class="ally" data-a="ally">🤝 Alliantie vragen</button>` : ""}
@@ -3310,6 +3615,7 @@ $("card").addEventListener("click", e => {
   if (act === "new") { const r = WZ.createArmy(w, s, s.me, p, me.pool * frac); if (r.ok) { toast(`🪖 Nieuw leger van ${fmt(r.a.n)}`); sel = r.a; armyCard(r.a); } else toast("❌ " + r.err); }
   if (act === "atk") { const r = WZ.attackWithPool(w, s, s.me, p, frac); if (r.ok) { toast(o ? `⚔️ ${fmt(r.troops)} troepen vallen ${nm(o)} aan${r.sea ? " over zee ⛵" : ""}` : `🌱 ${fmt(r.troops)} troepen breiden uit${r.sea ? " over zee ⛵" : ""}`); hideCard(); } else toast("❌ " + (r.err === "geen route" ? "daar kun je niet komen" : r.err)); }
   if (act === "flag") { flagPanel(); return; }
+  if (act === "cap") { const r = WZ.moveCapital(w, s, s.me, p); toast(r.ok ? `🏛️ Nieuwe hoofdstad! Het kostte ${fmt(r.cost)} troepen en wat stabiliteit` : "❌ " + r.err); if (r.ok) { labelCache = null; provCard(p); } return; }
   if (act === "int") { intPanel(); return; }
   if (act === "buy") { const r = WZ.buyProv(w, s, s.me, p); toast(r.ok ? `💰 Gekocht voor ${fmt(r.price)} troepen!` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
   if (act === "sell") { const r = WZ.sellProv(w, s, s.me, p); toast(r.ok ? `💰 Verkocht aan ${nm(r.to)} voor ${fmt(r.price)} troepen` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
@@ -3400,11 +3706,12 @@ function onEvents(evs) {
 }
 
 // ---------- spelverloop ----------
+const TEMPO = { kort: 1, lang: 0.6, episch: 0.35 };
 let last = 0, acc = 0, lastSave = 0;
 function loop(ts) {
   const dt = Math.min(0.25, (ts - (last || ts)) / 1000); last = ts;
   if (s && !s.over && !paused && !picking && $("ov").classList.contains("hidden")) {
-    acc += dt * speed;
+    acc += dt * speed * (s.scen && s.scen.slow ? 1 : (TEMPO[settings.tempo] || 0.6));
     while (acc >= 0.1) { acc -= 0.1; onEvents(WZ.tick(w, s, 0.1)); if (s.over) break; }
     if (sel && !s.armies.includes(sel)) { sel = null; if (card && card.army) hideCard(); }
     if (s.over) end();
@@ -3436,6 +3743,7 @@ function menu(resumeData) {
     <div id="botsBox" class="${settings.mode === "spawn" ? "" : "hidden"}"><div class="lab">Tegenstanders</div>${opts("oBots", [["10", "10"], ["20", "20"], ["40", "40"], ["70", "70"], ["120", "120"]], settings.bots)}</div>
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
     <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 De hele wereld in groot formaat · ~3600 provincies en 225 landen · heel lange potjes</div>
+    <div class="lab">Spelduur</div>${opts("oTempo", [["kort", "⏩ Kort"], ["lang", "⏳ Lang"], ["episch", "🏰 Episch"]], settings.tempo || "lang")}
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
     <button class="big ${resumeData ? "" : "red"}" id="mGo" type="button">${settings.mode === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"}</button>
@@ -3451,6 +3759,7 @@ function menu(resumeData) {
   const histVis = () => $("histBox").classList.toggle("hidden", settings.mode === "spawn" || !(settings.year === "1914" || settings.year === "1936"));
   bindOpts("oYear", v => { settings.year = v; keepSet(); histVis(); });
   bindOpts("oHist", v => { settings.hist = v; keepSet(); });
+  bindOpts("oTempo", v => { settings.tempo = v; keepSet(); });
   bindOpts("oMap", v => { settings.map = v; keepSet(); $("sizeBox").classList.toggle("hidden", v === "mega"); $("megaNote").classList.toggle("hidden", v !== "mega"); }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); });
   $("mGo").onclick = () => { clearSave(); startPick(); };
   $("mHelp").onclick = () => help(() => menu(resumeData));
@@ -3747,7 +4056,11 @@ function flagMaker() {
     },
     onBack: () => flagPanel() });
 }
-function startAs(id, spawned) {
+// echte hoofdsteden: zet de hoofdstad van elk land in de provincie van zijn echte hoofdstad
+function realCapitals() { if (!s || s.capFix || s.mode !== "landen") return; s.capFix = true;
+  for (const n of s.nations) { if (!n || !n.alive) continue; const tag = w.names[w.pCtry[n.capital]]; const c = mapCities().find(c => c.c === tag && c.f.includes("H")); if (c && s.owner[c.p] === n.id) n.capital = c.p; }
+  labelCache = null; }
+function startAs(id, spawned) { realCapitals();
   nextEv = (s ? s.t : 0) + 70 + Math.random() * 40;
   picking = false; $("pickHint").classList.add("hidden"); $("bar").classList.remove("hidden"); $("pctLbl").classList.remove("hidden");
   if (!spawned) WZ.choose(w, s, id); hideCard(); doelInit();
@@ -4595,7 +4908,7 @@ function doelEnd() {
 }
 
 // ---------- start ----------
-window.__wwz = () => ({ s, w, WZ, startLesson, lesShow: typeof lesShow !== "undefined" ? lesShow : null, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
+window.__wwz = () => ({ s, w, WZ, startLesson, startAs, setView: (sc, X, Y) => { scale = sc; ox = X; oy = Y; }, lesShow: typeof lesShow !== "undefined" ? lesShow : null, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
 resize(); requestAnimationFrame(loop);
 (async () => {
   let saved = null;
