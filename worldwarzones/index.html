@@ -1179,16 +1179,45 @@ const WZ = (() => {
     for (let i = 0; i < N; i++) if (land[i]) { let a = byC.get(ctry[i]); if (!a) byC.set(ctry[i], a = []); a.push(i); }
     const q = new Int32Array(N); let qh = 0, qt = 0, pn = 0;
     const pc = []; // land van elke provincie
+    // echte provincies: de gebieden (provincies, deelstaten, departementen) uit de kaart; kleine worden samengevoegd, grote gesplitst
+    let adm = null, admNames = null;
+    if (G.a) { const ab = typeof atob === "function" ? Uint8Array.from(atob(G.a), c => c.charCodeAt(0)) : new Uint8Array(Buffer.from(G.a, "base64")); const ar = new Uint16Array(ab.buffer, ab.byteOffset, ab.byteLength >> 1); adm = new Uint16Array(N); let a0 = 0; for (let k = 0; k < ar.length; k += 2) { adm.fill(ar[k], a0, a0 + ar[k + 1]); a0 += ar[k + 1]; } admNames = G.an; }
+    const grow = () => { while (qh < qt) { const c = q[qh++], m = nb(c, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (land[j] && prov[j] < 0 && ctry[j] === ctry[c] && (!adm || comp[j] === comp[c])) { prov[j] = prov[c]; q[qt++] = j; } } } };
+    let comp = null;
+    if (adm) {
+      // 1. samenhangende stukken met hetzelfde land en gebied
+      comp = new Int32Array(N).fill(-1); const cs = [], cc = []; let nc = 0;
+      for (let i = 0; i < N; i++) if (land[i] && comp[i] < 0) { comp[i] = nc; let h = qt = qh = 0; q[qt++] = i; let sz = 0; while (qh < qt) { const c = q[qh++]; sz++; const m = nb(c, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (land[j] && comp[j] < 0 && ctry[j] === ctry[i] && adm[j] === adm[i]) { comp[j] = nc; q[qt++] = j; } } } cs.push(sz); cc.push(ctry[i]); nc++; }
+      qh = qt = 0;
+      // 2. kleine stukken samenvoegen met hun kleinste buur van hetzelfde land
+      const par = new Int32Array(nc).map((_, i) => i), find = x => { while (par[x] !== x) x = par[x] = par[par[x]]; return x; };
+      const nbs = Array.from({ length: nc }, () => new Set());
+      for (let i = 0; i < N; i++) if (land[i]) { const m = nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (land[j] && comp[j] !== comp[i] && cc[comp[j]] === cc[comp[i]]) nbs[comp[i]].add(comp[j]); } }
+      const sz = cs.slice(), MIN = PS * 0.7; let changed = true;
+      while (changed) { changed = false; const order = [...Array(nc).keys()].filter(x => find(x) === x && sz[x] < MIN).sort((a2, b2) => sz[a2] - sz[b2]);
+        for (const x of order) { if (find(x) !== x || sz[x] >= MIN) continue; let best = -1, bs = 1e18; for (const y0 of nbs[x]) { const y = find(y0); if (y === x) continue; if (sz[y] < bs) { bs = sz[y]; best = y; } } if (best < 0) continue;
+          par[x] = best; sz[best] += sz[x]; for (const y0 of nbs[x]) nbs[best].add(y0); changed = true; } }
+      for (let i = 0; i < N; i++) if (comp[i] >= 0) comp[i] = find(comp[i]);
+      // 3. elk samengevoegd gebied wordt een of meer provincies
+      const tilesOf = new Map(); for (let i = 0; i < N; i++) if (comp[i] >= 0) { let a2 = tilesOf.get(comp[i]); if (!a2) tilesOf.set(comp[i], a2 = []); a2.push(i); }
+      for (const [cid, tiles] of tilesOf) {
+        const k = Math.max(1, Math.round(tiles.length / (PS * 1.5))), seeds = [tiles[(rnd() * tiles.length) | 0]];
+        while (seeds.length < k) { let best = -1, bd = -1; for (let z = 0; z < 30; z++) { const t2 = tiles[(rnd() * tiles.length) | 0]; let d = 1e18; for (const u of seeds) { const e = dist2(t2, u); if (e < d) d = e; } if (d > bd) { bd = d; best = t2; } } seeds.push(best); }
+        for (const sd of seeds) if (prov[sd] < 0) { prov[sd] = pn++; pc.push(ctry[sd]); q[qt++] = sd; }
+      }
+      grow();
+    } else {
     for (const [c, tiles] of byC) {
       const k = Math.max(1, Math.round(tiles.length / PS)), seeds = [tiles[(rnd() * tiles.length) | 0]];
       while (seeds.length < k) { let best = -1, bd = -1; for (let z = 0; z < 30; z++) { const t = tiles[(rnd() * tiles.length) | 0]; let d = 1e18; for (const u of seeds) { const e = dist2(t, u); if (e < d) d = e; } if (d > bd) { bd = d; best = t; } } seeds.push(best); }
       for (const sd of seeds) if (prov[sd] < 0) { prov[sd] = pn++; pc.push(c); q[qt++] = sd; }
     }
-    const grow = () => { while (qh < qt) { const c = q[qh++], m = nb(c, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (land[j] && prov[j] < 0 && ctry[j] === ctry[c]) { prov[j] = prov[c]; q[qt++] = j; } } } };
     grow();
+    }
     // losse stukjes (eilanden): eigen provincie als ze groot genoeg zijn, anders bij de dichtstbijzijnde provincie van hetzelfde land
     const pieces = [];
     for (let i = 0; i < N; i++) if (land[i] && prov[i] < 0) { const id = pn++; pc.push(ctry[i]); prov[i] = id; const st = qt; q[qt++] = i; grow(); pieces.push({ id, tiles: q.slice(st, qt) }); }
+    if (adm) for (let p2 = 0; p2 < pn; p2++) pieces.push({ id: p2 });
     let size = new Int32Array(pn); for (let i = 0; i < N; i++) if (prov[i] >= 0) size[prov[i]]++;
     // centrum (zwaartepunt) per provincie
     const sx = new Float64Array(pn), sy = new Float64Array(pn), ref = new Int32Array(pn).fill(-1);
@@ -1241,7 +1270,10 @@ const WZ = (() => {
     const adj = adjS.map(s => [...s]);
     const val = new Float32Array(P); for (let p = 0; p < P; p++) val[p] = 0.6 + Math.min(2.4, size[p] / PS);
     const L = Math.sqrt(PS) / 18; // schaal t.o.v. referentie
-    return { W, H, N, wrap, hist: G.hist || null, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
+    let pName = null; if (adm && admNames) { pName = new Array(P).fill(""); for (let p = 0; p < P; p++) { const cnt2 = new Map(); for (let k = start[p]; k < start[p + 1]; k++) { const v = adm[list[k]]; if (v) cnt2.set(v, (cnt2.get(v) || 0) + 1); } let bv = 0, bc2 = 0; for (const [v, c2] of cnt2) if (c2 > bc2) { bc2 = c2; bv = v; } if (bv) pName[p] = admNames[bv - 1]; }
+      const seenN = new Map(); for (let p = 0; p < P; p++) if (pName[p]) { const k2 = pCtry[p] + "|" + pName[p]; seenN.set(k2, (seenN.get(k2) || 0) + 1); }
+      const nr = new Map(); for (let p = 0; p < P; p++) if (pName[p] && seenN.get(pCtry[p] + "|" + pName[p]) > 1) { const k2 = pCtry[p] + "|" + pName[p], i2 = (nr.get(k2) || 0) + 1; nr.set(k2, i2); pName[p] += " " + ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX", "X"][Math.min(9, i2 - 1)]; } }
+    return { W, H, N, wrap, hist: G.hist || null, pName, pv: G.a ? 2 : 0, ctry, land, landN, names: G.n, nb, P, prov, pCtry, size, start, list, cx, cy, ctile, adj, seaAdj, coastP, pEdge, cEdge, coast, val, PS, L };
   }
 
   const pdist = (w, a, b) => { let dx = Math.abs(w.cx[a] - w.cx[b]); if (w.wrap) dx = Math.min(dx, w.W - dx); return Math.hypot(dx, w.cy[a] - w.cy[b]); };
@@ -1250,7 +1282,7 @@ const WZ = (() => {
   const newNation = (s, id, name, i, cap, extra) => Object.assign({ id, name, col: colorFor(name, i), bot: true, alive: true, pool: 0, capital: cap, tiles: 0, provs: 0, val: 0, allies: [], fac: 0, target: 0, mode: "", nextT: 0, think: Math.random() * 2, traitorUntil: -1, killedBy: 0, made: 0, ideo: null, focus: { done: [], cur: null, left: 0 }, fxs: s.diff ? DIFF[s.diff].fxs : 1, tag: String(name).replace(/\s+(II|III|IV|V|VI|\d+)$/, "") }, extra || {});
   function newGame(w, opts) {
     ensureClaims(w);
-    return opts.mode === "spawn" ? newSpawnGame(w, opts) : newCountryGame(w, opts);
+    const g = opts.mode === "spawn" ? newSpawnGame(w, opts) : newCountryGame(w, opts); g.pv = w.pv || 0; return g;
   }
   // RoFront-stijl: lege kaart, iedereen kiest een startplek en breidt uit in niemandsland
   function newSpawnGame(w, opts) {
@@ -2562,7 +2594,7 @@ const WZ = (() => {
 
   // ---------- opslaan ----------
   function serialize(s) { return JSON.stringify(Object.assign({}, s, { owner: Array.from(s.owner), mil: Array.from(s.mil, x => Math.round(x)), ev: [], nations: s.nations.map(n => n && Object.assign({}, n, { fx: undefined })) })); }
-  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.owner.length !== w.P) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
+  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.owner.length !== w.P || (o.pv || 0) !== (w.pv || 0)) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
@@ -3311,7 +3343,7 @@ function mapCities() {
   return out;
 }
 const provCities = p => mapCities().filter(c => c.p === p);
-const cityTxt = p => { const cs = provCities(p); return cs.length ? `<div class="info">🏙️ ${cs.map(c => E(c.n) + (c.f.includes("H") ? " 🏛️" : "") + (c.f.includes("P") ? " ⚓" : "") + (c.f.includes("A") ? " ✈️" : "")).join(" · ")}</div>` : ""; };
+const cityTxt = p => { const cs = provCities(p), pn = w.pName && w.pName[p] ? `<div class="info">📍 ${E(w.pName[p])}</div>` : ""; return pn + (cs.length ? `<div class="info">🏙️ ${cs.map(c => E(c.n) + (c.f.includes("H") ? " 🏛️" : "") + (c.f.includes("P") ? " ⚓" : "") + (c.f.includes("A") ? " ✈️" : "")).join(" · ")}</div>` : ""); };
 function drawCities(provPx) {
   if (picking && provPx < 20) return; const cs = mapCities(); if (!cs.length) return;
   ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "top";
@@ -3828,7 +3860,7 @@ function menu(resumeData) {
     <div id="histBox" class="${settings.mode !== "spawn" && (settings.year === "1914" || settings.year === "1936") ? "" : "hidden"}"><div class="lab">Verloop van de oorlog</div>${opts("oHist", [["hist", "📜 Historisch"], ["rand", "🎲 Willekeurig"]], settings.hist)}<div style="font-size:12.5px;color:var(--muted);margin-top:6px">📜 Echte gebeurtenissen op hun moment: Anschluss, Polen 1939, Barbarossa, Pearl Harbor, D-Day … · 🎲 Zelfde allianties, maar alles kan anders lopen.</div></div>
     <div id="botsBox" class="${settings.mode === "spawn" ? "" : "hidden"}"><div class="lab">Tegenstanders</div>${opts("oBots", [["10", "10"], ["20", "20"], ["40", "40"], ["70", "70"], ["120", "120"]], settings.bots)}</div>
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
-    <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 De hele wereld in groot formaat · ~3600 provincies en 225 landen · heel lange potjes</div>
+    <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 De hele wereld in groot formaat · ~3600 provincies en 225 landen · heel lange potjes</div>
     <div class="lab">Spelduur</div>${opts("oTempo", [["kort", "⏩ Kort"], ["lang", "⏳ Lang"], ["episch", "🏰 Episch"]], settings.tempo || "lang")}
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
@@ -4264,7 +4296,7 @@ function focusPanel() {
 
 // ---------- kaart laden ----------
 const mapCache = {}, mapG = {};
-const mapKey = () => (settings.map === "mega" ? "wereld-giga" : settings.map + "-" + settings.size) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
+const mapKey = () => (settings.map === "mega" ? "wereld-giga" : settings.map + "-" + (settings.map.startsWith("eigen_") ? "normaal" : settings.size)) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
 async function loadMap(id) {
   $("loading").classList.remove("hidden");
   { const bid0 = id.split("@")[0]; if (bid0.startsWith("eigen_") && !mapG[bid0]) { loadWorlds(); const wd = worlds.find(x => "eigen_" + x.id + "-normaal" === bid0); if (wd) mapG[bid0] = buildG(wd).G; } }
