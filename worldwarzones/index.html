@@ -587,12 +587,29 @@ const WZ = (() => {
     if (n.leader && LEADERS[n.leader.type]) for (const e in LEADERS[n.leader.type].fx) f[e] += LEADERS[n.leader.type].fx[e];
     for (const k of (n.adv || [])) { const A = ADVISORS[k]; if (A) for (const e in A.fx) f[e] += A.fx[e]; }
     if (n.havens) f.sea += Math.min(0.5, n.havens * 0.1);
+    if (n.bc) { f.atk += Math.min(0.2, (n.bc.vlieg || 0) * 0.04); f.speed += Math.min(0.15, (n.bc.spoor || 0) * 0.03); f.cap += Math.min(0.2, (n.bc.kazerne || 0) * 0.04); f.rate += Math.min(0.15, (n.bc.uni || 0) * 0.03); f.def += Math.min(0.15, (n.bc.radar || 0) * 0.03); }
     for (const k of (n.tech || [])) { const T = TECH[k]; if (T && T.fx) for (const e in T.fx) f[e] += T.fx[e]; }
     if (n.deepFx) for (const e in n.deepFx) f[e] += n.deepFx[e];
     for (const fn of (n.formed || [])) { const F = FORMS.find(x => x.naam === fn); if (F) for (const e in RANK[F.rank].fx) f[e] += RANK[F.rank].fx[e] * sc; }
     n.fx = f; return f;
   }
 
+  // ---------- gigantische focusboom: elke tak krijgt drie lange extra lijnen van 5 stappen ----------
+  { const DEEP = {
+      ind: [["Lopende banden|⚙️|rate", "Massaproductie|🏭|rate", "Fabriekssteden|🏙️|cap", "Oorlogseconomie|🔥|rate", "Totale mobilisatie|📣|cap"], ["Hoogovens|🔥|def", "Gietijzeren kanonnen|💣|atk", "Pantserplaten|🛡️|def", "Zware industrie|🏗️|atk", "Industriële reus|🦾|cap"], ["Elektriciteitsnet|⚡|speed", "Stuwdammen|🌊|rate", "Automatisering|🤖|rate", "Robotfabrieken|🦿|cap", "Slimme fabrieken|💡|rate"]],
+      eco: [["Handelsverdragen|🤝|rate", "Koopvaardijvloot|🚢|sea", "Wereldhandel|🌍|rate", "Vrijhandelszone|🧾|rate", "Economische grootmacht|💹|cap"], ["Nationale bank|🏦|cap", "Staatsobligaties|📜|cap", "Goudreserve|🪙|cap", "Sterke munt|💶|rate", "Financieel centrum|🏛️|cap"], ["Belastinghervorming|📊|rate", "Ambtenarenapparaat|🗂️|def", "Wegenbelasting|🛣️|speed", "Sociale zekerheid|🫶|def", "Welvaartsstaat|🏡|rate"]],
+      tech: [["Universiteiten|🎓|rate", "Laboratoria|🧪|atk", "Uitvindingen|💡|rate", "Geheime projecten|🔒|atk", "Wonderwapens|🚀|atk"], ["Radiotechniek|📻|speed", "Radar|📡|def", "Codebrekers|🔐|def", "Computers|💻|rate", "Satellieten|🛰️|speed"], ["Geneeskunde|💉|cap", "Penicilline|🧫|cap", "Veldhospitalen|🏥|def", "Voedingsonderzoek|🌾|rate", "Langer leven|❤️|cap"]],
+      leger: [["Verdedigingsdoctrine|🪖|def", "Loopgravenstelsel|⛏️|def", "Verdediging in de diepte|🧱|def", "Vestingwerken|🏰|def", "Onneembaar|🛡️|def"], ["Stormtroepen|⚔️|atk", "Blitzkrieg|⚡|speed", "Pantserdivisies|🛞|atk", "Omsingeling|🌀|atk", "Totale oorlog|🔥|atk"], ["Dienstplicht|📋|cap", "Reservisten|🎒|cap", "Volksleger|👥|cap", "Elite-eenheden|🎖️|atk", "Legendarisch leger|🏆|atk"]],
+      lucht: [["Jachtvliegtuigen|🛩️|def", "Luchtoverwicht|☁️|def", "Straaljagers|✈️|atk", "Raketten|🚀|atk", "Ruimtewapens|🛰️|atk"], ["Bommenwerpers|💣|atk", "Strategisch bombarderen|🎯|atk", "Tapijtbombardement|🔥|atk", "Stealth|🦇|atk", "Drones|🛸|speed"], ["Parachutisten|🪂|speed", "Luchtbrug|📦|speed", "Luchtlandingsdivisies|🎖️|atk", "Helikopters|🚁|speed", "Snelle reactiemacht|⚡|speed"]],
+      vloot: [["Slagschepen|🚢|sea", "Kruisers|⚓|sea", "Vliegdekschepen|🛫|atk", "Grote vloot|🌊|sea", "Heerser der zeeën|🔱|sea"], ["Onderzeeërs|🐟|sea", "Wolvenroedels|🐺|atk", "Konvooien|🚛|rate", "Mijnenvelden|💥|def", "Nucleaire onderzeeërs|☢️|sea"], ["Mariniers|🪖|atk", "Landingsvaartuigen|🛶|sea", "Amfibische aanval|🏖️|atk", "Marinebases|🏗️|sea", "Wereldwijde vloot|🌐|sea"]],
+      log: [["Spoorwegnet|🚂|speed", "Snelwegen|🛣️|speed", "Vrachtwagens|🚚|speed", "Bevoorrading|📦|cap", "Logistiek wonder|🧭|speed"], ["Voorraaddepots|🏚️|cap", "Brandstofleidingen|🛢️|speed", "Veldkeukens|🍲|def", "Winteruitrusting|🧥|def", "Woestijntraining|🏜️|atk"], ["Pioniers|🔧|speed", "Bruggenbouw|🌉|speed", "Genie|🧱|def", "Camouflage|🌿|def", "Onzichtbaar leger|👻|atk"]],
+      pol: [["Propaganda|📢|cap", "Nationale trots|🏳️|def", "Jeugdbeweging|🧒|cap", "Volkseenheid|🤝|def", "Onwankelbaar volk|🗿|def"], ["Geheime dienst|🕵️|def", "Contraspionage|🔍|def", "Internationale spionnen|🌐|atk", "Sabotagenetwerk|💣|atk", "Meesterspion|🎩|atk"], ["Diplomatie|🕊️|rate", "Wereldtoneel|🌍|rate", "Invloed in het buitenland|🎭|cap", "Bondgenootschappen|🤝|def", "Wereldleider|👑|cap"]]
+    };
+    const NM = { rate: "groei", cap: "reserve", atk: "aanval", def: "verdediging", speed: "snelheid", sea: "zee" };
+    for (const br in DEEP) { const base = BRANCH[br]; if (!base || !base.length) continue; const root = base[Math.min(base.length - 1, 3)];
+      DEEP[br].forEach((line, li) => { let prev = root; line.forEach((d, i) => { const [naam, icon, fx] = d.split("|"), k = "dp_" + br + li + i, v = +(0.03 + i * 0.012).toFixed(3);
+        F(br, k, naam, icon, 40 + i * 8, [prev], { [fx]: v }, "+" + Math.round(v * 100) + "% " + NM[fx]); prev = k; }); });
+    } }
   // ---------- HOI: leiders, adviseurs, generaals, gebouwen, politieke macht ----------
   const LEADERS = {
     president: { naam: "President", icon: "🗳️", fx: { rate: 0.1, def: 0.04 }, stab: 10, info: "+10% groei, +4% verdediging, +10 stabiliteit" },
@@ -671,7 +688,12 @@ const WZ = (() => {
   function assignGeneral(s, id, gid, a) { const n = s.nations[id]; for (const x of s.armies) if (x.gen === gid) x.gen = 0; if (a) { if (a.o !== id) return { err: "niet jouw leger" }; a.gen = gid; } return { ok: true }; }
   const genOf = (s, a) => { if (a.gt) return GTRAITS[a.gt]; if (!a.gen) return null; const n = s.nations[a.o], g = n && n.gens && n.gens.find(g => g.id === a.gen); return g ? GTRAITS[g.trait] : null; };
   // gebouwen in provincies
-  const BLD = { fab: { naam: "Fabriek", icon: "🏭", staal: 60, kost: 0.25, max: 3, info: "+6% groei van je hele land per fabriek" }, bunker: { naam: "Bunker", icon: "🧱", staal: 40, kost: 0.12, max: 3, info: "provincie +50% verdediging per bunker" }, haven: { naam: "Marinebasis", icon: "⚓", staal: 50, kost: 0.15, max: 2, info: "+10% zee voor je hele land", kust: true } };
+  const BLD = { fab: { naam: "Fabriek", icon: "🏭", staal: 60, kost: 0.25, max: 3, info: "+6% groei van je hele land per fabriek" }, bunker: { naam: "Bunker", icon: "🧱", staal: 40, kost: 0.12, max: 3, info: "provincie +50% verdediging per bunker" }, haven: { naam: "Marinebasis", icon: "⚓", staal: 50, kost: 0.15, max: 2, info: "+10% zee voor je hele land", kust: true },
+    vlieg: { naam: "Vliegveld", icon: "🛫", staal: 45, kost: 0.15, max: 2, info: "+4% aanval van je hele land per vliegveld (max +20%)" },
+    spoor: { naam: "Spoorwegstation", icon: "🚂", staal: 30, kost: 0.1, max: 2, info: "+3% snelheid van je legers per station (max +15%)" },
+    kazerne: { naam: "Kazerne", icon: "🪖", staal: 25, kost: 0.12, max: 2, info: "+4% max. reserve per kazerne (max +20%)" },
+    uni: { naam: "Universiteit", icon: "🎓", staal: 20, kost: 0.14, max: 1, info: "+3% groei per universiteit (max +15%)" },
+    radar: { naam: "Radarstation", icon: "📡", staal: 35, kost: 0.1, max: 1, info: "+3% verdediging van je hele land per radar (max +15%)" } };
   function build(w, s, id, p, k) {
     const n = s.nations[id], B = BLD[k]; if (s.owner[p] !== id) return { err: "niet jouw provincie" };
     if (B.kust && !w.coastP[p]) return { err: "alleen aan de kust" };
@@ -680,7 +702,7 @@ const WZ = (() => {
     const st = B.staal || 0; if (n.res && n.res.staal < st) return { err: "te weinig staal (" + st + " nodig)" };
     n.pool -= cost; if (n.res) n.res.staal -= st; b[k] = (b[k] || 0) + 1; countBld(w, s); if (k === "bunker") s.mil[p] = Math.max(s.mil[p], milMax(w, s, p) * 0.8); return { ok: true, cost };
   }
-  function countBld(w, s) { for (const n of s.nations) if (n) { n.fabs = 0; n.havens = 0; } if (s.bld) for (const p in s.bld) { const n = s.nations[s.owner[p]]; if (!n) continue; n.fabs += s.bld[p].fab || 0; n.havens += s.bld[p].haven || 0; } for (const n of s.nations) if (n && n.fx) calcFx(n); }
+  function countBld(w, s) { for (const n of s.nations) if (n) { n.fabs = 0; n.havens = 0; n.bc = {}; } if (s.bld) for (const p in s.bld) { const n = s.nations[s.owner[p]]; if (!n) continue; n.fabs += s.bld[p].fab || 0; n.havens += s.bld[p].haven || 0; for (const k of ["vlieg", "spoor", "kazerne", "uni", "radar"]) n.bc[k] = (n.bc[k] || 0) + (s.bld[p][k] || 0); } for (const n of s.nations) if (n && n.fx) calcFx(n); }
   const bunk = (s, p) => (s.bld && s.bld[p] && s.bld[p].bunker) || 0;
   function hoiInit(w, s) { for (const n of s.nations) if (n && !n.leader) { const o = leaderOptions(n); const pick = o[hashS(n.name + "L") % o.length]; n.leader = { type: pick.type, naam: pick.naam }; n.pp = 30; calcFx(n); } }
   // ================= DIEPTE: grondstoffen, legersoorten, bevoorrading, moraal, terrein, bevolking, onrust, verkiezingen, onderzoek =================
@@ -3384,7 +3406,7 @@ function render() {
     ctx.restore(); }
   if (frontPts && frontPts.length > 1) { ctx.save(); ctx.strokeStyle = "rgba(0,0,0,.6)"; ctx.lineWidth = 9; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.beginPath(); frontPts.forEach((p, i) => i ? ctx.lineTo(p[0], p[1]) : ctx.moveTo(p[0], p[1])); ctx.stroke(); ctx.strokeStyle = "#f5b531"; ctx.lineWidth = 5; ctx.setLineDash([10, 7]); ctx.stroke(); ctx.restore(); }
   // geselecteerde provincie
-  if (s.bld && scale > 2.2) { ctx.font = "12px sans-serif"; ctx.textAlign = "center"; for (const p in s.bld) { const b = s.bld[p], t = (b.fab ? "🏭" : "") + (b.bunker ? "🧱" : "") + (b.haven ? "⚓" : ""); if (!t || p >= w.P) continue; const x = scrX(w.cx[p]), y = scrY(w.cy[p]) + 16; if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) continue; ctx.fillText(t, x, y); } }
+  if (s.bld && scale > 2.2) { ctx.font = "12px sans-serif"; ctx.textAlign = "center"; for (const p in s.bld) { const b = s.bld[p], t = (b.fab ? "🏭" : "") + (b.bunker ? "🧱" : "") + (b.haven ? "⚓" : "") + (b.vlieg ? "🛫" : "") + (b.spoor ? "🚂" : "") + (b.kazerne ? "🪖" : "") + (b.uni ? "🎓" : "") + (b.radar ? "📡" : ""); if (!t || p >= w.P) continue; const x = scrX(w.cx[p]), y = scrY(w.cy[p]) + 16; if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) continue; ctx.fillText(t, x, y); } }
   if (hlProv && performance.now() < hlProv.until && s.owner[hlProv.p] !== undefined) { const x = scrX(w.cx[hlProv.p]), y = scrY(w.cy[hlProv.p]); ctx.strokeStyle = "#ef4444"; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(x, y, 18 + pulse * 8, 0, 7); ctx.stroke(); ctx.font = "22px sans-serif"; ctx.fillText("📜", x - 11, y - 26); }
   if (card && card.p >= 0 && !card.army) { const x = scrX(w.cx[card.p]), y = scrY(w.cy[card.p]); ctx.strokeStyle = "#f5b531"; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x, y, 14 + pulse * 5, 0, 7); ctx.stroke(); }
 }
