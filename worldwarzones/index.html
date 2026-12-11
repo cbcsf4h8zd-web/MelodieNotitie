@@ -1625,6 +1625,46 @@ const WZ = (() => {
     const thr = s.nations.filter(x => x && x.alive && x.bot && !x.fac && !x.overlord && !F.neutral.includes(x.name)).sort((a, b) => power(s, b.id) - power(s, a.id)).slice(0, 6);
     if (thr.includes(n) && n.tiles > w.landN * 0.02) found(nameFor(T), T);
   }
+  // ---------- ideologie, revolutie, spionage, corruptie ----------
+  const IDEO_PRE = { demo: "Republiek", fasc: "Nationale Staat", comm: "Volksrepubliek", mon: "Koninkrijk" };
+  function setIdeo(w, s, id, ideo) { const n = s.nations[id]; if (!IDEO[ideo]) return { err: "onbekende ideologie" }; if (n.ideo === ideo) return { err: "dat is al je ideologie" };
+    if ((n.ideoCd || 0) > s.t) return { err: "pas over " + Math.ceil(n.ideoCd - s.t) + "s" }; if ((n.pp || 0) < 100) return { err: "100 politieke macht nodig" };
+    n.pp -= 100; n.ideo = ideo; n.pref = ideo; n.stab = Math.max(0, (n.stab ?? 60) - 15); n.ideoCd = s.t + 240; leaveWrongFac(s, n); calcFx(n); return { ok: true }; }
+  function leaveWrongFac(s, n) { if (!n.fac) return; const f = facOf(s, n.fac); if (f && f.ideo && f.ideo !== n.ideo) { leaveFac(s, n.id); s.ev.push({ type: "hist", datum: "", tekst: `${n.name} verlaat ${f.naam}: de ideologie past niet meer.`, id: n.id }); } }
+  // een stuk land scheurt af en wordt een nieuw land
+  function breakAway(w, s, from, frac, name, extra) { const B = s.nations[from]; const ps = []; for (let p = 0; p < w.P; p++) if (s.owner[p] === from && p !== B.capital) ps.push(p);
+    if (!ps.length) return null; const cap = B.capital; ps.sort((a, b) => pdist(w, b, cap) - pdist(w, a, cap)); const take = ps.slice(0, Math.max(1, Math.round(ps.length * frac)));
+    const id = s.nations.length, nn = newNation(s, id, name, id, take[0], extra || {}); s.nations.push(nn);
+    for (const p of take) { s.owner[p] = id; if (s.core) s.core[p] = id; s.mil[p] = milMax(w, s, p); for (const a of s.armies) if (a.p === p && a.o === from) a.o = id; }
+    nn.pool = B.pool * frac * 0.6; B.pool *= 1 - frac * 0.5; hoiInit(w, s); recount(w, s); return nn; }
+  function ownRevolution(w, s, id, ideo) { const n = s.nations[id]; if (!IDEO[ideo]) return { err: "kies een ideologie" }; if (n.ideo === ideo) return { err: "dat is al je ideologie" };
+    if ((n.ideoCd || 0) > s.t) return { err: "pas over " + Math.ceil(n.ideoCd - s.t) + "s" };
+    const old = n.ideo; n.ideo = ideo; n.pref = ideo; n.ideoCd = s.t + 300; n.stab = Math.max(5, (n.stab ?? 60) - 25); n.corrBoost = Math.max(-30, (n.corrBoost || 0) - 15);
+    const loy = n.provs > 3 ? breakAway(w, s, id, 0.2, n.name + " (oud regime)", { ideo: old, pref: old, target: id }) : null; leaveWrongFac(s, n); calcFx(n);
+    s.ev.push({ type: "hist", datum: "", tekst: `✊ Revolutie in ${n.name}! Het land kiest voor ${IDEO_N[ideo]}.${loy ? " Aanhangers van het oude regime grijpen een deel van het land." : ""}`, id }); return { ok: true, loy }; }
+  const IDEO_N = { demo: "democratie", fasc: "fascisme", comm: "communisme", mon: "monarchie" };
+  const SPY = {
+    intel: { naam: "Inlichtingen", icon: "🔎", kost: 25, info: "2 minuten lang zie je al hun legers" },
+    sabo: { naam: "Sabotage", icon: "💣", kost: 40, info: "−15% van hun reserve" },
+    brib: { naam: "Omkoping", icon: "💰", kost: 35, info: "+20 corruptie bij hen" },
+    prop: { naam: "Propaganda", icon: "📢", kost: 30, info: "−12 stabiliteit bij hen" },
+    rev: { naam: "Revolutie uitlokken", icon: "✊", kost: 90, info: "werkt als hun stabiliteit onder 45 is: een kwart van hun land scheurt af en wordt jouw bondgenoot" }
+  };
+  function spyAct(w, s, id, o, k) { const A = s.nations[id], B = s.nations[o], S = SPY[k]; if (!S || !B || !B.alive || o === id) return { err: "kies een land" };
+    if (!A.spyCd) A.spyCd = {}; if ((A.spyCd[k] || 0) > s.t) return { err: "pas over " + Math.ceil(A.spyCd[k] - s.t) + "s" };
+    if ((A.pp || 0) < S.kost) return { err: S.kost + " politieke macht nodig" }; if (k === "rev" && (B.stab ?? 60) >= 45) return { err: `${B.name} is te stabiel (${Math.round(B.stab ?? 60)}): eerst propaganda of omkoping` };
+    A.pp -= S.kost; A.spyCd[k] = s.t + 60;
+    const has = (n, f) => n.focus && n.focus.done && n.focus.done.includes(f); const chance = Math.max(0.2, Math.min(0.9, 0.65 + (has(A, "spionage") ? 0.15 : 0) - (has(B, "spionage") ? 0.15 : 0) - (k === "rev" ? 0.1 : 0)));
+    if (Math.random() > chance) { A.stab = Math.max(0, (A.stab ?? 60) - 3); if (B.bot) B.target = id; return { ok: true, caught: true }; }
+    if (k === "intel") { if (!s.intel) s.intel = {}; s.intel[o] = s.t + 120; }
+    if (k === "sabo") B.pool *= 0.85;
+    if (k === "brib") B.corrBoost = (B.corrBoost || 0) + 20;
+    if (k === "prop") B.stab = Math.max(0, (B.stab ?? 60) - 12);
+    if (k === "rev") { const pre = IDEO_PRE[A.ideo] || "Vrij"; const R = breakAway(w, s, o, 0.25, pre + " " + (B.tag || B.name), { ideo: A.ideo, pref: A.ideo, target: o });
+      if (R) { if (A.fac) joinFac(s, R.id, A.fac); else { R.allies.push(id); A.allies.push(R.id); } return { ok: true, R }; } }
+    return { ok: true }; }
+  function cleanCorruption(s, id) { const n = s.nations[id]; if ((n.corrCd || 0) > s.t) return { err: "pas over " + Math.ceil(n.corrCd - s.t) + "s" }; if ((n.pp || 0) < 60) return { err: "60 politieke macht nodig" };
+    n.pp -= 60; n.corrCd = s.t + 120; n.corrBoost = (n.corrBoost || 0) - 25; n.corr = Math.max(0, (n.corr ?? 20) - 15); n.stab = Math.max(0, (n.stab ?? 60) - 3); return { ok: true }; }
   // hoofdstad verplaatsen: kost 25% van je reserve en stabiliteit, daarna 3 minuten wachten
   function moveCapital(w, s, id, p) { const n = s.nations[id]; if (!n || s.owner[p] !== id) return { err: "dit is niet jouw provincie" }; if (p === n.capital) return { err: "dit is al je hoofdstad" };
     const wait = 180 - (s.t - (n.capMoved ?? -1e9)); if (wait > 0) return { err: "pas over " + Math.ceil(wait) + "s" };
@@ -1777,8 +1817,9 @@ const WZ = (() => {
     // productie
     for (const n of s.nations) {
       if (!n || !n.alive) continue;
-      const f = FX(n), cap = poolCap(w, s, n.id), rate = (20 + pval(n) * TUNE.rate) * (n.bot ? D.prod : D.meProd * stabMul(n)) * f.rate * (1 + 0.06 * (n.fabs || 0));
-      if (!n.bot) { let ppr = 0.6; for (const k of (n.adv || [])) ppr += (ADVISORS[k] && ADVISORS[k].pp) || 0; n.pp = Math.min(999, (n.pp || 0) + ppr * dt); }
+      const f = FX(n), cap = poolCap(w, s, n.id), rate = (20 + pval(n) * TUNE.rate) * (n.bot ? D.prod : D.meProd * stabMul(n)) * f.rate * (1 + 0.06 * (n.fabs || 0)) * (1 - (n.corr ?? 20) / 250);
+      if (!n.bot) { let ppr = 0.6; for (const k of (n.adv || [])) ppr += (ADVISORS[k] && ADVISORS[k].pp) || 0; n.pp = Math.min(999, (n.pp || 0) + ppr * (1 - (n.corr ?? 20) / 200) * dt); }
+      { const tg = Math.min(85, 8 + n.provs * 0.1 + Math.max(0, 40 - (n.stab ?? 60)) * 0.5 + (n.corrBoost || 0)); n.corr = (n.corr ?? 20) + (tg - (n.corr ?? 20)) * Math.min(1, 0.012 * dt); if (n.corrBoost) n.corrBoost *= 1 - Math.min(1, 0.004 * dt); }
       { let gain = rate * dt; const ov = n.overlord && s.nations[n.overlord];
         if (ov && ov.alive) { const tr = gain * 0.3; gain -= tr; ov.pool = Math.min(poolCap(w, s, ov.id) * 1.2, ov.pool + tr); } else if (n.overlord) n.overlord = 0;
         { const mx = n.short && n.short.staal ? { tank: 0, art: 0, air: 0 } : (n.mix || { tank: 0, art: 0, air: 0 }), pm = n.pm || { tank: 0, art: 0, air: 0 }, add = Math.max(0, Math.min(cap - n.pool, gain)), t = n.pool + add;
@@ -2420,6 +2461,7 @@ const WZ = (() => {
         startFocus(s, id, (r < 0.4 && nat.length ? pick(nat) : r < 0.65 && ide.length ? pick(ide) : gen.length ? pick(gen) : null) || pick(nat.length ? nat : ide.length ? ide : opts.filter(k => !FOCUS[k].ideo || FOCUS[k].ideo === n.pref).length ? opts.filter(k => !FOCUS[k].ideo || FOCUS[k].ideo === n.pref) : opts));
       }
     }
+    if (n.target === s.me && s.me && Math.random() < 0.004 * D.aggr) { const me = s.nations[s.me]; if (me && me.alive) { const r = Math.random(); if (r < 0.5) { me.pool *= 0.92; s.ev.push({ type: "hist", datum: "", tekst: `🕵️ Spionnen van ${n.name} saboteren je fabrieken (−8% reserve).`, id }); } else { me.stab = Math.max(0, (me.stab ?? 60) - 6); s.ev.push({ type: "hist", datum: "", tekst: `📢 ${n.name} verspreidt propaganda in jouw land (−6 stabiliteit).`, id }); } } }
     if (s.freeFac) freeFacAI(w, s, id, n, D);
     else if (n.ideo && !n.fac && Math.random() < 0.05 * D.aggr) {
       const same = s.factions.find(f => f.ideo === n.ideo && members(s, f.id).length < 6);
@@ -2501,7 +2543,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -3330,7 +3372,7 @@ function render() {
     const i = stack.get(k) || 0; stack.set(k, i + 1);
     const x = scrX(x0), y = scrY(y0) + i * 19; if (x < -40 || x > VW + 40 || y < -30 || y > VH + 30) continue;
     if (picking) continue;
-    if (a.o !== s.me && !(a.path.length && s.owner[a.path[0].q] === s.me) && (w.size[a.p] * scale * scale < 160 || (provPx < 34 && !near[a.p]))) continue;
+    if (a.o !== s.me && !(a.path.length && s.owner[a.path[0].q] === s.me) && !(s.intel && s.intel[a.o] > s.t) && (w.size[a.p] * scale * scale < 160 || (provPx < 34 && !near[a.p]))) continue;
     counter(x, y, a, a === sel);
   }
   // sleep-pijl en front
@@ -3532,7 +3574,7 @@ function provCard(p) {
     const nearest = nearestArmy(p);
     showCard(`<div class="hd">${fIcon(o)}<div class="ttl">${E(n ? n.name : "?")}</div><div class="rel">${n && n.overlord ? "👑 Vazal van " + E(nm(n.overlord)) : al ? "🤝 Bondgenoot" : WZ.nap(s, s.me, o) ? "🕊️ Verdrag" : atkMe ? "⚔️ Valt jou aan" : f ? E(f.naam) : "Neutraal"}</div></div>
       <div class="info">${n && n.leader ? WZ.LEADERS[n.leader.type].icon + " " + E(WZ.LEADERS[n.leader.type].naam) + " " + E(n.leader.naam) + " · " : ""}🛡️ Verdediging ${fmt(s.mil[p])}${defs() ? ` + 🪖 ${fmt(defs())} soldaten` : ""}${bunkTxt(p)} · ${n ? (WZ.share(w, s, o) * 100).toFixed(1) + "% van de kaart" : ""}${al ? "" : ` · <span id="trpW"></span>`}</div>
-      ${cityTxt(p)}${al ? "" : trpRow("pool")}
+      ${cityTxt(p)}${n && !al ? `<div class="btns"><button type="button" class="wide" data-a="spy">🕵️ Spionage tegen ${E(n.name)}</button></div>` : ""}${al ? "" : trpRow("pool")}
       <div class="btns">${al ? `<button type="button" disabled>🤝 Bondgenoot</button><button type="button" data-a="betray">🗡️ Verraad</button>` :
         `<button type="button" class="atk" data-a="atk">⚔️ Aanvallen · <span data-amt></span></button>${nearest ? `<button type="button" data-a="send">🪖 Stuur leger · ${fmt(nearest.n)}</button>` : `<button type="button" data-a="ally" class="ally">🤝 Alliantie vragen</button>`}`}
         ${!al && nearest ? `<button type="button" class="ally" data-a="ally">🤝 Alliantie vragen</button>` : ""}
@@ -3615,6 +3657,7 @@ $("card").addEventListener("click", e => {
   if (act === "new") { const r = WZ.createArmy(w, s, s.me, p, me.pool * frac); if (r.ok) { toast(`🪖 Nieuw leger van ${fmt(r.a.n)}`); sel = r.a; armyCard(r.a); } else toast("❌ " + r.err); }
   if (act === "atk") { const r = WZ.attackWithPool(w, s, s.me, p, frac); if (r.ok) { toast(o ? `⚔️ ${fmt(r.troops)} troepen vallen ${nm(o)} aan${r.sea ? " over zee ⛵" : ""}` : `🌱 ${fmt(r.troops)} troepen breiden uit${r.sea ? " over zee ⛵" : ""}`); hideCard(); } else toast("❌ " + (r.err === "geen route" ? "daar kun je niet komen" : r.err)); }
   if (act === "flag") { flagPanel(); return; }
+  if (act === "spy") { spyT = o; intPanel("spion"); return; }
   if (act === "cap") { const r = WZ.moveCapital(w, s, s.me, p); toast(r.ok ? `🏛️ Nieuwe hoofdstad! Het kostte ${fmt(r.cost)} troepen en wat stabiliteit` : "❌ " + r.err); if (r.ok) { labelCache = null; provCard(p); } return; }
   if (act === "int") { intPanel(); return; }
   if (act === "buy") { const r = WZ.buyProv(w, s, s.me, p); toast(r.ok ? `💰 Gekocht voor ${fmt(r.price)} troepen!` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
@@ -3902,16 +3945,34 @@ function maybeEvent() {
   $("ovc").onclick = e => { const b = e.target.closest("[data-ch]"); if (!b) return; const c = b.dataset.ch === "0" ? ev[2] : ev[3]; WZ.applyChoice(w, s, s.me, c[1]); onEvents(s.ev.splice(0)); toast(`${ev[0].split(" ")[0]} ${c[0]}`); $("ovc").onclick = null; resumePlay(); };
 }
 let govTab = "leider";
+let spyT = 0;
 function intPanel(tab) {
   if (!s || s.over || picking) return; paused = true; hideCard(); if (tab) govTab = tab;
   const me = s.nations[s.me], st = Math.round(me.stab ?? 60), cd = me.cds || {}, pp = Math.floor(me.pp || 0);
-  const tabs = `<div class="ftabs">${[["leider", "👤 Leider"], ["adv", "🧑‍💼 Adviseurs"], ["gen", "🎖️ Generaals"], ["bes", "📜 Besluiten"]].map(([k, l]) => `<button type="button" data-gt="${k}" class="${govTab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
+  const tabs = `<div class="ftabs">${[["leider", "👤 Leider"], ["ideo", "🎭 Ideologie"], ["spion", "🕵️ Spionage"], ["adv", "🧑‍💼 Adviseurs"], ["gen", "🎖️ Generaals"], ["bes", "📜 Besluiten"]].map(([k, l]) => `<button type="button" data-gt="${k}" class="${govTab === k ? "on" : ""}">${l}</button>`).join("")}</div>`;
   let body = "";
   if (govTab === "leider") {
     const L = me.leader && WZ.LEADERS[me.leader.type], wait = Math.max(0, Math.ceil((me.leaderCd || 0) - s.t));
     body = `<div class="fm ok"><div class="t"><span style="font-size:30px">${L ? L.icon : "👤"}</span><div><b>${L ? E(L.naam) + " " + E(me.leader.naam) : "Nog geen leider"}</b><small>${L ? E(L.info) : ""}</small></div></div></div>
       <p style="font-size:12.5px">Een nieuwe leider kost <b style="color:var(--ink)">150 ⚜️</b> en 5 stabiliteit${wait ? ` · kan weer over ${wait}s` : ""}.</p>
       ${WZ.leaderOptions(me).filter(o => !me.leader || o.type !== me.leader.type).map(o => { const X = WZ.LEADERS[o.type]; return `<div class="fm"><div class="t"><span style="font-size:26px">${X.icon}</span><div><b>${E(X.naam)} ${E(o.naam)}</b><small>${E(X.info)}</small></div></div><button type="button" data-ld="${o.type}" ${pp < 150 || wait ? "disabled" : ""}>👤 Aan de macht · 150 ⚜️</button></div>`; }).join("")}`;
+  } else if (govTab === "ideo") {
+    const cr = Math.round(me.corr ?? 20), wait = Math.max(0, Math.ceil((me.ideoCd || 0) - s.t)), cw = Math.max(0, Math.ceil((me.corrCd || 0) - s.t));
+    body = `<div class="fm ok"><div class="t"><span style="font-size:30px">${me.ideo ? WZ.IDEO[me.ideo].icon : "⚪"}</span><div><b>${me.ideo ? E(WZ.IDEO_N[me.ideo][0].toUpperCase() + WZ.IDEO_N[me.ideo].slice(1)) : "Geen ideologie"}</b><small>Landen met dezelfde ideologie worden makkelijker je vriend.</small></div></div></div>
+      <div class="lab">💸 Corruptie: ${cr} / 100 · kost je ${Math.round(cr / 2.5)}% productie</div>
+      <div class="pb" style="height:10px;border-radius:5px;background:#24364f;overflow:hidden"><i style="display:block;height:100%;width:${cr}%;background:${cr > 50 ? "#ef4444" : cr > 30 ? "#f59e0b" : "#22c55e"}"></i></div>
+      <p style="font-size:12.5px">Corruptie groeit als je land groot wordt en je stabiliteit laag is. Vijandelijke spionnen kunnen je ministers omkopen.</p>
+      <div class="fm"><div class="t"><span style="font-size:26px">🧹</span><div><b>Corruptie aanpakken</b><small>60 ⚜️ · −15 corruptie nu en minder groei daarna · −3 stabiliteit</small></div></div><button type="button" data-cc="1" ${cw || pp < 60 ? "disabled" : ""}>${cw ? "over " + cw + "s" : "Doen"}</button></div>
+      <div class="lab">Van ideologie wisselen${wait ? " · kan weer over " + wait + "s" : ""}</div>
+      ${Object.entries(WZ.IDEO).filter(([k]) => k !== me.ideo).map(([k, I]) => `<div class="fm"><div class="t"><span style="font-size:26px">${I.icon}</span><div><b>${E(WZ.IDEO_N[k][0].toUpperCase() + WZ.IDEO_N[k].slice(1))}</b><small>Rustig wisselen: 100 ⚜️ en −15 stabiliteit. Revolutie: gratis, maar −25 stabiliteit en een deel van je land blijft trouw aan het oude regime.</small></div></div>
+        <div style="display:flex;gap:6px;margin-top:6px"><button type="button" data-id="${k}" ${wait || pp < 100 ? "disabled" : ""}>🔁 Wisselen</button><button type="button" class="red" data-rv="${k}" ${wait ? "disabled" : ""}>✊ Revolutie</button></div></div>`).join("")}`;
+  } else if (govTab === "spion") {
+    const cands = s.nations.filter(n => n && n.alive && n.id !== s.me).sort((a, b) => (b.target === s.me) - (a.target === s.me) || b.provs - a.provs).slice(0, 40);
+    if (!spyT || !s.nations[spyT] || !s.nations[spyT].alive) spyT = cands.length ? cands[0].id : 0; const T = s.nations[spyT], scd = me.spyCd || {};
+    body = `<p style="font-size:12.5px">Spionage kost politieke macht. Elke actie lukt meestal, maar je spionnen kunnen gepakt worden: dan verlies je wat stabiliteit en wordt het land boos op je. Met de focus Spionagedienst lukt het vaker.</p>
+      <div class="lab">Doelwit</div><select id="spyT" style="width:100%;padding:10px;border-radius:10px;background:#13233a;color:var(--ink);border:1px solid #2b4566;font-size:15px">${cands.map(n => `<option value="${n.id}" ${n.id === spyT ? "selected" : ""}>${E(n.name)}${n.target === s.me ? " ⚔️" : ""}</option>`).join("")}</select>
+      ${T ? `<p style="font-size:12.5px">${E(T.name)} · 😐 stabiliteit ${Math.round(T.stab ?? 60)} · 💸 corruptie ${Math.round(T.corr ?? 20)}${s.intel && s.intel[T.id] > s.t ? " · 🔎 je ziet hun legers" : ""}</p>` : ""}
+      ${Object.entries(WZ.SPY).map(([k, S]) => { const w8 = Math.max(0, Math.ceil((scd[k] || 0) - s.t)); return `<div class="fm"><div class="t"><span style="font-size:26px">${S.icon}</span><div><b>${E(S.naam)}</b><small>${S.kost} ⚜️ · ${E(S.info)}</small></div></div><button type="button" data-sp="${k}" ${w8 || pp < S.kost || !T ? "disabled" : ""}>${w8 ? "over " + w8 + "s" : "Doen"}</button></div>`; }).join("")}`;
   } else if (govTab === "adv") {
     const adv = me.adv || [];
     body = `<p style="font-size:12.5px">Je hebt plek voor 3 adviseurs (${adv.length}/3). Ze kosten politieke macht en geven een blijvende bonus.</p>
@@ -3930,9 +3991,15 @@ function intPanel(tab) {
   }
   ov(`<h2>🏛️ Regering</h2><p>⚜️ Politieke macht: <b style="color:var(--ink);font-size:18px">${pp}</b> · je krijgt er ${(0.6 + (me.adv || []).reduce((x, k) => x + (WZ.ADVISORS[k].pp || 0), 0)).toFixed(2).replace(".", ",")} per seconde bij</p>${tabs}${body}
     <button class="big" id="iB" type="button" style="margin-top:12px">Verder spelen</button>`);
+  if ($("spyT")) $("spyT").onchange = e => { spyT = +e.target.value; intPanel(); };
   $("ovc").onclick = e => {
     const t = e.target.closest("[data-gt]"); if (t) { govTab = t.dataset.gt; intPanel(); return; }
-    const b = e.target.closest("[data-dc],[data-ld],[data-ah],[data-af],[data-gh]"); if (!b) return; let r;
+    if (e.target.id === "spyT") return;
+    const b = e.target.closest("[data-dc],[data-ld],[data-ah],[data-af],[data-gh],[data-id],[data-rv],[data-sp],[data-cc]"); if (!b) return; let r;
+    if (b.dataset.cc) { r = WZ.cleanCorruption(s, s.me); toast(r.ok ? "🧹 Corrupte ministers ontslagen" : "❌ " + r.err); }
+    if (b.dataset.id) { r = WZ.setIdeo(w, s, s.me, b.dataset.id); toast(r.ok ? `${WZ.IDEO[b.dataset.id].icon} Je land kiest nu voor ${WZ.IDEO_N[b.dataset.id]}` : "❌ " + r.err); onEvents(s.ev.splice(0)); }
+    if (b.dataset.rv) { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "✊ Zeker weten?"; return; } r = WZ.ownRevolution(w, s, s.me, b.dataset.rv); if (!r.ok) toast("❌ " + r.err); else { fullPaint = true; paintAll(); labelCache = null; } onEvents(s.ev.splice(0)); }
+    if (b.dataset.sp) { const k = b.dataset.sp, T = s.nations[spyT]; r = WZ.spyAct(w, s, s.me, spyT, k); if (!r.ok) toast("❌ " + r.err); else if (r.caught) toast(`🚨 Je spionnen zijn gepakt in ${T.name}! −3 stabiliteit`); else { toast(`${WZ.SPY[k].icon} ${WZ.SPY[k].naam} in ${T.name} gelukt!` + (r.R ? ` ${r.R.name} is uitgeroepen` : "")); if (r.R) { fullPaint = true; paintAll(); labelCache = null; } } }
     if (b.dataset.dc) { r = WZ.decide(w, s, s.me, b.dataset.dc); toast(r.ok ? `${WZ.DECIS[b.dataset.dc].icon} ${WZ.DECIS[b.dataset.dc].naam}` : "❌ " + r.err); }
     if (b.dataset.ld) { r = WZ.setLeader(s, s.me, b.dataset.ld); toast(r.ok ? `👤 Nieuwe leider: ${me.leader.naam}` : "❌ " + r.err); }
     if (b.dataset.ah) { r = WZ.hireAdvisor(s, s.me, b.dataset.ah); toast(r.ok ? `🧑‍💼 ${WZ.ADVISORS[b.dataset.ah].naam} ingehuurd` : "❌ " + r.err); }
@@ -4908,7 +4975,7 @@ function doelEnd() {
 }
 
 // ---------- start ----------
-window.__wwz = () => ({ s, w, WZ, startLesson, startAs, setView: (sc, X, Y) => { scale = sc; ox = X; oy = Y; }, lesShow: typeof lesShow !== "undefined" ? lesShow : null, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
+window.__wwz = () => ({ s, w, WZ, startLesson, startAs, intPanel, provCard, setView: (sc, X, Y) => { scale = sc; ox = X; oy = Y; }, lesShow: typeof lesShow !== "undefined" ? lesShow : null, provAt, scrX, scrY, armyPos, provCard, armyCard, orderTo, setFrac, flagPanel, startAs, advPanel, stratPanel, get sel() { return sel; } });
 resize(); requestAnimationFrame(loop);
 (async () => {
   let saved = null;
