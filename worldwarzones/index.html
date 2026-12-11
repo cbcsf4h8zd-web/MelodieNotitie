@@ -4204,7 +4204,7 @@ function realCapitals() { if (!s || s.capFix || s.mode !== "landen") return; s.c
   labelCache = null; }
 function startAs(id, spawned) { realCapitals();
   nextEv = (s ? s.t : 0) + 70 + Math.random() * 40;
-  picking = false; $("pickHint").classList.add("hidden"); $("bar").classList.remove("hidden"); $("pctLbl").classList.remove("hidden");
+  picking = false; $("pickHint").classList.add("hidden"); $("bottom").classList.remove("hidden"); $("bar").classList.remove("hidden"); $("pctLbl").classList.remove("hidden");
   if (!spawned) WZ.choose(w, s, id); hideCard(); doelInit();
   setMyName(s.nations[id].name); setHudFlag();
   $("hud").classList.remove("hidden"); speed = 1; paused = false; $("bPause").textContent = "⏸";
