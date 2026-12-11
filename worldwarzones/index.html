@@ -2543,7 +2543,7 @@ const WZ = (() => {
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { napKey, applyHist, breakAway, setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -4799,7 +4799,8 @@ const WAR_DATES = { "1914": ["1914-06-28", "1918-11-11"], "1936": ["1936-01-01",
 function parseDatum(d) { const m = String(d || "").toLowerCase().match(/^(?:(\d{1,2}) )?([a-z]+) (\d{4})$/) || String(d || "").match(/^(\d{4})$/); if (!m) return null;
   if (m.length === 2) return Date.UTC(+m[1], 6, 1); const mi = MAANDEN.findIndex(x => m[2].startsWith(x) || (x === "mrt" && m[2].startsWith("maa"))); if (mi < 0) return null; return Date.UTC(+m[3], mi, m[1] ? +m[1] : 15); }
 let dateCache = null;
-function scenDate() { if (!s || !s.scen || !WAR_DATES[s.scen.y]) return null; const k = s.scen.slow || 1, y = s.scen.y;
+function scenDate() { if (s && s.chap) { const C = s.chap, f = Math.max(0, Math.min(1, (s.t - C.t0) / C.len)), ms = Date.parse(C.d0) + (Date.parse(C.d1) - Date.parse(C.d0)) * f, dt = new Date(ms); return dt.getUTCDate() + " " + MAANDEN[dt.getUTCMonth()] + " " + dt.getUTCFullYear(); }
+  if (!s || !s.scen || !WAR_DATES[s.scen.y]) return null; const k = s.scen.slow || 1, y = s.scen.y;
   if (!dateCache || dateCache.y !== y || dateCache.k !== k) { const war = Object.values(WAR).find(x => x.jaar === y), D = WAR_DATES[y];
     const pts = [[0, Date.parse(D[0])]]; for (const e of WZ.SCEN[y].ev) { const ms = parseDatum(e[4]); if (ms && ms > pts[pts.length - 1][1] && e[0] * k > pts[pts.length - 1][0]) pts.push([e[0] * k, ms]); }
     const endT = (war ? war.eind : 360) * k, endMs = Date.parse(D[1]); if (endT > pts[pts.length - 1][0] && endMs > pts[pts.length - 1][1]) pts.push([endT, endMs]); dateCache = { y, k, pts }; }
@@ -4831,13 +4832,66 @@ async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.wa
   const tx = sc.goal === "win" ? "Versla " + s.goal.targets.map(t => t.naam).join(" en ") + "." : sc.goal === "survive" ? "Zorg dat je land aan het einde van de oorlog nog bestaat." : "Verover heel Europa.";
   paused = true; ov(`<h2>🎮 ${E(sc.naam)}</h2><p>${E(sc.brief || "")}</p><p><b style="color:var(--ink)">Doel:</b> ${E(tx)}</p><p style="font-size:12.5px">Er bestaan nog geen allianties. Zodra het eerste bondgenootschap ontstaat, richten de andere landen er iets tegen op. Jij mag ook zelf een alliantie beginnen. Historische gebeurtenissen komen voorbij op hun moment.</p><button class="big red" type="button" id="scS">▶ Begin</button>`);
   $("scS").onclick = () => { closeOv(); resumePlay(); speed = 0.5; if (sc.arrows) planArr = { arrows: sc.arrows, t0: performance.now(), until: performance.now() + 12000 }; }; }
-function goalTick() { const g = s && s.goal; if (!g || g.done || s.over || s.watch) return; const me = s.nations[s.me]; let win = false, lose = !me || !me.alive || me.provs < g.start * 0.25;
+function goalTick() { chapTick(); const g = s && s.goal; if (!g || g.done || s.over || s.watch) return; const me = s.nations[s.me]; let win = false, lose = !me || !me.alive || me.provs < g.start * 0.25;
   if (g.type === "win") win = g.targets.every(t => { const n = s.nations[t.id]; return !n || !n.alive || n.provs <= t.start * 0.35 || n.overlord === s.me || (n.fac && n.fac === me.fac); });
   if (g.type === "survive") win = s.t >= g.until && me.alive && me.provs >= g.start * 0.5;
   if (!win && !lose) return; g.done = true; paused = true; hideCard();
-  ov(win ? `<h2>🏆 Geschiedenis veranderd!</h2><p>${E(g.naam)}: je hebt je doel gehaald in ${Math.floor(s.t / 60)} minuten.</p><p>${g.type === "win" ? "Je tegenstanders zijn verslagen. In jouw versie van de geschiedenis loopt de oorlog heel anders af!" : "Je land heeft de oorlog overleefd."}</p><button class="big red" type="button" id="gC">▶ Verder spelen</button><button class="big" type="button" id="gM" style="min-height:44px;font-size:14px">📚 Terug naar Geschiedenis</button>`
+  ov(win ? `<h2>🏆 Geschiedenis veranderd!</h2><p>${E(g.naam)}: je hebt je doel gehaald in ${Math.floor(s.t / 60)} minuten.</p><p>${g.type === "win" ? "Je tegenstanders zijn verslagen. In jouw versie van de geschiedenis loopt de oorlog heel anders af!" : "Je land heeft de oorlog overleefd."}</p>${nextChapter() ? `<button class="big red" type="button" id="gN">📖 ${E(CHAPS[nextChapter()].naam)}</button>` : ""}<button class="big ${nextChapter() ? "" : "red"}" type="button" id="gC">▶ Verder spelen</button><button class="big" type="button" id="gM" style="min-height:44px;font-size:14px">📚 Terug naar Geschiedenis</button>`
     : `<h2>💀 Verloren</h2><p>${E(g.naam)}: dit keer liep het slecht af. Probeer een andere aanpak, of zet een paar gebeurtenissen uit.</p><button class="big red" type="button" id="gC">▶ Toch verder spelen</button><button class="big" type="button" id="gM" style="min-height:44px;font-size:14px">📚 Terug naar Geschiedenis</button>`);
-  $("gC").onclick = () => { closeOv(); resumePlay(); }; $("gM").onclick = () => { clearSave(); menu(null); histMenu(); }; }
+  $("gC").onclick = () => { closeOv(); resumePlay(); }; if ($("gN")) $("gN").onclick = () => { closeOv(); startChapter(nextChapter()); }; $("gM").onclick = () => { clearSave(); menu(null); histMenu(); }; }
+
+// ---------- hoofdstukken: scenario's die elkaar opvolgen (wat als...?) ----------
+const CHAPS = {
+  inter: { naam: "Hoofdstuk 2 · Het interbellum", d0: "1919-01-01", d1: "1936-12-31", len: 320, goal: "survive", next: "ww2", intro: "De oorlog is voorbij en jouw versie van de geschiedenis gaat verder. De verliezers likken hun wonden, er komt een crisis, en ergens groeit een nieuwe vijand. Houd je land overeind tot 1937." },
+  ww2: { naam: "Hoofdstuk 3 · De nieuwe wereldoorlog", d0: "1937-01-01", d1: "1945-12-31", len: 440, goal: "win", next: "cold", intro: "Je oude vijanden zijn sterker dan ooit en willen wraak. Er breekt een nieuwe wereldoorlog uit. Versla ze!" },
+  cold: { naam: "Hoofdstuk 4 · De Koude Oorlog", d0: "1946-01-01", d1: "1991-12-31", len: 480, goal: "survive", next: "modern", intro: "De wereld valt uiteen in blokken. Wapenwedloop, spionnen, revoluties en oorlogen in andere landen. Blijf een grootmacht tot 1992." },
+  modern: { naam: "Hoofdstuk 5 · De nieuwe tijd", d0: "1992-01-01", d1: "2030-12-31", len: 480, goal: "win", next: null, intro: "Een nieuwe eeuw met nieuwe rivalen. Versla de grootste uitdagers en word de machtigste natie ter wereld." }
+};
+function nextChapter() { if (!s) return null; if (s.chap) return CHAPS[s.chap.k].next; if (s.scen && s.scen.y === "1914") return "inter"; if (s.scen && s.scen.y === "1936") return "cold"; return null; }
+const rivals = (n0) => s.nations.filter(n => n && n.alive && n.id !== s.me && !WZ.allied(s, s.me, n.id) && n.overlord !== s.me).sort((a, b) => b.provs - a.provs).slice(0, n0);
+function chapNews(tekst) { toast("📰 " + (scenDate() || "") + " · " + tekst); }
+function chapEvents(k) {
+  const me = () => s.nations[s.me], ev = [], add = (f, fn) => ev.push([f, fn]), redraw = () => { fullPaint = true; paintAll(); labelCache = null; };
+  if (k === "inter") {
+    const losers = () => (s.chap.losers || []).map(id => s.nations[id]).filter(n => n && n.alive);
+    add(0.02, () => { const M = me(); M.stab = Math.min(100, (M.stab ?? 60) + 15); for (const L of losers()) { L.stab = Math.max(0, (L.stab ?? 60) - 20); L.corrBoost = (L.corrBoost || 0) + 15; } chapNews(`Vredesverdrag! ${losers().map(l => l.name).join(" en ") || "Je vijanden"} moeten zware herstelbetalingen doen.`); });
+    add(0.3, () => { for (const n of s.nations) if (n && n.alive) { n.pool *= 0.8; n.stab = Math.max(0, (n.stab ?? 60) - 10); } chapNews("Wereldwijde economische crisis! Iedereen verliest troepen en stabiliteit."); });
+    add(0.45, () => { for (const L of losers().slice(0, 2)) { const id = Math.random() < 0.5 ? "comm" : "fasc"; L.ideo = id; L.pref = id; const B = WZ.breakAway(w, s, L.id, 0.15, "Republiek " + (L.tag || L.name), { ideo: "demo", pref: "demo" }); chapNews(`Revolutie in ${L.name}: het land kiest voor ${WZ.IDEO_N[id]}${B ? " en " + B.name + " scheurt af" : ""}.`); } redraw(); });
+    add(0.65, () => { const X = rivals(1)[0]; if (X) { X.pool *= 1.6; X.stab = Math.min(100, (X.stab ?? 60) + 15); s.chap.rival = X.id; chapNews(`${X.name} herbewapent zich in het geheim en droomt van wraak.`); } });
+    add(0.85, () => { const X = s.nations[s.chap.rival] || rivals(1)[0]; if (X) chapNews(`${X.name} eist land van jou. De spanning loopt op…`); });
+  } else if (k === "ww2") {
+    add(0.01, () => { const R = (s.goal.targets || []).map(x => s.nations[x.id]).filter(n => n && n.alive); for (const X of R) { X.pool *= 1.4; if (s.naps) delete s.naps[WZ.napKey(s.me, X.id)]; WZ.applyHist(w, s, X, "war", null, [me()]); } chapNews(`${R.map(x => x.name).join(" en ")} verklaren jou de oorlog! De nieuwe wereldoorlog is begonnen.`); });
+    add(0.35, () => { for (const n of s.nations) if (n && n.alive) n.pool *= 1.2; chapNews("Nieuwe wapens: tanks en vliegtuigen worden sterker. Iedereen krijgt +20% troepen."); });
+    add(0.55, () => { const U = s.nations.filter(n => n && n.alive && n.id !== s.me && n.provs > 4).sort((a, b) => (a.stab ?? 60) - (b.stab ?? 60))[0]; if (U) { const B = WZ.breakAway(w, s, U.id, 0.2, "Vrij " + (U.tag || U.name), { ideo: "demo", pref: "demo" }); if (B) { chapNews(`Verzet in ${U.name}: ${B.name} roept de onafhankelijkheid uit.`); redraw(); } } });
+  } else if (k === "cold") {
+    add(0.05, () => { const X = rivals(1)[0], M = me(); if (X) { X.ideo = M.ideo === "comm" ? "demo" : "comm"; X.pref = X.ideo; s.chap.rival = X.id; chapNews(`Het IJzeren Gordijn: ${X.name} leidt het andere blok. Er begint een wapenwedloop.`); } });
+    add(0.25, () => { const M = me(); M.stab = Math.max(0, (M.stab ?? 60) - 8); chapNews("Spionagecrisis! Er zijn spionnen ontdekt in jouw regering (−8 stabiliteit)."); });
+    add(0.45, () => { const big = s.nations.filter(n => n && n.alive && n.provs > 8 && n.id !== s.me).sort((a, b) => b.provs - a.provs)[0]; if (big) { const B = WZ.breakAway(w, s, big.id, 0.25, "Onafhankelijk " + (big.tag || big.name), { ideo: "demo", pref: "demo" }); if (B) { chapNews(`Dekolonisatie: ${B.name} maakt zich los van ${big.name}.`); redraw(); } } });
+    add(0.65, () => { const ps = s.nations.filter(n => n && n.alive && n.bot && n.provs > 2); if (ps.length > 2) { const a = ps[(Math.random() * ps.length) | 0], rest = ps.filter(x => x !== a), b = rest[(Math.random() * rest.length) | 0]; WZ.applyHist(w, s, a, "war", null, [b]); chapNews(`Oorlog tussen ${a.name} en ${b.name}! De grootmachten kijken toe.`); } });
+    add(0.88, () => { const X = s.nations[s.chap.rival]; if (X && X.alive) { X.stab = Math.max(0, (X.stab ?? 60) - 30); chapNews(`De muur valt! ${X.name} raakt in grote onrust.`); } });
+  } else if (k === "modern") {
+    add(0.05, () => { for (const n of s.nations) if (n && n.alive) n.pool *= 1.3; chapNews("Een nieuwe eeuw: de economie groeit, iedereen krijgt +30% troepen."); });
+    add(0.3, () => { const M = me(); M.stab = Math.max(0, (M.stab ?? 60) - 10); chapNews("Een terreuraanslag schokt je land (−10 stabiliteit)."); });
+    add(0.5, () => { const R = (s.goal.targets || []).map(x => s.nations[x.id]).filter(n => n && n.alive); for (const X of R) { if (s.naps) delete s.naps[WZ.napKey(s.me, X.id)]; WZ.applyHist(w, s, X, "war", null, [me()]); } chapNews(`${R.map(x => x.name).join(" en ")} dagen jou uit. Oorlog!`); });
+  }
+  return ev;
+}
+let chapFns = null;
+function startChapter(k) {
+  const C = CHAPS[k], me = s.nations[s.me]; if (!C || !me) return;
+  const losers = (s.goal && s.goal.targets || []).map(x => x.id);
+  // vrede: alle gevechten stoppen en een tijdje rust met iedereen
+  for (const a of s.armies) { a.fight = 0; if (a.o !== s.me) { a.path = []; a.prog = 0; } } s.naps = s.naps || {};
+  for (const n of s.nations) if (n && n.alive && n.id !== s.me) { s.naps[WZ.napKey(s.me, n.id)] = s.t + C.len * (C.goal === "win" ? 0.01 : 0.3); if (n.target === s.me) n.target = 0; }
+  if (s.scen) { s.scen.list = []; s.scen.i = 0; }
+  const R = rivals(2);
+  s.chap = { k, t0: s.t, len: C.len, d0: C.d0, d1: C.d1, i: 0, rival: 0, losers }; chapFns = chapEvents(k); chapFns.k = k;
+  s.goal = { type: C.goal, naam: C.naam, until: s.t + C.len, start: me.provs, targets: C.goal === "win" ? R.map(n => ({ id: n.id, naam: n.name, start: n.provs })) : [] };
+  ov(`<h2>📖 ${E(C.naam)}</h2><p>${E(C.intro)}</p><p style="font-size:13px">📅 ${C.d0.slice(0, 4)} – ${C.d1.slice(0, 4)} · Doel: ${C.goal === "win" ? "versla " + E(s.goal.targets.map(t => t.naam).join(" en ")) : "houd minstens de helft van je land"}</p><button class="big red" type="button" id="chG">▶ Begin</button>`);
+  $("chG").onclick = () => { closeOv(); resumePlay(); };
+}
+function chapTick() { const C = s && s.chap; if (!C || s.over) return; if (!chapFns || chapFns.k !== C.k) { chapFns = chapEvents(C.k); chapFns.k = C.k; }
+  while (C.i < chapFns.length && C.t0 + chapFns[C.i][0] * C.len <= s.t) { const f = chapFns[C.i][1]; C.i++; try { f(); } catch (e) { console.warn(e); } } }
 
 // ---------- doelen: missies, uitdagingen, verhaal, prestaties, records ----------
 const CHAL = {
