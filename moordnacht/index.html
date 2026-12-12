@@ -2,153 +2,307 @@
 <html lang="nl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Moordnacht">
 <meta name="theme-color" content="#0d0a0b">
 <title>Moordnacht</title>
-<meta name="claude:search" content="Een duister detective- en maffiaspel in een landhuis. Elke nacht slaat een moordenaar toe; overdag onderzoek je de plaats delict met bloedsporen, verhoor je verdachten en laat je het huis stemmen. Je kunt ook zelf de moordenaar spelen en proberen niet ontmaskerd te worden.">
-<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<meta name="claude:search" content="Een duister 3D detective- en maffiaspel in first person. Je loopt door een gedetailleerd landhuis tijdens een storm, onderzoekt plaatsen delict met bloedsporen, verhoort gasten en laat het huis stemmen. Je kunt ook zelf de moordenaar spelen.">
 <style>
 :root{--bg:#0d0a0b;--ink:#efe6dc;--dim:#a99c90;--red:#b3121b;--blood:#7a0610;--card:#1a1314;--line:#3a2a2b;--gold:#d9a441}
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,sans-serif;min-height:100%}
-body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:radial-gradient(ellipse at top,#2a0d10 0,#0d0a0b 60%) fixed}
-h1,h2,h3,.type{font-family:"Special Elite",Georgia,serif;font-weight:400;letter-spacing:.5px}
-h1{font-size:44px;line-height:1.05;margin:0}h2{font-size:26px;margin:0 0 6px}h3{font-size:19px;margin:14px 0 6px}
-main{max-width:760px;margin:0 auto;padding:16px}
-button{font:inherit;cursor:pointer;color:var(--ink)}
-.btn{display:block;width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#241a1b;font-weight:800;font-size:16px;margin-top:10px;min-height:48px}
-.btn.red{background:var(--red);border-color:#e0313a}
-.btn:disabled{opacity:.4}
-.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1;min-width:140px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;background:#000;color:var(--ink);font:16px/1.5 Georgia,"Times New Roman",serif;overflow:hidden;touch-action:none}
+#gl{position:fixed;inset:0;width:100%;height:100%;display:block}
+.hidden{display:none!important}
+.ui{position:fixed;z-index:5}
+#top{left:10px;right:10px;top:calc(8px + env(safe-area-inset-top));display:flex;justify-content:space-between;align-items:flex-start;gap:8px;pointer-events:none}
+.pill{background:rgba(15,10,11,.82);border:1px solid var(--line);border-radius:12px;padding:7px 11px;font-size:14px;pointer-events:auto}
+.pill b{font-size:16px}
+#side{display:flex;flex-direction:column;gap:8px;pointer-events:auto}
+.ib{width:48px;height:48px;border-radius:12px;background:rgba(15,10,11,.85);border:1px solid var(--line);color:var(--ink);font-size:22px;display:flex;align-items:center;justify-content:center;cursor:pointer}
+#act{right:16px;bottom:calc(24px + env(safe-area-inset-bottom));min-width:150px;max-width:62vw;padding:16px 18px;border-radius:16px;background:var(--red);border:1px solid #e0313a;color:#fff;font:700 16px Georgia,serif;box-shadow:0 6px 20px rgba(0,0,0,.6)}
+#hint{left:50%;bottom:calc(96px + env(safe-area-inset-bottom));transform:translateX(-50%);font-size:14px;color:#ddd;text-shadow:0 1px 3px #000;pointer-events:none;text-align:center;max-width:80vw}
+#cross{left:50%;top:50%;width:6px;height:6px;margin:-3px;border-radius:50%;background:rgba(255,255,255,.7);pointer-events:none}
+#joy{position:fixed;left:0;bottom:0;width:45%;height:60%;z-index:3}
+#look{position:fixed;right:0;top:0;width:100%;height:100%;z-index:2}
+#knob{position:fixed;width:120px;height:120px;border-radius:50%;border:2px solid rgba(255,255,255,.2);background:rgba(255,255,255,.05);pointer-events:none;z-index:4}
+#knob i{position:absolute;left:35px;top:35px;width:50px;height:50px;border-radius:50%;background:rgba(255,255,255,.25)}
+#panel{position:fixed;inset:0;z-index:20;background:rgba(5,3,3,.82);display:flex;align-items:center;justify-content:center;padding:14px;overflow:auto}
+#pc{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px;max-width:620px;width:100%;max-height:92vh;overflow:auto;user-select:text}
+h1,h2,h3{font-weight:400;letter-spacing:.5px;margin:0 0 6px}h1{font-size:40px;line-height:1.05}h2{font-size:24px}h3{font-size:18px;margin-top:14px}
+.btn{display:block;width:100%;padding:13px;border-radius:12px;border:1px solid var(--line);background:#241a1b;font:700 16px Georgia,serif;margin-top:9px;min-height:46px;color:var(--ink);cursor:pointer}
+.btn.red{background:var(--red);border-color:#e0313a;color:#fff}.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1;min-width:130px}
 .dim{color:var(--dim);font-size:14px}
-.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:5;background:rgba(13,10,11,.92);backdrop-filter:blur(6px);padding:10px 16px;border-bottom:1px solid var(--line)}
-.bar b{font-family:"Special Elite";font-size:18px}
-.pill{font-size:13px;font-weight:800;padding:4px 10px;border-radius:999px;background:#2a1d1e;border:1px solid var(--line)}
-.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:12px}
-.tab{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:#1a1314;font-weight:800;white-space:nowrap;min-height:44px}
-.tab.on{background:var(--ink);color:#160e0f}
-.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
-.ppl{border:1px solid var(--line);border-radius:14px;padding:10px;background:#160f10;text-align:left;position:relative;min-height:44px}
-.ppl .ic{font-size:30px;line-height:1}.ppl b{display:block;margin-top:4px}.ppl small{color:var(--dim);display:block;font-size:12.5px}
-.ppl.dead{opacity:.45;filter:grayscale(1)}.ppl.dead::after{content:"✝";position:absolute;right:10px;top:6px;color:var(--red);font-size:22px}
-.ppl.out{opacity:.45}.ppl.out::after{content:"VERBANNEN";position:absolute;right:8px;top:8px;font-size:10px;font-weight:800;color:var(--gold)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px}
+.ppl{border:1px solid var(--line);border-radius:14px;padding:10px;background:#160f10;text-align:left;position:relative;color:var(--ink);font:inherit;cursor:pointer;min-height:44px}
+.ppl .ic{font-size:28px;line-height:1}.ppl b{display:block;margin-top:4px}.ppl small{color:var(--dim);display:block;font-size:12.5px}
 .ppl.sel{outline:2px solid var(--red)}
-.ppl .tag{position:absolute;left:8px;top:8px;font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:6px;padding:1px 5px}
-canvas{display:block;width:100%;border-radius:14px;border:1px solid var(--line);touch-action:manipulation}
-.note{font-family:"Special Elite";background:#efe6d2;color:#2a1a12;border-radius:6px;padding:10px 12px;margin-top:8px;box-shadow:0 2px 0 #b9ab90;font-size:15px}
-.note b{color:#7a0610}
-.log p{margin:6px 0;font-size:15px}
-.q{padding:10px 12px;border-left:3px solid var(--red);background:#160f10;border-radius:0 10px 10px 0;margin-top:8px;font-size:15px}
-.q i{color:var(--dim)}
-.night{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;animation:fade 1s}
-.night h1{color:var(--red);text-shadow:0 0 30px #b3121b88}
-@keyframes fade{from{opacity:0}to{opacity:1}}
-.drip{position:fixed;left:0;right:0;top:0;height:22px;pointer-events:none;z-index:4;background:linear-gradient(var(--blood),transparent);opacity:.7}
-table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim);font-weight:600}
-.chk{font-size:18px}
+.note{background:#efe6d2;color:#2a1a12;border-radius:6px;padding:10px 12px;margin-top:8px;box-shadow:0 2px 0 #b9ab90;font-size:15px}.note b{color:#7a0610}
+.q{padding:10px 12px;border-left:3px solid var(--red);background:#160f10;border-radius:0 10px 10px 0;margin-top:8px;font-size:15px}.q i{color:var(--dim)}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim);font-weight:400}
+.chk{font-size:18px;background:none;border:0;cursor:pointer}
 .sel2{width:100%;padding:12px;border-radius:12px;background:#160f10;color:var(--ink);border:1px solid var(--line);font-size:16px;margin-top:6px}
+#night{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px}
+#night h1{color:var(--red);text-shadow:0 0 30px #b3121b88}
+#toast{left:50%;top:22%;transform:translateX(-50%);max-width:88vw;text-align:center;font-size:17px;text-shadow:0 2px 6px #000;pointer-events:none}
+#labels{position:fixed;inset:0;pointer-events:none;z-index:1;overflow:hidden}
+.nl{position:absolute;transform:translate(-50%,-100%);font-size:13px;text-shadow:0 1px 3px #000,0 0 2px #000;white-space:nowrap;color:#f3e9da}
+#map{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+#map div{border:1px solid var(--line);border-radius:10px;padding:8px 6px;text-align:center;font-size:13px;background:#160f10;min-height:62px}
+#map .hall{grid-column:1/5;min-height:34px}#map .here{outline:2px solid var(--gold)}#map .blood{background:#3a0c10}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
-<div class="drip"></div>
-<div id="app"><main><h1>Moordnacht</h1><p class="dim">Laden…</p></main></div>
-<script>
-{
-const $ = s => document.querySelector(s), app = $("#app");
-const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = a => a[(Math.random() * a.length) | 0];
+<canvas id="gl"></canvas>
+<div id="labels"></div>
+<div id="look"></div><div id="joy"></div><div id="knob" class="hidden"><i></i></div>
+<div id="cross" class="ui hidden"></div>
+<div id="top" class="ui hidden"><div class="pill" id="stat"></div><div id="side"><button class="ib" id="bNote" title="Notities">📓</button><button class="ib" id="bVote" title="Stemmen">⚖️</button><button class="ib" id="bMap" title="Plattegrond">🗺️</button><button class="ib" id="bLog" title="Verslag">📜</button></div></div>
+<div id="hint" class="ui hidden"></div>
+<div id="toast" class="ui"></div>
+<button id="act" class="ui hidden"></button>
+<div id="panel"><div id="pc"><h1>Moordnacht</h1><p class="dim">Laden…</p></div></div>
+<div id="night" class="hidden"></div>
+<script type="importmap">{"imports":{"three":"./three.module.min.js"}}</script>
+<script type="module">
+import * as THREE from "three";
+const $ = s => document.querySelector(s);
+const rnd = (a, b) => a + Math.random() * (b - a), pick = a => a[(Math.random() * a.length) | 0];
 const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const E = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
-// ---------- geluid: regen, donder, schrik ----------
-let AC = null, rain = null;
+// ---------- geluid ----------
+let AC = null, rainG = null;
 function au() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume(); return AC; }
 function noise(len, f, v, type = "lowpass") { const a = au(); if (!a) return; const n = a.sampleRate * len, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); fl.type = type; fl.frequency.value = f; g.gain.value = v; s.buffer = b; s.connect(fl).connect(g).connect(a.destination); s.start(); }
 function tone(f, d, v = 0.12, type = "sine", slide = 0) { const a = au(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), a.currentTime + d); g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + d); }
-function startRain() { const a = au(); if (!a || rain) return; const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; s.loop = true; f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.4; g.gain.value = 0.05; s.connect(f).connect(g).connect(a.destination); s.start(); rain = g; }
-const thunder = () => { noise(2.5, 120, 0.9); setTimeout(() => noise(1.5, 300, 0.4), 300); };
-const scream = () => { tone(900, 0.9, 0.08, "sawtooth", 600); tone(1300, 0.7, 0.05, "square", -500); };
-const click = () => tone(420, 0.05, 0.06, "triangle");
-const sting = () => { tone(110, 1.6, 0.18, "sawtooth"); tone(116, 1.6, 0.14, "sawtooth"); };
+function startRain() { const a = au(); if (!a || rainG) return; const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; s.loop = true; f.type = "bandpass"; f.frequency.value = 1600; f.Q.value = 0.4; g.gain.value = 0.045; s.connect(f).connect(g).connect(a.destination); s.start(); rainG = g;
+  const o = a.createOscillator(), og = a.createGain(); o.type = "sine"; o.frequency.value = 55; og.gain.value = 0.02; o.connect(og).connect(a.destination); o.start(); }
+const thunder = () => { noise(2.8, 110, 0.9); setTimeout(() => noise(1.6, 280, 0.35), 260); };
+const scream = () => { tone(900, 1, 0.08, "sawtooth", 600); tone(1300, 0.8, 0.05, "square", -500); };
+const click = () => tone(420, 0.05, 0.05, "triangle");
+const sting = () => { tone(110, 1.8, 0.16, "sawtooth"); tone(116, 1.8, 0.12, "sawtooth"); };
+const step = () => noise(0.07, 380, 0.07);
+const creak = () => tone(180, 0.5, 0.03, "sawtooth", -60);
 
-// ---------- het landhuis ----------
+// ---------- het landhuis: kamers, wapens, gasten ----------
 const ROOMS = [
-  { k: "bib", n: "Bibliotheek", ic: "📚", floor: "#3b2618", wall: "#2a1c14" },
-  { k: "keuken", n: "Keuken", ic: "🍳", floor: "#5b5650", wall: "#3a3632" },
-  { k: "serre", n: "Serre", ic: "🌿", floor: "#3c4a33", wall: "#22301f" },
-  { k: "zaal", n: "Balzaal", ic: "🎻", floor: "#4a3a2a", wall: "#2c1f18" },
-  { k: "kelder", n: "Wijnkelder", ic: "🍷", floor: "#2a2422", wall: "#171312" },
-  { k: "studeer", n: "Studeerkamer", ic: "🖋️", floor: "#33231b", wall: "#22160f" },
-  { k: "zolder", n: "Zolder", ic: "🕸️", floor: "#3a3128", wall: "#231d17" },
-  { k: "biljart", n: "Biljartkamer", ic: "🎱", floor: "#1f3a2a", wall: "#14261b" }
+  { k: "bib", n: "Bibliotheek", ic: "📚" }, { k: "keuken", n: "Keuken", ic: "🍳" }, { k: "serre", n: "Serre", ic: "🌿" }, { k: "zaal", n: "Balzaal", ic: "🎻" },
+  { k: "kelder", n: "Wijnkelder", ic: "🍷" }, { k: "studeer", n: "Studeerkamer", ic: "🖋️" }, { k: "zolder", n: "Zolder", ic: "🕸️" }, { k: "biljart", n: "Biljartkamer", ic: "🎱" }
 ];
 const WEAPONS = [
-  { k: "mes", n: "keukenmes", ic: "🔪", wound: "steekwonden", from: "keuken" },
-  { k: "kandelaar", n: "kandelaar", ic: "🕯️", wound: "een harde klap op het hoofd", from: "zaal" },
-  { k: "touw", n: "touw", ic: "🪢", wound: "wurgsporen in de nek", from: "zolder" },
-  { k: "gif", n: "gif", ic: "🧪", wound: "blauwe lippen: vergiftigd", from: "serre" },
-  { k: "fles", n: "wijnfles", ic: "🍾", wound: "glasscherven en een klap op het hoofd", from: "kelder" },
-  { k: "keu", n: "biljartkeu", ic: "🎱", wound: "een harde klap op het achterhoofd", from: "biljart" },
-  { k: "briefopener", n: "briefopener", ic: "🗡️", wound: "een diepe steekwond", from: "studeer" },
-  { k: "revolver", n: "revolver", ic: "🔫", wound: "een schotwond", from: "bib" }
+  { k: "mes", n: "keukenmes", ic: "🔪", wound: "steekwonden", from: "keuken" }, { k: "kandelaar", n: "kandelaar", ic: "🕯️", wound: "een harde klap op het hoofd", from: "zaal" },
+  { k: "touw", n: "touw", ic: "🪢", wound: "wurgsporen in de nek", from: "zolder" }, { k: "gif", n: "gif", ic: "🧪", wound: "blauwe lippen: vergiftigd", from: "serre" },
+  { k: "fles", n: "wijnfles", ic: "🍾", wound: "glasscherven en een klap op het hoofd", from: "kelder" }, { k: "keu", n: "biljartkeu", ic: "🎱", wound: "een harde klap op het achterhoofd", from: "biljart" },
+  { k: "briefopener", n: "briefopener", ic: "🗡️", wound: "een diepe steekwond", from: "studeer" }, { k: "revolver", n: "revolver", ic: "🔫", wound: "een schotwond", from: "bib" }
 ];
-const PEOPLE = [
-  ["Victor", "de butler", "🤵"], ["Rosalie", "de kokkin", "👩‍🍳"], ["Gerrit", "de tuinman", "👨‍🌾"], ["Isabella", "de erfgename", "👸"],
-  ["Lodewijk", "de generaal", "🎖️"], ["Margot", "de zangeres", "🎤"], ["Dr. Bram", "de dokter", "🩺"], ["Sofie", "het kamermeisje", "🧹"],
-  ["Felix", "de schrijver", "✍️"], ["Hendrik", "de notaris", "💼"], ["Cato", "de weduwe", "🖤"], ["Jules", "de chauffeur", "🚗"]
-];
-const HAIR = ["zwart", "blond", "rood", "grijs", "bruin"];
+const PEOPLE = [["Victor", "de butler", "🤵", "butler"], ["Rosalie", "de kokkin", "👩‍🍳", "kok"], ["Gerrit", "de tuinman", "👨‍🌾", "tuin"], ["Isabella", "de erfgename", "👸", "rijk"], ["Lodewijk", "de generaal", "🎖️", "generaal"], ["Margot", "de zangeres", "🎤", "zang"], ["Dr. Bram", "de dokter", "🩺", "dokter"], ["Sofie", "het kamermeisje", "🧹", "meid"], ["Felix", "de schrijver", "✍️", "schrijver"], ["Hendrik", "de notaris", "💼", "notaris"], ["Cato", "de weduwe", "🖤", "weduwe"], ["Jules", "de chauffeur", "🚗", "chauffeur"]];
+const HAIR = { zwart: 0x161210, blond: 0xd9b45c, rood: 0x9a3a1a, grijs: 0x9a9a9a, bruin: 0x5a3820 };
 const SHOES = [37, 38, 39, 40, 41, 42, 43, 44, 45, 46];
-const COAT = ["een zwarte jas", "een rode sjaal", "een groen vest", "een witte blouse", "een paarse cape", "een bruine hoed"];
+const COAT = { "een zwarte jas": 0x1b1b1f, "een rode sjaal": 0x8a1a1f, "een groen vest": 0x2f5a30, "een witte blouse": 0xe8e4da, "een paarse cape": 0x4b2a6a, "een bruine hoed": 0x6a4426 };
 const TIMES = ["23:00", "23:30", "00:00", "00:30", "01:00", "01:30", "02:00", "03:00"];
 
-let G = null;
-function newGame(mode, n, killers) {
-  const cast = shuffle(PEOPLE).slice(0, n).map((p, i) => ({ id: i, n: p[0], rol: p[1], ic: p[2], hair: pick(HAIR), shoe: pick(SHOES), hand: Math.random() < 0.2 ? "links" : "rechts", coat: pick(COAT), alive: true, out: false, sus: 0, mark: "" }));
-  // zorg dat de moordenaar(s) uniek te vinden zijn met genoeg sporen
-  const ids = shuffle(cast.map(c => c.id)); const me = ids[0];
-  let K;
-  if (mode === "moordenaar") { K = [me].concat(ids.slice(1, killers)); } else { K = ids.slice(1, 1 + killers); }
-  G = { mode, cast, me, K, day: 0, phase: "intro", clues: [], scenes: [], log: [], qLeft: 0, sLeft: 0, asked: {}, over: false, tab: "plaats", lastScene: null, plants: 0, detective: mode === "moordenaar" ? ids[killers] : me, detNotes: {} };
-  cast[G.detective].isDet = true;
-  render();
-  setTimeout(() => night(), 400);
+// ---------- 3D ----------
+const renderer = new THREE.WebGLRenderer({ canvas: $("#gl"), antialias: true, powerPreference: "high-performance" });
+renderer.setPixelRatio(Math.min(1.7, devicePixelRatio || 1)); renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.3;
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x050405); scene.fog = new THREE.Fog(0x050405, 6, 22);
+const camera = new THREE.PerspectiveCamera(70, 1, 0.05, 60); camera.rotation.order = "YXZ";
+const hemi = new THREE.HemisphereLight(0x8a7a90, 0x2a1a12, 0.85); scene.add(hemi);
+const lightPool = []; for (let i = 0; i < 5; i++) { const l = new THREE.PointLight(0xffc27a, 0, 11, 1.6); scene.add(l); lightPool.push(l); }
+const flashL = new THREE.DirectionalLight(0xbcd0ff, 0); flashL.position.set(5, 10, -20); scene.add(flashL);
+function resize() { renderer.setSize(innerWidth, innerHeight, false); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); }
+addEventListener("resize", resize); resize();
+
+// ---------- texturen (getekend) ----------
+const TEX = {};
+function ctex(key, w, h, draw, rx = 1, ry = 1) { if (!TEX[key]) { const c = document.createElement("canvas"); c.width = w; c.height = h; draw(c.getContext("2d"), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; TEX[key] = t; } if (rx === 1 && ry === 1) return TEX[key]; const t2 = TEX[key].clone(); t2.repeat.set(rx, ry); t2.needsUpdate = true; return t2; }
+const woodDraw = (base, dark) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); const ph = h / 8; for (let i = 0; i < 8; i++) { g.fillStyle = `rgba(0,0,0,${0.05 + Math.random() * 0.12})`; g.fillRect(0, i * ph, w, ph); g.strokeStyle = dark; g.lineWidth = 2; g.beginPath(); g.moveTo(0, i * ph); g.lineTo(w, i * ph); g.stroke(); const off = Math.random() * w; g.beginPath(); g.moveTo(off, i * ph); g.lineTo(off, (i + 1) * ph); g.stroke(); for (let k = 0; k < 14; k++) { g.strokeStyle = `rgba(0,0,0,${Math.random() * 0.12})`; g.lineWidth = 1; g.beginPath(); const y = i * ph + Math.random() * ph; g.moveTo(0, y); g.bezierCurveTo(w * 0.3, y + rnd(-4, 4), w * 0.7, y + rnd(-4, 4), w, y); g.stroke(); } } };
+const paperDraw = (base, motif, stripe) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.fillStyle = stripe; for (let x = 0; x < w; x += 32) g.fillRect(x, 0, 6, h); g.fillStyle = motif; for (let y = 0; y < h; y += 64) for (let x = 16 + (y / 64 % 2) * 16; x < w; x += 32) { g.save(); g.translate(x, y + 32); g.beginPath(); g.moveTo(0, -14); g.quadraticCurveTo(9, -4, 0, 14); g.quadraticCurveTo(-9, -4, 0, -14); g.fill(); g.restore(); } const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, "rgba(0,0,0,.25)"); gr.addColorStop(0.5, "rgba(0,0,0,0)"); gr.addColorStop(1, "rgba(0,0,0,.3)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); };
+const checkDraw = (a, b) => (g, w, h) => { const s = w / 8; for (let y = 0; y < 8; y++) for (let x = 0; x < 8; x++) { g.fillStyle = (x + y) % 2 ? a : b; g.fillRect(x * s, y * s, s, s); g.fillStyle = `rgba(0,0,0,${Math.random() * 0.08})`; g.fillRect(x * s, y * s, s, s); } };
+const stoneDraw = base => (g, w, h) => { g.fillStyle = "#1a1614"; g.fillRect(0, 0, w, h); const bh = h / 6; for (let r = 0; r < 6; r++) for (let x = -((r % 2) * 40); x < w; x += 80) { g.fillStyle = base; g.globalAlpha = 0.75 + Math.random() * 0.25; g.fillRect(x + 3, r * bh + 3, 74, bh - 6); g.globalAlpha = 1; for (let k = 0; k < 20; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.2})`; g.fillRect(x + Math.random() * 74, r * bh + Math.random() * bh, 3, 3); } } };
+const carpetDraw = (base, border) => (g, w, h) => { g.fillStyle = base; g.fillRect(0, 0, w, h); g.strokeStyle = border; g.lineWidth = 10; g.strokeRect(14, 14, w - 28, h - 28); g.lineWidth = 3; g.strokeRect(34, 34, w - 68, h - 68); g.fillStyle = border; for (let i = 0; i < 6; i++) { g.save(); g.translate(w / 2, h / 2); g.rotate(i * Math.PI / 3); g.beginPath(); g.ellipse(0, -h * 0.18, 14, Math.max(8, h * 0.14), 0, 0, 7); g.fill(); g.restore(); } for (let i = 0; i < 4000; i++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.1})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 2); } };
+const bloodDraw = seed => (g, w, h) => { let s = Math.floor(seed * 2147483646) + 1; const r = () => (s = (s * 16807) % 2147483647) / 2147483647; const cx = w / 2, cy = h / 2;
+  const blob = (x, y, rad, a) => { g.globalAlpha = a; const gr = g.createRadialGradient(x, y, rad * 0.1, x, y, rad); gr.addColorStop(0, "#2a0003"); gr.addColorStop(0.6, "#5a0008"); gr.addColorStop(0.95, "#7a0610"); gr.addColorStop(1, "rgba(122,6,16,0)"); g.fillStyle = gr; g.beginPath(); for (let t = 0; t <= 6.3; t += 0.25) { const rr = rad * (0.78 + r() * 0.3); g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr); } g.closePath(); g.fill(); g.globalAlpha = 1; };
+  blob(cx, cy, w * 0.33, 0.95); blob(cx + w * 0.16, cy - h * 0.1, w * 0.16, 0.9); blob(cx - w * 0.18, cy + h * 0.12, w * 0.12, 0.9);
+  g.fillStyle = "#6a050d"; for (let i = 0; i < 90; i++) { const a = r() * 6.3, d = w * (0.2 + r() * 0.3), rr = 1 + r() * 7; g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d, rr * 1.8, rr, a, 0, 7); g.fill(); }
+  const gl = g.createRadialGradient(cx - w * 0.06, cy - h * 0.06, 2, cx, cy, w * 0.3); gl.addColorStop(0, "rgba(255,255,255,.18)"); gl.addColorStop(0.3, "rgba(255,255,255,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, h); };
+const footDraw = (g, w, h) => { g.fillStyle = "rgba(90,4,12,.9)"; g.beginPath(); g.ellipse(w / 2, h * 0.33, w * 0.32, h * 0.28, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(w / 2, h * 0.78, w * 0.26, h * 0.18, 0, 0, 7); g.fill(); g.fillStyle = "rgba(40,0,4,.5)"; for (let i = 0; i < 6; i++) g.fillRect(w * 0.25, h * (0.15 + i * 0.07), w * 0.5, 2); };
+const dripDraw = (g, w, h) => { g.fillStyle = "rgba(110,5,14,.95)"; for (let i = 0; i < 14; i++) { const x = rnd(10, w - 10), l = rnd(h * 0.15, h * 0.9), wd = rnd(3, 8); g.fillRect(x, 0, wd, l); g.beginPath(); g.arc(x + wd / 2, l, wd * 0.8, 0, 7); g.fill(); } for (let i = 0; i < 40; i++) { g.beginPath(); g.arc(rnd(0, w), rnd(0, h * 0.3), rnd(2, 9), 0, 7); g.fill(); } };
+const portraitDraw = i => (g, w, h) => { const bgs = ["#2a1a12", "#14202a", "#22142a", "#1a2a18"]; g.fillStyle = bgs[i % 4]; g.fillRect(0, 0, w, h); const gr = g.createRadialGradient(w / 2, h * 0.4, 10, w / 2, h / 2, w); gr.addColorStop(0, "rgba(255,220,160,.25)"); gr.addColorStop(1, "rgba(0,0,0,.6)"); g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  g.fillStyle = ["#1b1b1f", "#5a1a1f", "#2f3a50", "#3a2a1a"][i % 4]; g.beginPath(); g.ellipse(w / 2, h * 0.95, w * 0.42, h * 0.38, 0, 0, 7); g.fill(); g.fillStyle = "#d8b090"; g.beginPath(); g.ellipse(w / 2, h * 0.42, w * 0.17, h * 0.2, 0, 0, 7); g.fill(); g.fillStyle = ["#161210", "#9a9a9a", "#5a3820", "#d9b45c"][i % 4]; g.beginPath(); g.ellipse(w / 2, h * 0.3, w * 0.19, h * 0.1, 0, Math.PI, 0); g.fill();
+  g.fillStyle = "#1a1010"; g.fillRect(w * 0.42, h * 0.4, w * 0.04, h * 0.025); g.fillRect(w * 0.54, h * 0.4, w * 0.04, h * 0.025); for (let k = 0; k < 1500; k++) { g.fillStyle = `rgba(0,0,0,${Math.random() * 0.15})`; g.fillRect(Math.random() * w, Math.random() * h, 2, 1); } };
+const webDraw = (g, w, h) => { g.strokeStyle = "rgba(230,230,230,.55)"; g.lineWidth = 1; for (let i = 0; i < 9; i++) { g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(i * 0.19) * w, Math.sin(i * 0.19) * h); g.stroke(); } for (let r = 20; r < w; r += 22) { g.beginPath(); for (let i = 0; i < 9; i++) { const x = Math.cos(i * 0.19) * r, y = Math.sin(i * 0.19) * r; i ? g.lineTo(x, y) : g.moveTo(x, y); } g.stroke(); } };
+
+// ---------- bouwstenen ----------
+const M = {}; const mat = (k, o) => M[k] || (M[k] = new THREE.MeshStandardMaterial(Object.assign({ roughness: 0.75, metalness: 0 }, o)));
+const box = (w, h, d, m, x, y, z, parent, ry = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); b.position.set(x, y, z); b.rotation.y = ry; parent.add(b); return b; };
+const cyl = (rt, rb, h, m, x, y, z, parent, seg = 14) => { const c = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); c.position.set(x, y, z); parent.add(c); return c; };
+const sph = (r, m, x, y, z, parent, ws = 12, hs = 8) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, ws, hs), m); s.position.set(x, y, z); parent.add(s); return s; };
+const decal = (tex, w, d, x, y, z, parent, rot = 0, op = 1) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, d), new THREE.MeshStandardMaterial({ map: tex, transparent: true, depthWrite: false, opacity: op, roughness: 0.25, polygonOffset: true, polygonOffsetFactor: -2 })); m.rotation.x = -Math.PI / 2; m.rotation.z = rot; m.position.set(x, y, z); parent.add(m); return m; };
+const WALL_H = 3.4, colliders = [], lightAnchors = [], flickers = [], windows = [];
+const addCol = (x0, x1, z0, z1) => colliders.push([Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)]);
+const house = new THREE.Group(); scene.add(house);
+const dyn = new THREE.Group(); scene.add(dyn);
+// kamers: 0-3 noord (z -9..-2), 4-7 zuid (z 2..9), gang z -2..2, x 0..32
+const roomBox = i => { const x0 = (i % 4) * 8, n = i < 4; return { x0, x1: x0 + 8, z0: n ? -9 : 2, z1: n ? -2 : 9, n, cx: x0 + 4, cz: n ? -5.5 : 5.5, doorX: x0 + 4, doorZ: n ? -2 : 2 }; };
+const addColSeg = (x0, z0, x1, z1) => addCol(x0 - 0.12, x1 + 0.12, z0 - 0.12, z1 + 0.12);
+function wall(x0, z0, x1, z1, m, parent, gapC = null, gapW = 1.5, gapH = 2.3) {
+  const L = Math.hypot(x1 - x0, z1 - z0), ang = Math.atan2(z1 - z0, x1 - x0), t = 0.16, ux = Math.cos(ang), uz = Math.sin(ang);
+  const seg = (a, b, y0, y1) => { if (b - a < 0.01) return; const mid = (a + b) / 2, m2 = new THREE.Mesh(new THREE.BoxGeometry(b - a, y1 - y0, t), m); m2.position.set(x0 + ux * mid, (y0 + y1) / 2, z0 + uz * mid); m2.rotation.y = -ang; parent.add(m2); };
+  if (gapC === null) { seg(0, L, 0, WALL_H); addColSeg(x0, z0, x1, z1); }
+  else { seg(0, gapC - gapW / 2, 0, WALL_H); seg(gapC + gapW / 2, L, 0, WALL_H); seg(gapC - gapW / 2, gapC + gapW / 2, gapH, WALL_H); addColSeg(x0, z0, x0 + ux * (gapC - gapW / 2), z0 + uz * (gapC - gapW / 2)); addColSeg(x0 + ux * (gapC + gapW / 2), z0 + uz * (gapC + gapW / 2), x1, z1); }
 }
+
+// ---------- meubels ----------
+const WOOD = () => mat("wood", { color: 0x5a3a22, roughness: 0.6 }), DARKW = () => mat("darkw", { color: 0x2e1d12, roughness: 0.55 }), BRASS = () => mat("brass", { color: 0xc9a227, metalness: 0.9, roughness: 0.3 }), LEATHER = () => mat("leather", { color: 0x5a1e14, roughness: 0.5 }), WHITE = () => mat("white", { color: 0xe8e2d4 }), BLACK = () => mat("black", { color: 0x111111, roughness: 0.4 });
+function chair(p, x, z, ry, m = LEATHER()) { const g = new THREE.Group(); box(0.5, 0.08, 0.5, m, 0, 0.45, 0, g); box(0.5, 0.6, 0.08, m, 0, 0.78, -0.21, g); for (const [a, b] of [[-0.21, -0.21], [0.21, -0.21], [-0.21, 0.21], [0.21, 0.21]]) box(0.05, 0.45, 0.05, DARKW(), a, 0.22, b, g); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); }
+function armchair(p, x, z, ry) { const g = new THREE.Group(), m = LEATHER(); box(0.9, 0.45, 0.85, m, 0, 0.3, 0, g); box(0.9, 0.7, 0.18, m, 0, 0.8, -0.34, g); box(0.16, 0.3, 0.85, m, -0.4, 0.62, 0, g); box(0.16, 0.3, 0.85, m, 0.4, 0.62, 0, g); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); addCol(x - 0.45, x + 0.45, z - 0.45, z + 0.45); }
+function table(p, x, z, w, d, h = 0.78, m = WOOD()) { box(w, 0.06, d, m, x, h, z, p); for (const [a, b] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) box(0.07, h, 0.07, DARKW(), x + a * (w / 2 - 0.08), h / 2, z + b * (d / 2 - 0.08), p); addCol(x - w / 2, x + w / 2, z - d / 2, z + d / 2); }
+const flameM = new THREE.MeshBasicMaterial({ color: 0xffb54a });
+function candle(p, x, y, z) { cyl(0.025, 0.025, 0.18, WHITE(), x, y + 0.09, z, p, 8); const f = sph(0.022, flameM, x, y + 0.21, z, p, 6, 4); f.scale.y = 1.7; flickers.push(f); }
+function candelabra(p, x, y, z) { cyl(0.03, 0.08, 0.35, BRASS(), x, y + 0.17, z, p); for (const dx of [-0.12, 0, 0.12]) candle(p, x + dx, y + 0.35, z); }
+function chandelier(p, x, z, big = false) { const s = big ? 1.6 : 1; cyl(0.01, 0.01, 0.6, BRASS(), x, WALL_H - 0.3, z, p, 4); const ring = new THREE.Mesh(new THREE.TorusGeometry(0.35 * s, 0.025, 6, 20), BRASS()); ring.rotation.x = Math.PI / 2; ring.position.set(x, WALL_H - 0.65, z); p.add(ring); const nc = big ? 10 : 6; for (let i = 0; i < nc; i++) { const a = i / nc * 6.283; candle(p, x + Math.cos(a) * 0.35 * s, WALL_H - 0.66, z + Math.sin(a) * 0.35 * s); } if (big) for (let i = 0; i < 24; i++) { const a = i / 24 * 6.283; sph(0.025, mat("crystal", { color: 0xffffff, metalness: 0.2, roughness: 0, transparent: true, opacity: 0.7 }), x + Math.cos(a) * 0.5, WALL_H - 0.8 - (i % 3) * 0.06, z + Math.sin(a) * 0.5, p, 6, 4); } lightAnchors.push({ x, y: WALL_H - 0.8, z, pow: big ? 7 : 4.5 }); }
+function painting(p, x, y, z, ry, w = 0.8, h = 1.05, i = 0) { const g = new THREE.Group(); box(w + 0.14, h + 0.14, 0.05, BRASS(), 0, 0, 0, g); const c = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshStandardMaterial({ map: ctex("por" + (i % 6), 128, 160, portraitDraw(i)), roughness: 0.8 })); c.position.z = 0.03; g.add(c); g.position.set(x, y, z); g.rotation.y = ry; p.add(g); }
+function shelfBooks(p, x, z, w, ry, rows = 5, h = 2.4) { const g = new THREE.Group(); box(w, h, 0.38, DARKW(), 0, h / 2, 0, g); const n = Math.floor(w / 0.05) * rows, im = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), mat("books", { roughness: 0.8 }), n); const m4 = new THREE.Matrix4(), col = new THREE.Color(), cols = [0x6a1a14, 0x1a3a5a, 0x2a4a22, 0x5a4a1a, 0x3a1a3a, 0x1a1a1a, 0x7a5a2a]; let k = 0;
+  for (let r = 0; r < rows; r++) { let bx = -w / 2 + 0.05; const sy = 0.2 + r * (h - 0.25) / rows; box(w - 0.04, 0.03, 0.34, WOOD(), 0, sy - 0.02, 0.02, g); while (bx < w / 2 - 0.06 && k < n) { const bw = rnd(0.03, 0.06), bh = rnd(0.22, 0.34); m4.makeScale(bw, bh, rnd(0.2, 0.26)); m4.setPosition(bx + bw / 2, sy + bh / 2, 0.06); im.setMatrixAt(k, m4); im.setColorAt(k, col.setHex(pick(cols)).multiplyScalar(rnd(0.7, 1.2))); k++; bx += bw + 0.004; } }
+  im.count = k; g.add(im); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); }
+function rug(p, x, z, w, d, base, border) { decal(ctex("rug" + base, 256, 256, carpetDraw(base, border)), w, d, x, 0.012, z, p); }
+function fireplace(p, x, z, ry) { const g = new THREE.Group(), st = mat("marble", { color: 0xd6d0c4, roughness: 0.3 }); box(1.8, 1.2, 0.4, st, 0, 0.6, 0, g); box(1.1, 0.8, 0.42, BLACK(), 0, 0.42, 0.02, g); box(2.0, 0.08, 0.5, st, 0, 1.22, 0.02, g); const fire = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.45, 8), new THREE.MeshBasicMaterial({ color: 0xff7a1a, transparent: true, opacity: 0.85 })); fire.position.set(0, 0.3, 0.12); g.add(fire); flickers.push(fire); for (const dx of [-0.2, 0.2]) { const lg = cyl(0.05, 0.05, 0.5, WOOD(), dx, 0.1, 0.12, g, 6); lg.rotation.z = Math.PI / 2; } candelabra(g, -0.7, 1.26, 0); candelabra(g, 0.7, 1.26, 0); g.position.set(x, 0, z); g.rotation.y = ry; p.add(g); lightAnchors.push({ x: x + Math.sin(ry) * 0.6, y: 0.6, z: z + Math.cos(ry) * 0.6, pow: 2.5, fire: 1 }); }
+function plant(p, x, z, s = 1) { cyl(0.18 * s, 0.13 * s, 0.35 * s, mat("pot", { color: 0x8a4a2a }), x, 0.17 * s, z, p, 10); for (let i = 0; i < 7; i++) { const l = new THREE.Mesh(new THREE.IcosahedronGeometry(0.22 * s, 0), mat("leaf", { color: 0x2e5a26, flatShading: true })); l.position.set(x + rnd(-0.18, 0.18) * s, (0.5 + rnd(0, 0.6)) * s, z + rnd(-0.18, 0.18) * s); l.scale.set(1, rnd(1, 1.8), 1); p.add(l); } }
+function windowOn(p, x, z, ry) { const g = new THREE.Group(); const glass = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 1.7), new THREE.MeshBasicMaterial({ color: 0x0a1020 })); g.add(glass); windows.push(glass); for (const [w, h, px, py] of [[1.45, 0.08, 0, 0.88], [1.45, 0.08, 0, -0.88], [0.08, 1.8, -0.7, 0], [0.08, 1.8, 0.7, 0], [1.3, 0.04, 0, 0.1], [0.04, 1.7, 0, 0]]) box(w, h, 0.06, WHITE(), px, py, 0.02, g); for (const s of [-1, 1]) box(0.45, 2.3, 0.06, mat("curtain", { color: 0x5a0f14, roughness: 0.9 }), s * 0.95, -0.05, 0.08, g); box(1.7, 0.1, 0.12, BRASS(), 0, 1.15, 0.1, g); g.position.set(x, 1.65, z); g.rotation.y = ry; p.add(g); }
+function weaponMesh(k) { const g = new THREE.Group(), steel = mat("steel", { color: 0xcfd2d6, metalness: 0.95, roughness: 0.2 }), bloodM = mat("bloodm", { color: 0x5a0008, roughness: 0.2 });
+  if (k === "mes") { box(0.03, 0.01, 0.2, steel, 0, 0, 0.1, g); box(0.035, 0.03, 0.12, BLACK(), 0, 0, -0.06, g); box(0.031, 0.012, 0.08, bloodM, 0, 0.002, 0.15, g); }
+  if (k === "kandelaar") { cyl(0.03, 0.09, 0.4, BRASS(), 0, 0, 0, g).rotation.z = Math.PI / 2; sph(0.05, bloodM, 0.2, 0, 0, g); }
+  if (k === "touw") { const t = new THREE.Mesh(new THREE.TorusGeometry(0.12, 0.018, 6, 20), mat("rope", { color: 0xb08a50 })); t.rotation.x = Math.PI / 2; g.add(t); const t2 = t.clone(); t2.position.set(0.08, 0.02, 0.05); g.add(t2); }
+  if (k === "gif") { cyl(0.035, 0.04, 0.12, mat("glassg", { color: 0x5ad06a, transparent: true, opacity: 0.6, roughness: 0 }), 0, 0.06, 0, g); decal(ctex("spill", 64, 64, (c, w, h) => { c.fillStyle = "rgba(90,200,100,.6)"; c.beginPath(); c.ellipse(w / 2, h / 2, w * 0.45, h * 0.3, 0, 0, 7); c.fill(); }), 0.3, 0.2, 0.15, 0.005, 0, g); }
+  if (k === "fles") { cyl(0.04, 0.045, 0.22, mat("bottle", { color: 0x1a3a1a, transparent: true, opacity: 0.85, roughness: 0.1 }), 0, 0, 0, g).rotation.z = Math.PI / 2; for (let i = 0; i < 6; i++) box(0.03, 0.005, 0.03, mat("shard", { color: 0x2a5a2a, transparent: true, opacity: 0.8 }), rnd(-0.2, 0.2), -0.03, rnd(-0.2, 0.2), g); }
+  if (k === "keu") { cyl(0.012, 0.02, 1.4, mat("cue", { color: 0xc8a070 }), 0, 0, 0, g, 8).rotation.z = Math.PI / 2; box(0.1, 0.03, 0.03, bloodM, 0.5, 0.02, 0, g); }
+  if (k === "briefopener") { box(0.02, 0.008, 0.22, BRASS(), 0, 0, 0.08, g); box(0.03, 0.02, 0.08, BRASS(), 0, 0, -0.06, g); box(0.021, 0.01, 0.06, bloodM, 0, 0.003, 0.16, g); }
+  if (k === "revolver") { box(0.04, 0.05, 0.18, BLACK(), 0, 0, 0.06, g); box(0.035, 0.12, 0.05, mat("grip", { color: 0x4a2a14 }), 0, -0.05, -0.04, g); cyl(0.03, 0.03, 0.05, BLACK(), 0, 0, 0, g, 8).rotation.x = Math.PI / 2; }
+  return g; }
+
+// ---------- het huis bouwen ----------
+const ROOMLOOK = {
+  bib: { floor: () => ctex("wd1", 256, 256, woodDraw("#4a2c18", "#24140a"), 3, 3), wall: () => ctex("wp1", 256, 256, paperDraw("#2a3a2a", "#3a4a32", "#24301f"), 4, 1.4) },
+  keuken: { floor: () => ctex("ck1", 256, 256, checkDraw("#d6d0c4", "#2a2a2a"), 4, 4), wall: () => ctex("wp2", 256, 256, paperDraw("#c8bfa8", "#b8ae95", "#bdb39c"), 4, 1.4) },
+  serre: { floor: () => ctex("ck2", 256, 256, checkDraw("#6a7a5a", "#d0c8b0"), 5, 5), wall: () => ctex("wp3", 256, 256, paperDraw("#3a4a3a", "#2a3a2a", "#344434"), 4, 1.4) },
+  zaal: { floor: () => ctex("ck3", 256, 256, checkDraw("#e8e2d4", "#3a3030"), 4, 4), wall: () => ctex("wp4", 256, 256, paperDraw("#5a1a1f", "#7a2a2a", "#4a1218"), 4, 1.4) },
+  kelder: { floor: () => ctex("st1", 256, 256, stoneDraw("#5a5048"), 3, 3), wall: () => ctex("st2", 256, 256, stoneDraw("#4a4038"), 3, 1.2) },
+  studeer: { floor: () => ctex("wd2", 256, 256, woodDraw("#3a2214", "#1a0f08"), 3, 3), wall: () => ctex("wp5", 256, 256, paperDraw("#2a1a3a", "#3a2a4a", "#22162e"), 4, 1.4) },
+  zolder: { floor: () => ctex("wd3", 256, 256, woodDraw("#5a4a38", "#2a2018"), 3, 3), wall: () => ctex("wd4", 256, 256, woodDraw("#4a3a2a", "#22180f"), 2, 1) },
+  biljart: { floor: () => ctex("wd5", 256, 256, woodDraw("#3a2618", "#1a0f08"), 3, 3), wall: () => ctex("wp6", 256, 256, paperDraw("#1a3a2a", "#2a4a3a", "#14301f"), 4, 1.4) }
+};
+function furnish(i, R, rb) { const p = house, { x0, x1, z0, z1, n, cx, cz } = rb, back = n ? z0 + 0.3 : z1 - 0.3, fr = n ? 0 : Math.PI, side = n ? 1 : -1;
+  if (R.k === "bib") { shelfBooks(p, x0 + 0.25, cz, 6, Math.PI / 2, 6); shelfBooks(p, x1 - 0.25, cz, 6, -Math.PI / 2, 6); addCol(x0, x0 + 0.45, z0, z1); addCol(x1 - 0.45, x1, z0, z1); fireplace(p, cx, back, fr); armchair(p, cx - 1.2, cz + side * 0.2, fr + 0.4); armchair(p, cx + 1.2, cz + side * 0.2, fr - 0.4); table(p, cx, cz + side * 0.9, 0.7, 0.7, 0.55); candelabra(p, cx, 0.58, cz + side * 0.9); sph(0.25, mat("globe", { color: 0x3a5a7a, roughness: 0.4 }), x0 + 1.2, 1.15, cz + side * 2, p); cyl(0.04, 0.2, 0.9, WOOD(), x0 + 1.2, 0.45, cz + side * 2, p); rug(p, cx, cz, 4, 3, "#5a1a14", "#c9a227"); }
+  if (R.k === "keuken") { box(6.5, 0.9, 0.65, mat("cab", { color: 0x6a5038 }), cx, 0.45, back + side * 0.05, p); box(6.6, 0.05, 0.7, mat("marbletop", { color: 0xd8d4cc, roughness: 0.2 }), cx, 0.92, back + side * 0.05, p); addCol(x0, x1, n ? z0 : z1 - 0.75, n ? z0 + 0.75 : z1); box(1.1, 0.9, 0.7, BLACK(), cx + 2, 0.45, back + side * 0.06, p); for (const dx of [-0.25, 0.25]) cyl(0.18, 0.16, 0.2, mat("pot2", { color: 0x7a7a80, metalness: 0.8, roughness: 0.3 }), cx + 2 + dx, 1.05, back + side * 0.06, p); for (let k = 0; k < 6; k++) { const pan = cyl(0.14, 0.14, 0.03, mat("copper", { color: 0xb8683a, metalness: 0.9, roughness: 0.35 }), cx - 2.5 + k * 0.5, 2.1, back + side * 0.05, p); pan.rotation.x = Math.PI / 2; } box(3.6, 0.05, 0.05, BRASS(), cx - 1.25, 2.3, back + side * 0.05, p); table(p, cx, cz + side * 0.8, 2.4, 1.1); for (const dx of [-0.8, 0, 0.8]) { chair(p, cx + dx, cz + side * 0.1, fr, WOOD()); chair(p, cx + dx, cz + side * 1.5, fr + Math.PI, WOOD()); } box(0.4, 0.3, 0.2, WOOD(), cx - 1.5, 1.1, back + side * 0.08, p); for (let k = 0; k < 5; k++) box(0.02, 0.15, 0.05, BLACK(), cx - 1.66 + k * 0.08, 1.3, back + side * 0.08, p); for (let k = 0; k < 8; k++) sph(0.06, mat("apple", { color: 0x9a1a14 }), cx + rnd(-0.6, 0.6), 0.87, cz + side * 0.8 + rnd(-0.3, 0.3), p, 8, 6); }
+  if (R.k === "serre") { for (let k = 0; k < 8; k++) plant(p, x0 + 0.6 + k * 0.97, back + side * 0.3, rnd(1, 1.6)); for (let k = 0; k < 4; k++) { plant(p, x0 + 0.6, cz + side * (k - 1.5) * 1.2, 1.3); plant(p, x1 - 0.6, cz + side * (k - 1.5) * 1.2, 1.3); } const ft = new THREE.Group(); cyl(0.9, 1, 0.45, mat("stonef", { color: 0x9a948a }), 0, 0.22, 0, ft, 20); cyl(0.85, 0.85, 0.05, mat("water", { color: 0x2a5a7a, roughness: 0.05, metalness: 0.3 }), 0, 0.43, 0, ft, 20); cyl(0.1, 0.15, 1.1, mat("stonef", {}), 0, 0.8, 0, ft); cyl(0.4, 0.2, 0.15, mat("stonef", {}), 0, 1.35, 0, ft); ft.position.set(cx, 0, cz); p.add(ft); addCol(cx - 1, cx + 1, cz - 1, cz + 1); for (const s2 of [-1, 1]) chair(p, cx + s2 * 2, cz + side * 1.4, fr + s2 * 0.6, mat("wicker", { color: 0xb89a62 })); table(p, x1 - 1.6, cz + side * 1.6, 1.4, 0.6, 0.9, WOOD()); for (let k = 0; k < 4; k++) cyl(0.035, 0.04, 0.14, mat("poison" + k, { color: [0x5ad06a, 0x8a2ad0, 0xd0a22a, 0x2a8ad0][k], transparent: true, opacity: 0.7, roughness: 0 }), x1 - 2.1 + k * 0.3, 0.98, cz + side * 1.6, p, 8); }
+  if (R.k === "zaal") { const piano = new THREE.Group(); box(1.5, 0.35, 1.9, BLACK(), 0, 0.85, 0, piano); for (const [a, b] of [[-0.6, -0.8], [0.6, -0.8], [0, 0.8]]) cyl(0.05, 0.05, 0.7, BLACK(), a, 0.35, b, piano, 8); const lid = box(1.48, 0.03, 1.85, BLACK(), 0.2, 1.4, 0, piano); lid.rotation.z = 0.55; box(1.3, 0.05, 0.18, WHITE(), 0, 1.04, 0.95, piano); piano.position.set(cx - 2, 0, cz - side * 0.4); piano.rotation.y = 0.3; p.add(piano); addCol(cx - 3, cx - 1, cz - 1.2, cz + 1.2); chandelier(p, cx, cz, true); for (let k = 0; k < 6; k++) chair(p, x0 + 0.8 + k * 1.3, back + side * 0.4, fr, mat("gold", { color: 0xa8842a, metalness: 0.6, roughness: 0.4 })); const mir = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 2.2), mat("mirror", { color: 0x9aa8b0, metalness: 1, roughness: 0.05 })); mir.position.set(x1 - 0.1, 1.5, cz); mir.rotation.y = -Math.PI / 2; p.add(mir); box(0.06, 2.4, 1.6, BRASS(), x1 - 0.12, 1.5, cz, p); candelabra(p, cx + 2, 0, cz + side * 1); }
+  if (R.k === "kelder") { for (let k = 0; k < 3; k++) { const rx = x0 + 1.5 + k * 2.5, rack = new THREE.Group(); box(1.8, 2.2, 0.5, DARKW(), 0, 1.1, 0, rack); const im = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.035, 0.035, 0.32, 8), mat("winebottle", { color: 0x1a2a14, roughness: 0.15, metalness: 0.2 }), 60); const m4 = new THREE.Matrix4(), q = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI / 2); let c = 0; for (let r = 0; r < 6; r++) for (let cc = 0; cc < 10; cc++) { if (Math.random() < 0.15) continue; m4.compose(new THREE.Vector3(-0.8 + cc * 0.175, 0.25 + r * 0.33, 0.12), q, new THREE.Vector3(1, 1, 1)); im.setMatrixAt(c++, m4); } im.count = c; rack.add(im); rack.position.set(rx, 0, back + side * 0.05); rack.rotation.y = fr; p.add(rack); } addCol(x0, x1, n ? z0 : z1 - 0.6, n ? z0 + 0.6 : z1); for (let k = 0; k < 4; k++) { const b = cyl(0.42, 0.42, 1, mat("barrel", { color: 0x6a4426 }), x0 + 0.8 + k * 1.0, 0.42, cz + side * 2.2, p, 16); b.rotation.x = Math.PI / 2; for (const dz of [-0.35, 0.35]) { const hoop = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.02, 6, 20), BLACK()); hoop.position.set(x0 + 0.8 + k * 1.0, 0.42, cz + side * 2.2 + dz); p.add(hoop); } } addCol(x0 + 0.3, x0 + 4.4, cz + side * 2.2 - 0.5, cz + side * 2.2 + 0.5); sph(0.06, new THREE.MeshBasicMaterial({ color: 0xffd28a }), cx, WALL_H - 0.6, cz, p); cyl(0.005, 0.005, 0.5, BLACK(), cx, WALL_H - 0.3, cz, p, 4); lightAnchors.push({ x: cx, y: WALL_H - 0.7, z: cz, pow: 3 }); table(p, cx + 1.5, cz + side * 0.2, 1.2, 0.8, 0.8, DARKW()); for (let k = 0; k < 3; k++) cyl(0.035, 0.04, 0.3, mat("winebottle", {}), cx + 1.2 + k * 0.25, 0.95, cz + side * 0.2, p, 8); }
+  if (R.k === "studeer") { const desk = new THREE.Group(); box(2, 0.08, 0.95, DARKW(), 0, 0.8, 0, desk); box(0.55, 0.78, 0.9, DARKW(), -0.7, 0.4, 0, desk); box(0.55, 0.78, 0.9, DARKW(), 0.7, 0.4, 0, desk); box(1.2, 0.01, 0.6, mat("felt", { color: 0x1a4a2a }), 0, 0.845, 0, desk); for (let k = 0; k < 6; k++) box(0.21, 0.003, 0.3, WHITE(), rnd(-0.6, 0.6), 0.85 + k * 0.004, rnd(-0.2, 0.2), desk, rnd(-1, 1)); box(0.35, 0.18, 0.3, BLACK(), 0.5, 0.94, -0.1, desk); cyl(0.02, 0.08, 0.4, BRASS(), -0.7, 1.04, -0.2, desk); cyl(0.04, 0.16, 0.16, mat("lampgreen", { color: 0x1a5a2a, emissive: 0x0a2a0a }), -0.7, 1.28, -0.2, desk); desk.position.set(cx, 0, cz + side * 0.6); desk.rotation.y = fr; p.add(desk); addCol(cx - 1, cx + 1, cz + side * 0.6 - 0.5, cz + side * 0.6 + 0.5); lightAnchors.push({ x: cx - 0.7, y: 1.3, z: cz + side * 0.6, pow: 2 }); armchair(p, cx, cz + side * 1.6, fr + Math.PI); shelfBooks(p, x1 - 0.25, cz, 4, -Math.PI / 2, 5); addCol(x1 - 0.45, x1, z0, z1); box(0.8, 1.1, 0.6, mat("safe", { color: 0x2a2a30, metalness: 0.7, roughness: 0.4 }), x0 + 0.6, 0.55, back + side * 0.3, p); const map = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ map: ctex("mapw", 256, 160, (g, w, h) => { g.fillStyle = "#d8c8a0"; g.fillRect(0, 0, w, h); g.fillStyle = "#8a7a50"; for (let k = 0; k < 9; k++) { g.beginPath(); g.ellipse(rnd(20, w - 20), rnd(20, h - 20), rnd(10, 40), rnd(8, 30), rnd(0, 3), 0, 7); g.fill(); } g.strokeStyle = "#7a0610"; g.lineWidth = 2; g.beginPath(); g.moveTo(40, 120); g.lineTo(120, 60); g.lineTo(200, 90); g.stroke(); }) })); map.position.set(x0 + 0.1, 1.7, cz); map.rotation.y = Math.PI / 2; p.add(map); }
+  if (R.k === "zolder") { for (let k = 0; k < 5; k++) box(0.18, 0.22, 7, mat("beam", { color: 0x3a2a1a }), x0 + 0.8 + k * 1.6, WALL_H - 0.2, cz, p); for (let k = 0; k < 7; k++) { const s = rnd(0.5, 0.9); box(s, s, s, mat("crate", { color: 0x7a5a38 }), x0 + rnd(0.8, 7.2), s / 2, back + side * rnd(0.4, 1.8), p, rnd(0, 1)); } addCol(x0, x1, n ? z0 : z1 - 2.2, n ? z0 + 2.2 : z1); const sheet = mat("sheet", { color: 0xd8d4c8, roughness: 1 }); for (const [dx, h] of [[-2, 1.1], [1.5, 0.9]]) { const s2 = new THREE.Mesh(new THREE.SphereGeometry(0.7, 10, 6, 0, 6.283, 0, Math.PI / 2), sheet); s2.scale.set(1, h, 0.8); s2.position.set(cx + dx, 0, cz - side * 0.2); p.add(s2); addCol(cx + dx - 0.7, cx + dx + 0.7, cz - side * 0.2 - 0.6, cz - side * 0.2 + 0.6); } const horse = new THREE.Group(); box(0.25, 0.3, 0.7, mat("horse", { color: 0xd8c8a8 }), 0, 0.6, 0, horse); box(0.2, 0.35, 0.2, mat("horse", {}), 0, 0.85, 0.35, horse); const rk = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.03, 4, 16, Math.PI * 0.6), WOOD()); rk.rotation.set(0, Math.PI / 2, Math.PI * 1.2); rk.position.y = 0.55; horse.add(rk); horse.position.set(x1 - 1.2, 0, cz - side * 1.5); p.add(horse); for (let k = 0; k < 4; k++) { const w2 = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.8), new THREE.MeshBasicMaterial({ map: ctex("web", 128, 128, webDraw), transparent: true, side: THREE.DoubleSide, depthWrite: false })); w2.position.set(k % 2 ? x1 - 0.15 : x0 + 0.15, WALL_H - 0.4, cz + (k - 1.5) * 1.5); w2.rotation.y = Math.PI / 2; p.add(w2); } sph(0.05, new THREE.MeshBasicMaterial({ color: 0xffd28a }), cx, WALL_H - 0.55, cz, p); lightAnchors.push({ x: cx, y: WALL_H - 0.7, z: cz, pow: 2.6 }); }
+  if (R.k === "biljart") { const bt = new THREE.Group(); box(2.6, 0.12, 1.5, mat("felt2", { color: 0x16602e, roughness: 0.9 }), 0, 0.82, 0, bt); for (const [w, d, x, z] of [[2.8, 0.12, 0, 0.8], [2.8, 0.12, 0, -0.8], [0.12, 1.7, 1.38, 0], [0.12, 1.7, -1.38, 0]]) box(w, 0.1, d, DARKW(), x, 0.9, z, bt); for (const [x, z] of [[-1.1, -0.55], [1.1, -0.55], [-1.1, 0.55], [1.1, 0.55]]) box(0.14, 0.78, 0.14, DARKW(), x, 0.39, z, bt); [0xf2f2f2, 0xe8c020, 0x2040c0, 0xc02020, 0x6a2a8a, 0xe06a1a, 0x1a7a2a, 0x7a1a1a, 0x111111].forEach((c, k) => sph(0.03, mat("ball" + k, { color: c, roughness: 0.15 }), rnd(-1, 1), 0.91, rnd(-0.55, 0.55), bt, 10, 8)); bt.position.set(cx, 0, cz); p.add(bt); addCol(cx - 1.45, cx + 1.45, cz - 0.85, cz + 0.85); for (let k = 0; k < 2; k++) { cyl(0.18, 0.3, 0.2, mat("lampgreen", { color: 0x1a5a2a, emissive: 0x0a2a0a }), cx - 0.6 + k * 1.2, 1.8, cz, p, 12); cyl(0.004, 0.004, 1.4, BLACK(), cx - 0.6 + k * 1.2, 2.6, cz, p, 4); } lightAnchors.push({ x: cx, y: 1.7, z: cz, pow: 4 }); box(0.2, 1.4, 0.8, DARKW(), x1 - 0.2, 1.2, cz + side * 1.5, p); for (let k = 0; k < 4; k++) cyl(0.012, 0.018, 1.4, mat("cue", { color: 0xc8a070 }), x1 - 0.25, 1.2, cz + side * (1.2 + k * 0.18), p, 6); box(3, 1, 0.6, DARKW(), cx, 0.5, back + side * 0.4, p); addCol(cx - 1.5, cx + 1.5, back + side * 0.1, back + side * 0.7); for (let k = 0; k < 8; k++) cyl(0.035, 0.04, 0.28, mat("winebottle", {}), cx - 1.3 + k * 0.36, 1.14, back + side * 0.3, p, 8); armchair(p, x0 + 1, cz - side * 1.5, fr + 0.8); const db = cyl(0.25, 0.25, 0.04, mat("dart", { color: 0x2a1a10 }), x0 + 0.12, 1.7, cz + side * 1, p, 20); db.rotation.z = Math.PI / 2; }
+}
+function buildHouse() {
+  colliders.length = 0; lightAnchors.length = 0; flickers.length = 0; windows.length = 0;
+  const hallFloor = new THREE.Mesh(new THREE.PlaneGeometry(32, 4), new THREE.MeshStandardMaterial({ map: ctex("wdh", 256, 256, woodDraw("#3a2214", "#1a0f08"), 8, 1), roughness: 0.6 })); hallFloor.rotation.x = -Math.PI / 2; hallFloor.position.set(16, 0, 0); house.add(hallFloor);
+  decal(ctex("runner", 512, 128, carpetDraw("#5a0f14", "#c9a227")), 30, 1.6, 16, 0.012, 0, house);
+  const hallCeil = new THREE.Mesh(new THREE.PlaneGeometry(32, 4), mat("ceil", { color: 0x2a2220 })); hallCeil.rotation.x = Math.PI / 2; hallCeil.position.set(16, WALL_H, 0); house.add(hallCeil);
+  const hallWall = new THREE.MeshStandardMaterial({ map: ctex("wph", 256, 256, paperDraw("#3a1a1f", "#5a2a2a", "#2e1418"), 2, 1.4) });
+  wall(0, -2, 0, 2, hallWall, house); wall(32, -2, 32, 2, hallWall, house);
+  for (let i = 0; i < 4; i++) { painting(house, i * 8 + 1.6, 1.7, -1.9, 0, 0.6, 0.8, i); painting(house, i * 8 + 6.4, 1.7, 1.9, Math.PI, 0.6, 0.8, i + 3); }
+  for (let k = 0; k < 4; k++) chandelier(house, 4 + k * 8, 0);
+  const clock = new THREE.Group(); box(0.6, 2.2, 0.4, DARKW(), 0, 1.1, 0, clock); const face = cyl(0.22, 0.22, 0.03, WHITE(), 0, 1.8, 0.21, clock, 20); face.rotation.x = Math.PI / 2; box(0.01, 0.15, 0.01, BLACK(), 0, 1.85, 0.23, clock); const pend = box(0.04, 0.6, 0.02, BRASS(), 0, 1.05, 0.21, clock); clock.position.set(0.4, 0, 1.4); clock.rotation.y = Math.PI / 2; house.add(clock); window.__pend = pend; addCol(0, 0.7, 1.1, 1.7);
+  box(0.1, 2.6, 1.6, mat("door", { color: 0x2a1408 }), 31.9, 1.3, 0, house); sph(0.05, BRASS(), 31.8, 1.2, 0.5, house);
+  for (const [x, z] of [[1.5, -1.6], [30.5, 1.6]]) { table(house, x, z, 0.8, 0.4, 0.85, DARKW()); candelabra(house, x, 0.88, z); }
+  ROOMS.forEach((R, i) => {
+    const rb = roomBox(i), L = ROOMLOOK[R.k];
+    const fl = new THREE.Mesh(new THREE.PlaneGeometry(8, 7), new THREE.MeshStandardMaterial({ map: L.floor(), roughness: 0.55 })); fl.rotation.x = -Math.PI / 2; fl.position.set(rb.cx, 0, rb.cz); house.add(fl);
+    const ce = new THREE.Mesh(new THREE.PlaneGeometry(8, 7), mat("ceil", {})); ce.rotation.x = Math.PI / 2; ce.position.set(rb.cx, WALL_H, rb.cz); house.add(ce);
+    const wm = new THREE.MeshStandardMaterial({ map: L.wall(), roughness: 0.85 });
+    const outerZ = rb.n ? rb.z0 : rb.z1, innerZ = rb.n ? rb.z1 : rb.z0;
+    wall(rb.x0, outerZ, rb.x1, outerZ, wm, house); wall(rb.x0, rb.z0, rb.x0, rb.z1, wm, house); wall(rb.x1, rb.z0, rb.x1, rb.z1, wm, house);
+    wall(rb.x0, innerZ, rb.x1, innerZ, i < 4 ? wm : wm, house, 4, 1.4, 2.3);
+    for (const s of [-0.75, 0.75]) box(0.1, 2.35, 0.24, WHITE(), rb.doorX + s, 1.17, innerZ, house); box(1.6, 0.12, 0.24, WHITE(), rb.doorX, 2.36, innerZ, house);
+    box(0.06, 2.25, 1.0, mat("door", { color: 0x2a1408 }), rb.doorX - 0.7, 1.12, innerZ + (rb.n ? -0.55 : 0.55), house);
+    box(8, 0.16, 0.05, DARKW(), rb.cx, 0.08, outerZ + (rb.n ? 0.1 : -0.1), house); box(8, 0.12, 0.08, WHITE(), rb.cx, WALL_H - 0.06, outerZ + (rb.n ? 0.1 : -0.1), house);
+    windowOn(house, rb.cx + 2.3, outerZ + (rb.n ? 0.1 : -0.1), rb.n ? 0 : Math.PI); windowOn(house, rb.cx - 2.3, outerZ + (rb.n ? 0.1 : -0.1), rb.n ? 0 : Math.PI);
+    if (R.k !== "zaal" && R.k !== "kelder" && R.k !== "zolder" && R.k !== "biljart") chandelier(house, rb.cx, rb.cz);
+    painting(house, rb.n ? rb.x1 - 0.12 : rb.x0 + 0.12, 1.7, rb.cz + (rb.n ? 1.6 : -1.6), rb.n ? -Math.PI / 2 : Math.PI / 2, 0.8, 1.05, i);
+    furnish(i, R, rb);
+    const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 0.28), new THREE.MeshStandardMaterial({ map: ctex("sign" + i, 256, 64, (g, w, h) => { g.fillStyle = "#c9a227"; g.fillRect(0, 0, w, h); g.fillStyle = "#2a1408"; g.font = "34px Georgia"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(R.n, w / 2, h / 2 + 2); }), metalness: 0.6, roughness: 0.4 }));
+    sign.position.set(rb.doorX, 2.65, innerZ + (rb.n ? 0.1 : -0.1)); sign.rotation.y = rb.n ? 0 : Math.PI; house.add(sign);
+  });
+}
+
+// ---------- figuren ----------
+const SKIN = [0xf0c6a0, 0xe0b08a, 0xc89070, 0x9a6a4a, 0xf4d2b8];
+function makeFigure(c, dead = false) {
+  const g = new THREE.Group(), coat = new THREE.MeshStandardMaterial({ color: COAT[c.coat], roughness: 0.8 }), pants = mat("pants", { color: 0x1a1a22, roughness: 0.8 }), skin = new THREE.MeshStandardMaterial({ color: dead ? 0xb8b4b0 : SKIN[c.id % 5], roughness: 0.7 }), hair = new THREE.MeshStandardMaterial({ color: HAIR[c.hair], roughness: 0.9 }), shoe = mat("shoe", { color: 0x120c08, roughness: 0.3 });
+  const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.16, 0.6, 12), coat); torso.position.y = 1.22; g.add(torso);
+  const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.17, 0.18, 12), pants); hips.position.y = 0.88; g.add(hips);
+  cyl(0.05, 0.06, 0.08, skin, 0, 1.56, 0, g, 8);
+  const head = new THREE.Group(); head.position.y = 1.7; g.add(head);
+  const skull = new THREE.Mesh(new THREE.SphereGeometry(0.115, 16, 12), skin); skull.scale.set(1, 1.15, 1.05); head.add(skull);
+  const hr = new THREE.Mesh(new THREE.SphereGeometry(0.122, 16, 10, 0, 6.283, 0, Math.PI * 0.55), hair); hr.position.y = 0.02; hr.rotation.x = -0.25; head.add(hr);
+  if (["rijk", "zang", "weduwe", "meid"].includes(c.look)) sph(0.07, hair, 0, 0.06, -0.11, head, 10, 8);
+  for (const s of [-1, 1]) { sph(0.018, dead ? mat("deadeye", { color: 0x444444 }) : mat("eyew", { color: 0xffffff }), s * 0.042, 0.02, 0.1, head, 8, 6); if (!dead) sph(0.009, mat("pupil", { color: 0x1a1008 }), s * 0.042, 0.02, 0.115, head, 6, 4); box(0.04, 0.008, 0.01, hair, s * 0.042, 0.05, 0.107, head); }
+  box(0.025, 0.04, 0.03, skin, 0, -0.01, 0.12, head); box(0.05, 0.008, 0.01, mat(dead ? "lipd" : "lip", { color: dead ? 0x5a6a8a : 0x8a3a3a }), 0, -0.055, 0.11, head);
+  if (c.look === "kok") { cyl(0.11, 0.1, 0.14, WHITE(), 0, 0.17, 0, head); sph(0.13, WHITE(), 0, 0.27, 0, head, 10, 6); }
+  if (c.look === "tuin" || c.look === "chauffeur") { const hm = mat(c.look === "tuin" ? "straw" : "cap", { color: c.look === "tuin" ? 0xd8b860 : 0x1a1a2a }); cyl(0.2, 0.2, 0.02, hm, 0, 0.1, 0.03, head); cyl(0.1, 0.12, 0.08, hm, 0, 0.15, 0, head); }
+  if (c.look === "generaal") { cyl(0.12, 0.12, 0.08, mat("milcap", { color: 0x2a3a2a }), 0, 0.13, 0, head); box(0.2, 0.015, 0.1, BLACK(), 0, 0.1, 0.1, head); for (let k = 0; k < 3; k++) sph(0.02, BRASS(), -0.08 + k * 0.03, 1.32, 0.17, g, 6, 4); }
+  if (c.coat === "een bruine hoed") { cyl(0.2, 0.2, 0.015, coat, 0, 0.12, 0, head); cyl(0.11, 0.12, 0.12, coat, 0, 0.18, 0, head); }
+  if (c.coat === "een rode sjaal") { const sj = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.035, 6, 12), coat); sj.rotation.x = Math.PI / 2; sj.position.y = 1.53; g.add(sj); }
+  if (c.look === "butler") box(0.08, 0.03, 0.02, BLACK(), 0, 1.5, 0.17, g);
+  if (c.look === "dokter") { const lab = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.24, 0.85, 12, 1, true), WHITE()); lab.position.y = 1.07; g.add(lab); }
+  if (c.look === "weduwe") { const veil = new THREE.Mesh(new THREE.SphereGeometry(0.14, 12, 8, 0, 6.283, 0, Math.PI * 0.6), mat("veil", { color: 0x050505, transparent: true, opacity: 0.6 })); veil.position.y = 0.02; head.add(veil); }
+  const limb = (r, h, m, x, y) => { const p = new THREE.Group(); p.position.set(x, y, 0); const l = new THREE.Mesh(new THREE.CylinderGeometry(r, r * 0.85, h, 8), m); l.position.y = -h / 2; p.add(l); g.add(p); return p; };
+  const armL = limb(0.05, 0.58, coat, -0.24, 1.48), armR = limb(0.05, 0.58, coat, 0.24, 1.48), legL = limb(0.07, 0.8, pants, -0.09, 0.82), legR = limb(0.07, 0.8, pants, 0.09, 0.82);
+  for (const a of [armL, armR]) sph(0.045, skin, 0, -0.62, 0, a, 8, 6);
+  for (const l of [legL, legR]) box(0.1, 0.07, 0.24, shoe, 0, -0.8, 0.05, l);
+  g.userData = { armL, armR, legL, legR, head };
+  return g;
+}
+
+// ---------- spelstatus ----------
+let G = null; const player = { x: 2, z: 0, yaw: -Math.PI / 2, pitch: 0, bob: 0 };
 const alive = () => G.cast.filter(c => c.alive && !c.out);
 const isK = c => G.K.includes(c.id);
 const killersLeft = () => alive().filter(isK);
 const innocentsLeft = () => alive().filter(c => !isK(c));
+function newGame(mode, n, killers) {
+  const cast = shuffle(PEOPLE).slice(0, n).map((p, i) => ({ id: i, n: p[0], rol: p[1], ic: p[2], look: p[3], hair: pick(Object.keys(HAIR)), shoe: pick(SHOES), hand: Math.random() < 0.22 ? "links" : "rechts", coat: pick(Object.keys(COAT)), alive: true, out: false, sus: 0, mark: "" }));
+  const ids = shuffle(cast.map(c => c.id)), me = ids[0];
+  const K = mode === "moordenaar" ? [me].concat(ids.slice(1, killers)) : ids.slice(1, 1 + killers);
+  G = { mode, cast, me, K, day: 0, phase: "intro", clues: [], scenes: [], log: [], qLeft: 0, sLeft: 0, asked: {}, over: false, plants: 0, detective: mode === "moordenaar" ? ids[killers] : me };
+  cast[G.detective].isDet = true;
+  for (const c of cast) c.fig = makeFigure(c);
+  closePanel(); ["#top", "#cross"].forEach(s => $(s).classList.remove("hidden"));
+  setTimeout(() => night(), 300);
+}
 
-// ---------- de nacht ----------
+// ---------- nacht ----------
 function night(chosen) {
   G.day++; G.phase = "nacht";
   const K = killersLeft(); if (!K.length) return end(true);
   let victim, room, weapon;
-  if (G.mode === "moordenaar" && !chosen) { return killerChoice(); }
+  if (G.mode === "moordenaar" && !chosen) return killerChoice();
   if (chosen) ({ victim, room, weapon } = chosen);
-  else {
-    const pool = innocentsLeft().filter(c => !(c.id === G.me && G.day < 3));
-    // de moordenaar kiest liefst wie hem verdenkt
-    victim = pool.sort((a, b) => (b.sus + (b.id === G.me ? 2 * G.day : 0) + Math.random() * 3) - (a.sus + (a.id === G.me ? 2 * G.day : 0) + Math.random() * 3))[0];
-    room = pick(ROOMS); weapon = pick(WEAPONS);
-  }
+  else { const pool = innocentsLeft().filter(c => !(c.id === G.me && G.day < 3)); victim = pool.sort((a, b) => (b.sus + (b.id === G.me ? 2 * G.day : 0) + Math.random() * 3) - (a.sus + (a.id === G.me ? 2 * G.day : 0) + Math.random() * 3))[0]; room = pick(ROOMS); weapon = pick(WEAPONS); }
   if (!victim) return end(false);
-  const killer = pick(K); victim.alive = false; victim.diedDay = G.day; victim.diedRoom = room.k;
-  // waar was iedereen? (alibi's)
-  const others = alive().filter(c => c !== killer);
-  const places = {}; for (const c of others) places[c.id] = pick(ROOMS.filter(r => r.k !== room.k)).k;
-  // soms zitten mensen samen
-  for (const c of others) if (Math.random() < 0.45) { const buddy = pick(others.filter(o => o !== c)); if (buddy) places[c.id] = places[buddy.id]; }
-  const claim = pick(ROOMS.filter(r => r.k !== room.k)).k; places[killer.id] = claim; // de leugen
+  const killer = pick(K); victim.alive = false; victim.diedDay = G.day;
+  const others = alive().filter(c => c !== killer), places = {};
+  for (const c of others) places[c.id] = pick(ROOMS.filter(r => r.k !== room.k)).k;
+  for (const c of others) if (Math.random() < 0.45) { const b = pick(others.filter(o => o !== c)); if (b) places[c.id] = places[b.id]; }
+  places[killer.id] = pick(ROOMS.filter(r => r.k !== room.k)).k;
   const time = pick(TIMES);
-  const scene = { day: G.day, victim: victim.id, room: room.k, weapon: weapon.k, killer: killer.id, time, places, truthPlaces: Object.assign({}, places, { [killer.id]: room.k }), clues: makeClues(killer, victim, room, weapon, time, others), found: [], seed: Math.random() };
-  G.scenes.push(scene); G.lastScene = scene;
+  const sc = { day: G.day, victim: victim.id, room: room.k, weapon: weapon.k, killer: killer.id, time, places, clues: makeClues(killer, victim, room, weapon, time, others), found: [], seed: Math.random(), pose: rnd(0, 6.28) };
+  G.scenes.push(sc); G.lastScene = sc;
   if (G.mode === "detective" && victim.id === G.me) return end(false, "dood");
   G.log.unshift(`🌙 Nacht ${G.day}: ${victim.n} (${victim.rol}) is vermoord in de ${room.n}.`);
-  showNight(victim, room, () => { if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar"); G.phase = "dag"; G.qLeft = 4; G.sLeft = 3; G.tab = "plaats"; G.asked = {}; if (G.mode === "moordenaar") detectiveDay(scene); render(); });
+  showNight(victim, room, () => { if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar"); G.phase = "dag"; G.qLeft = 4; G.sLeft = 3; G.asked = {}; if (G.mode === "moordenaar") detectiveDay(sc); setupDay(); });
 }
 function makeClues(k, v, room, w, time, others) {
   const R = ROOMS.find(r => r.k === room.k);
@@ -159,205 +313,184 @@ function makeClues(k, v, room, w, time, others) {
     { t: "wapen", ic: w.ic, txt: `Het moordwapen: een bebloede <b>${w.n}</b>, meegenomen uit de ${ROOMS.find(r => r.k === w.from).n}.`, test: () => true, label: w.n, weak: 1 },
     { t: "draad", ic: "🧵", txt: `Aan de deurklink hangt een draadje van <b>${k.coat}</b>.`, test: c => c.coat === k.coat, label: k.coat }
   ];
-  // een getuige
   const wit = pick(others.filter(o => !isK(o))); if (wit) { const what = pick(["hair", "coat"]); out.push({ t: "getuige", ic: "👁️", txt: `${E(wit.n)} zag rond <b>${time}</b> iemand met ${what === "hair" ? `<b>${k.hair}</b> haar` : `<b>${k.coat}</b>`} de ${E(R.n)} uit rennen.`, test: c => what === "hair" ? c.hair === k.hair : c.coat === k.coat, label: what === "hair" ? `${k.hair} haar` : k.coat }); }
   return shuffle(out);
 }
 function showNight(victim, room, done) {
-  const d = document.createElement("div"); d.className = "night"; d.innerHTML = `<p class="type dim">Nacht ${G.day}</p><h1>Er klinkt een gil…</h1><p style="max-width:420px">De stroom valt uit. Bliksem verlicht het landhuis. Als de lichten weer aangaan, ligt <b>${E(victim.n)}</b> in de ${E(room.n)}, in een plas bloed.</p><button class="btn red" style="max-width:320px">🔦 Naar de plaats delict</button>`;
-  document.body.appendChild(d); thunder(); setTimeout(scream, 900);
-  d.querySelector("button").onclick = () => { click(); d.remove(); done(); };
+  const d = $("#night"); d.classList.remove("hidden"); d.innerHTML = `<p class="dim">Nacht ${G.day}</p><h1>Er klinkt een gil…</h1><p style="max-width:440px">De stroom valt uit. Bliksem verlicht het landhuis. Als de lichten weer aangaan, ligt <b>${E(victim.n)}</b> in de ${E(room.n)}, in een plas bloed.</p><button class="btn red" style="max-width:320px">🔦 Onderzoek het huis</button>`;
+  thunder(); setTimeout(scream, 900); d.querySelector("button").onclick = () => { click(); d.classList.add("hidden"); done(); };
 }
-
-// ---------- als moordenaar: kies je slachtoffer ----------
 function killerChoice() {
-  const pool = innocentsLeft(); let v = null, r = null, w = null;
-  const draw = () => {
-    app.innerHTML = `<div class="bar"><b>🔪 Nacht ${G.day}</b><span class="pill">Jij bent de moordenaar</span></div><main>
-      <h2>Wie, waar en waarmee?</h2><p class="dim">Pas op: de detective ${E(G.cast[G.detective].n)} ${G.cast[G.detective].alive ? "is nog in leven en zoekt naar sporen" : "is dood"}. Elk spoor dat je achterlaat, past bij jou: jouw schoenmaat ${G.cast[G.me].shoe}, jouw ${G.cast[G.me].hair} haar en ${G.cast[G.me].coat}.</p>
+  let v = null, r = null, w = null; const pool = innocentsLeft();
+  const draw = () => { openPanel(`<h2>🔪 Nacht ${G.day}: wie, waar en waarmee?</h2><p class="dim">De detective ${E(G.cast[G.detective].n)} ${G.cast[G.detective].alive ? "leeft nog en zoekt sporen" : "is dood"}. Elk spoor past bij jou: maat ${G.cast[G.me].shoe}, ${G.cast[G.me].hair} haar, ${G.cast[G.me].coat}.</p>
       <h3>Slachtoffer</h3><div class="grid">${pool.map(c => `<button class="ppl ${v === c.id ? "sel" : ""}" data-v="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${E(c.rol)}${c.isDet ? " · 🔎 detective" : ""}</small></button>`).join("")}</div>
       <h3>Kamer</h3><div class="grid">${ROOMS.map(x => `<button class="ppl ${r === x.k ? "sel" : ""}" data-r="${x.k}"><span class="ic">${x.ic}</span><b>${x.n}</b></button>`).join("")}</div>
       <h3>Wapen</h3><div class="grid">${WEAPONS.map(x => `<button class="ppl ${w === x.k ? "sel" : ""}" data-w="${x.k}"><span class="ic">${x.ic}</span><b>${x.n}</b></button>`).join("")}</div>
-      <button class="btn red" id="go" ${v === null || !r || !w ? "disabled" : ""}>🌩️ Sla toe</button></main>`;
-    app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { v = +b.dataset.v; click(); draw(); });
-    app.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { r = b.dataset.r; click(); draw(); });
-    app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { w = b.dataset.w; click(); draw(); });
-    $("#go").onclick = () => { G.day--; night({ victim: G.cast[v], room: ROOMS.find(x => x.k === r), weapon: WEAPONS.find(x => x.k === w) }); };
-  };
-  draw(); window.scrollTo(0, 0);
+      <button class="btn red" id="go" ${v === null || !r || !w ? "disabled" : ""}>🌩️ Sla toe</button>`);
+    $("#pc").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { v = +b.dataset.v; click(); draw(); });
+    $("#pc").querySelectorAll("[data-r]").forEach(b => b.onclick = () => { r = b.dataset.r; click(); draw(); });
+    $("#pc").querySelectorAll("[data-w]").forEach(b => b.onclick = () => { w = b.dataset.w; click(); draw(); });
+    $("#go").onclick = () => { closePanel(); G.day--; night({ victim: G.cast[v], room: ROOMS.find(x => x.k === r), weapon: WEAPONS.find(x => x.k === w) }); }; };
+  draw();
 }
-// de computer-detective onderzoekt
-function detectiveDay(sc) {
-  const det = G.cast[G.detective]; if (!det.alive) return;
-  const found = shuffle(sc.clues.filter(c => !c.weak)).slice(0, 2);
-  for (const c of found) { sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); }
-  G.log.unshift(`🔎 ${det.n} onderzoekt de plaats delict en vindt: ${found.map(c => c.label).join(" en ")}.`);
+function detectiveDay(sc) { const det = G.cast[G.detective]; if (!det.alive) return; const found = shuffle(sc.clues.filter(c => !c.weak)).slice(0, 2); for (const c of found) { sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); } G.log.unshift(`🔎 ${det.n} onderzoekt de plaats delict en vindt: ${found.map(c => c.label).join(" en ")}.`); }
+
+// ---------- dag: plaats delict en gasten neerzetten ----------
+let markers = [], npcs = [];
+function blocked(x, z, r) { for (const [x0, x1, z0, z1] of colliders) if (x > x0 - r && x < x1 + r && z > z0 - r && z < z1 + r) return true; return false; }
+function setupDay() {
+  while (dyn.children.length) dyn.remove(dyn.children[0]); markers = []; npcs = []; $("#labels").innerHTML = "";
+  for (const sc of G.scenes) { const i = ROOMS.findIndex(r => r.k === sc.room), rb = roomBox(i); let bx = rb.cx + Math.cos(sc.pose) * 1.2, bz = rb.cz + Math.sin(sc.pose) * 0.8, tries = 0; while (blocked(bx, bz, 0.5) && tries++ < 30) { bx = rnd(rb.x0 + 1.2, rb.x1 - 1.2); bz = rnd(rb.z0 + 1.2, rb.z1 - 1.2); } sc.bx = sc.bx ?? bx; sc.bz = sc.bz ?? bz; bx = sc.bx; bz = sc.bz; const latest = sc === G.lastScene;
+    decal(ctex("blood" + sc.day + "_" + Math.round(sc.seed * 1e6), 256, 256, bloodDraw(sc.seed)), 2.4, 2.4, bx, 0.016 + sc.day * 0.001, bz, dyn, sc.pose);
+    const v = G.cast[sc.victim];
+    if (latest) {
+      const body = makeFigure(v, true); body.rotation.set(-Math.PI / 2, 0, sc.pose); body.position.set(bx, 0.12, bz); const u = body.userData; u.armL.rotation.z = 1.2; u.armR.rotation.z = -0.4; u.legL.rotation.z = 0.15; u.legR.rotation.z = -0.25; u.head.rotation.y = 0.6; dyn.add(body);
+      const fp = ctex("foot", 64, 128, footDraw); for (let k = 1; k <= 9; k++) { const t = k / 10, x = bx + (rb.doorX - bx) * t + (k % 2 ? 0.12 : -0.12), z = bz + (rb.doorZ - bz) * t; decal(fp, 0.14, 0.3, x, 0.02, z, dyn, Math.atan2(rb.doorX - bx, rb.doorZ - bz) + Math.PI, 1 - t * 0.6); }
+      const dr = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.2), new THREE.MeshStandardMaterial({ map: ctex("drip" + sc.day, 256, 192, dripDraw), transparent: true, depthWrite: false, roughness: 0.3 })); const wx = rb.n ? rb.x0 + 0.1 : rb.x1 - 0.1; dr.position.set(wx, 1.9, rb.cz + rnd(-1.5, 1.5)); dr.rotation.y = rb.n ? Math.PI / 2 : -Math.PI / 2; dyn.add(dr);
+      const wm = weaponMesh(sc.weapon); wm.position.set(bx + Math.cos(sc.pose + 1) * 0.9, 0.04, bz + Math.sin(sc.pose + 1) * 0.9); wm.rotation.y = rnd(0, 6); dyn.add(wm);
+      const spots = [[0.9, 0.3], [-0.9, 0.5], [0.2, -1.1], [1.6, -0.8], [-1.5, -0.6], [-0.4, 1.3]];
+      sc.clues.forEach((c, k) => { const [dx, dz] = spots[k % 6]; let mx = bx + dx, mz = bz + dz; if (c.t === "voet") { mx = (bx + rb.doorX) / 2; mz = (bz + rb.doorZ) / 2; } if (c.t === "draad") { mx = rb.doorX + 0.55; mz = rb.doorZ + (rb.n ? -0.25 : 0.25); } if (c.t === "wapen") { mx = wm.position.x + 0.25; mz = wm.position.z; } mx = clamp(mx, rb.x0 + 0.5, rb.x1 - 0.5); mz = clamp(mz, rb.z0 + 0.4, rb.z1 - 0.4);
+        const tent = new THREE.Group(), done = sc.found.includes(c), tm = new THREE.MeshStandardMaterial({ map: ctex("tent" + k, 64, 64, (g, w, h) => { g.fillStyle = "#f2c230"; g.fillRect(0, 0, w, h); g.fillStyle = "#111"; g.font = "bold 40px Georgia"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(String(k + 1), w / 2, h / 2 + 3); }), roughness: 0.5, color: done ? 0x777777 : 0xffffff });
+        for (const s of [-1, 1]) { const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.18), tm); pl.position.set(0, 0.08, s * 0.04); pl.rotation.x = s * 0.45; pl.rotation.y = s > 0 ? 0 : Math.PI; tent.add(pl); }
+        tent.position.set(mx, 0, mz); tent.rotation.y = rnd(0, 6); dyn.add(tent); markers.push({ x: mx, z: mz, c, sc, k, tent, tm }); });
+      const tape = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.08), new THREE.MeshBasicMaterial({ map: ctex("tape", 256, 16, (g, w, h) => { g.fillStyle = "#f2c230"; g.fillRect(0, 0, w, h); g.fillStyle = "#111"; g.font = "bold 12px Arial"; for (let x = 4; x < w; x += 90) g.fillText("NIET BETREDEN", x, 12); }), side: THREE.DoubleSide })); tape.position.set(rb.doorX, 1.1, rb.doorZ); tape.rotation.z = 0.12; dyn.add(tape);
+    } else { const sh = new THREE.Mesh(new THREE.CapsuleGeometry(0.25, 1.2, 4, 10), mat("sheetb", { color: 0xe0dcd2, roughness: 1 })); sh.rotation.set(Math.PI / 2, 0, sc.pose); sh.scale.set(1, 1, 0.45); sh.position.set(bx, 0.1, bz); dyn.add(sh); }
+  }
+  const sc = G.lastScene;
+  for (const c of alive()) { if (c.id === G.me) continue; const rk = sc.places[c.id] || pick(ROOMS).k, i = ROOMS.findIndex(r => r.k === rk), rb = roomBox(i); let x, z, t = 0; do { x = rnd(rb.x0 + 1, rb.x1 - 1); z = rnd(rb.z0 + 1, rb.z1 - 1); t++; } while ((blocked(x, z, 0.4) || npcs.some(n => Math.hypot(n.x - x, n.z - z) < 0.8)) && t < 60);
+    c.fig.position.set(x, 0, z); c.fig.rotation.set(0, rnd(0, 6), 0); dyn.add(c.fig); const lab = document.createElement("div"); lab.className = "nl"; lab.textContent = c.n + (c.isDet ? " 🔎" : ""); $("#labels").appendChild(lab); npcs.push({ c, x, z, lab, ph: Math.random() * 6 }); }
+  player.x = 2; player.z = 0; player.yaw = -Math.PI / 2; player.pitch = 0;
+  toast(`☀️ Dag ${G.day}. ${G.cast[sc.victim].n} ligt in de ${ROOMS.find(r => r.k === sc.room).n}.${G.mode === "detective" ? " Zoek de gele bordjes." : ""}`, 4);
+  updStat();
 }
 
-// ---------- plaats delict tekenen (met bloed) ----------
-function drawScene(cv, sc) {
-  const R = ROOMS.find(r => r.k === sc.room), W = cv.width = cv.clientWidth * 2, H = cv.height = Math.round(W * 0.62), g = cv.getContext("2d"), s = W / 800;
-  let seed = sc.seed * 1e6; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
-  g.fillStyle = R.floor; g.fillRect(0, 0, W, H);
-  // planken
-  g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 2 * s; for (let y = 0; y < H; y += 40 * s) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); for (let x = (y / (40 * s)) % 2 * 90 * s; x < W; x += 180 * s) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 40 * s); g.stroke(); } }
-  g.fillStyle = R.wall; g.fillRect(0, 0, W, 70 * s); g.fillStyle = "rgba(255,255,255,.04)"; g.fillRect(0, 66 * s, W, 4 * s);
-  // deur
-  g.fillStyle = "#1a0f0a"; g.fillRect(660 * s, 0, 90 * s, 70 * s); g.fillStyle = "#d9a441"; g.beginPath(); g.arc(735 * s, 40 * s, 4 * s, 0, 7); g.fill();
-  // meubels
-  g.font = `${70 * s}px serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = 0.8; g.fillText(R.ic, 110 * s, 140 * s); g.globalAlpha = 1;
-  const cx = 360 * s, cy = 280 * s;
-  // bloedplas
-  const pool = (x, y, r) => { const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, "#5a0008"); gr.addColorStop(0.7, "#7a0610"); gr.addColorStop(1, "rgba(122,6,16,0)"); g.fillStyle = gr; g.beginPath(); for (let a = 0; a < 6.3; a += 0.3) { const rr = r * (0.75 + sr() * 0.35); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7); } g.closePath(); g.fill(); };
-  pool(cx + 20 * s, cy + 10 * s, 110 * s); pool(cx - 60 * s, cy - 40 * s, 50 * s);
-  // spatten
-  g.fillStyle = "#8a0812"; for (let i = 0; i < 60; i++) { const a = sr() * 6.3, d = (60 + sr() * 200) * s, r = (1 + sr() * 6) * s; g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, r * 1.6, r, a, 0, 7); g.fill(); }
-  // krijtlijn
-  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 4 * s; g.setLineDash([]); g.beginPath();
-  const body = [[0, -110], [22, -100], [26, -78], [14, -66], [70, -40], [96, -60], [108, -50], [80, -20], [30, -30], [36, 30], [80, 100], [62, 112], [14, 46], [-14, 46], [-56, 112], [-74, 100], [-36, 30], [-30, -30], [-86, -10], [-100, -24], [-70, -46], [-14, -66], [-26, -78], [-22, -100]];
-  body.forEach(([x, y], i) => { const X = cx + x * s, Y = cy + y * s * 0.9; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke();
-  // bebloede voetstappen naar de deur
-  g.fillStyle = "rgba(110,4,14,.85)"; for (let i = 0; i < 9; i++) { const t = i / 8, x = cx + 80 * s + (650 * s - cx) * t, y = cy - 20 * s + (80 * s - cy) * t + (i % 2 ? 14 : -14) * s; g.save(); g.translate(x, y); g.rotate(-0.7); g.globalAlpha = 1 - t * 0.6; g.beginPath(); g.ellipse(0, 0, 9 * s, 5 * s, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-12 * s, 0, 5 * s, 4 * s, 0, 0, 7); g.fill(); g.restore(); }
-  g.globalAlpha = 1;
-  // bloed aan de muur
-  g.fillStyle = "#7a0610"; for (let i = 0; i < 7; i++) { const x = (420 + i * 22 + sr() * 10) * s, l = (20 + sr() * 50) * s; g.fillRect(x, 70 * s, 4 * s, l); g.beginPath(); g.arc(x + 2 * s, 70 * s + l, 4 * s, 0, 7); g.fill(); }
-  // sporen-bordjes
-  sc.marks = sc.clues.map((c, i) => { const pos = [[cx + 150 * s, cy + 70 * s], [cx - 150 * s, cy + 60 * s], [cx + 40 * s, cy - 130 * s], [600 * s, 120 * s], [200 * s, 360 * s], [520 * s, 380 * s]][i % 6]; return { c, x: pos[0], y: pos[1] }; });
-  sc.marks.forEach((m, i) => { const done = sc.found.includes(m.c); g.fillStyle = done ? "#5a5a5a" : "#f2c230"; g.beginPath(); g.moveTo(m.x, m.y - 22 * s); g.lineTo(m.x + 18 * s, m.y + 14 * s); g.lineTo(m.x - 18 * s, m.y + 14 * s); g.closePath(); g.fill(); g.fillStyle = "#111"; g.font = `bold ${16 * s}px Inter,sans-serif`; g.fillText(done ? "✓" : String(i + 1), m.x, m.y + 2 * s); });
-  // vignet
-  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.7); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.75)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
-  cv.onclick = e => { if (G.mode !== "detective" || G.phase !== "dag") return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
-    const m = sc.marks.find(m => Math.hypot(m.x - x, m.y - y) < 55 * s); if (!m) return; inspect(sc, m.c); };
+// ---------- verhoren, sporen, stemmen ----------
+function inspect(m) { const sc = m.sc, c = m.c; if (sc.found.includes(c) || G.mode !== "detective") return showClue(c); if (G.sLeft <= 0) return toast("Je hebt vandaag geen tijd meer voor sporen."); G.sLeft--; sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); tone(300, 0.2, 0.1, "triangle", 200); m.tm.color.setHex(0x777777); showClue(c); updStat(); }
+function showClue(c) { openPanel(`<h2>${c.ic} Spoor</h2><div class="note">${c.txt}</div>${G.mode === "moordenaar" && G.plants < G.day ? `<h3>🧤 Vals spoor leggen</h3><p class="dim">Eén keer per dag kun je een spoor leggen dat naar iemand anders wijst.</p><select class="sel2" id="plantT">${innocentsLeft().map(x => `<option value="${x.id}">${E(x.n)} (${x.hair} haar, maat ${x.shoe})</option>`).join("")}</select><button class="btn" id="plant">🧤 Leg vals spoor</button>` : ""}<button class="btn red" id="cl">Verder</button>`);
+  $("#cl").onclick = closePanel; if ($("#plant")) $("#plant").onclick = () => { const t = G.cast[+$("#plantT").value]; G.plants = G.day; const cc = { t: "vals", ic: "🧶", txt: `Een <b>${t.hair}</b> haar op de mouw van het slachtoffer.`, test: x => x.hair === t.hair, label: `${t.hair} haar` }; G.clues.push(Object.assign({ day: G.day }, cc)); G.lastScene.found.push(cc); t.sus += 2; G.log.unshift(`🧤 Je legt een vals spoor naar ${t.n}.`); closePanel(); toast(`Vals spoor gelegd. ${t.n} lijkt nu verdacht.`); }; }
+function talk(c) {
+  const draw = () => { openPanel(`<h2>${c.ic} ${E(c.n)}, ${E(c.rol)}</h2>${G.mode === "detective" ? `<p class="dim">Nog <b>${G.qLeft}</b> vragen vandaag. De moordenaar liegt over waar hij was.</p><div class="row"><button class="btn" data-q="alibi" ${G.asked[c.id + "alibi"] ? "disabled" : ""}>📍 Waar was je?</button><button class="btn" data-q="zag" ${G.asked[c.id + "zag"] ? "disabled" : ""}>👁️ Wat zag je?</button><button class="btn" data-q="kenmerk" ${c.known ? "disabled" : ""}>👞 Laat je schoenen zien</button></div>` : `<p class="dim">${c.isDet ? "De detective kijkt je doordringend aan." : "Je doet alsof er niets aan de hand is."}</p><div class="q">"${E(pick(["Wat een vreselijke nacht…", "Ik doe vannacht geen oog dicht.", "Iemand in dit huis is een monster.", "Heb jij iets gehoord?"]))}"</div>`}
+      ${(c.answers || []).map(x => `<div class="q"><i>Dag ${x.day}:</i> ${x.a}</div>`).join("")}<button class="btn red" id="cl">Klaar</button>`);
+    $("#pc").querySelectorAll("[data-q]").forEach(b => b.onclick = () => { interrogate(c, b.dataset.q); draw(); }); $("#cl").onclick = closePanel; };
+  draw();
 }
-function inspect(sc, c) { if (sc.found.includes(c)) return; if (G.sLeft <= 0) { flash("Je hebt vandaag geen tijd meer voor sporen."); return; } G.sLeft--; sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); tone(300, 0.2, 0.1, "triangle", 200); render(); }
-
-// ---------- verhoren ----------
 function interrogate(c, kind) {
-  if (G.qLeft <= 0) return flash("Je kunt vandaag niemand meer verhoren.");
+  if (G.qLeft <= 0) return toast("Je kunt vandaag niemand meer verhoren.");
   const key = c.id + kind; if (G.asked[key]) return; G.asked[key] = 1; G.qLeft--;
   const sc = G.lastScene, liar = isK(c); let a = "";
-  if (kind === "alibi") { const r = ROOMS.find(r => r.k === sc.places[c.id]); const with_ = alive().filter(o => o !== c && sc.places[o.id] === sc.places[c.id] && !isK(o));
-    a = liar ? `"Ik was de hele nacht in de ${r.n}. Alleen. Ik heb niets gehoord."` : `"Ik was in de ${r.n}${with_.length ? `, samen met ${with_.map(o => o.n).join(" en ")}` : ", alleen"}."`; }
-  if (kind === "zag") { const others = alive().filter(o => o !== c);
-    if (liar) { const scape = pick(others.filter(o => !isK(o))); a = scape ? `"Ik zag ${scape.n} midden in de nacht door de gang sluipen. Heel verdacht."` : `"Ik heb niemand gezien."`; scape && (scape.sus += 1); }
-    else { const k = G.cast[sc.killer]; const room = ROOMS.find(r => r.k === sc.places[c.id]); const sameRoomLiar = alive().find(o => isK(o) && sc.places[o.id] === sc.places[c.id]);
-      a = sameRoomLiar ? `"${sameRoomLiar.n} zegt in de ${room.n} te zijn geweest? Daar was ik. ${sameRoomLiar.n} was er níét!"` : Math.random() < 0.5 ? `"Rond ${sc.time} hoorde ik voetstappen. Iemand met ${k.coat}, denk ik."` : `"Ik heb niets gezien, maar ik vertrouw ${pick(others).n} niet."`; } }
-  if (kind === "kenmerk") a = `${c.n} laat zijn schoenen zien: maat <b>${c.shoe}</b>. Haar: ${c.hair}. Schrijft met ${c.hand === "links" ? "links" : "rechts"}. Draagt ${c.coat}.`;
-  G.log.unshift(`🗣️ ${c.n}: ${a.replace(/<[^>]+>/g, "")}`); c.answers = (c.answers || []).concat([{ kind, a, day: G.day }]); c.known = c.known || {}; if (kind === "kenmerk") c.known = { shoe: 1, hair: 1, hand: 1, coat: 1 };
-  click(); render();
+  if (kind === "alibi") { const r = ROOMS.find(r => r.k === sc.places[c.id]); const w = alive().filter(o => o !== c && sc.places[o.id] === sc.places[c.id] && !isK(o)); a = liar ? `"Ik was de hele nacht in de ${r.n}. Alleen. Ik heb niets gehoord."` : `"Ik was in de ${r.n}${w.length ? `, samen met ${w.map(o => o.n).join(" en ")}` : ", alleen"}."`; }
+  if (kind === "zag") { const others = alive().filter(o => o !== c && o.id !== G.me);
+    if (liar) { const s = pick(others.filter(o => !isK(o))); a = s ? `"Ik zag ${s.n} midden in de nacht door de gang sluipen. Heel verdacht."` : `"Ik heb niemand gezien."`; if (s) s.sus += 1; }
+    else { const k = G.cast[sc.killer], room = ROOMS.find(r => r.k === sc.places[c.id]), sl = alive().find(o => isK(o) && sc.places[o.id] === sc.places[c.id]); a = sl ? `"${sl.n} zegt in de ${room.n} te zijn geweest? Daar was ik. ${sl.n} was er níét!"` : Math.random() < 0.5 ? `"Rond ${sc.time} hoorde ik voetstappen. Iemand met ${k.coat}, denk ik."` : `"Ik heb niets gezien, maar ik vertrouw ${others.length ? pick(others).n : "niemand"} niet."`; } }
+  if (kind === "kenmerk") { a = `${c.n} laat zijn schoenen zien: maat <b>${c.shoe}</b>. Haar: ${c.hair}. Schrijft met ${c.hand}. Draagt ${c.coat}.`; c.known = true; }
+  G.log.unshift(`🗣️ ${c.n}: ${a.replace(/<[^>]+>/g, "")}`); c.answers = (c.answers || []).concat([{ kind, a, day: G.day }]); click(); updStat();
 }
+const evidence = c => G.clues.filter(cl => !cl.weak && cl.test(c)).length;
+function vote(t) { const al = alive(), ev = evidence(t), maxEv = Math.max(...al.map(evidence)); let yes = 0; const tally = [];
+  for (const v of al) { if (v === t) continue; let p; if (isK(v)) p = isK(t) ? 0.1 : 0.85; else p = ev >= maxEv && ev >= 2 ? 0.85 : ev >= 2 ? 0.6 : 0.35; if (v.id === G.me && G.mode === "detective") p = 1; const y = Math.random() < p; if (y) yes++; tally.push([v, y]); }
+  return { pass: yes > (al.length - 1) / 2, yes, n: al.length - 1, tally }; }
+function doVote(id) { const t = G.cast[id], r = vote(t); if (r.pass) { t.out = true; G.log.unshift(`⚖️ ${t.n} is verbannen (${r.yes} van ${r.n}). ${isK(t) ? "Het was een MOORDENAAR!" : "Het was onschuldig…"}`); } else G.log.unshift(`⚖️ Geen meerderheid voor ${t.n} (${r.yes} van ${r.n}).`);
+  sting(); closePanel(); const d = $("#night"); d.classList.remove("hidden"); d.innerHTML = `<p class="dim">De stemming in de balzaal</p><h1 style="font-size:34px">${r.pass ? `${E(t.n)} wordt verbannen` : "Geen meerderheid"}</h1><p>${r.tally.map(([v, y]) => `${v.ic} ${E(v.n)}: ${y ? "✅" : "❌"}`).join("<br>")}</p>${r.pass ? `<h2 style="color:${isK(t) ? "#4ade80" : "#ff5a5a"}">${isK(t) ? "🔪 Het was een moordenaar!" : "😇 Onschuldig…"}</h2>` : ""}<button class="btn red" style="max-width:320px">Verder</button>`;
+  d.querySelector("button").onclick = () => { d.classList.add("hidden"); afterVote(); }; }
+function afterVote() { if (!killersLeft().length) return end(true); if (G.mode === "moordenaar" && G.cast[G.me].out) return end(false); if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar"); if (G.mode === "detective" && G.cast[G.me].out) return end(false, "verbannen"); night(); }
+function voteUI() {
+  if (G.mode === "detective") { openPanel(`<h2>⚖️ Beschuldig iemand</h2><p class="dim">Het huis stemt mee. Hoe meer sporen bij je verdachte passen, hoe meer mensen je volgen. Kies je verkeerd, dan wordt een onschuldige verbannen en valt er vannacht weer een dode.</p><div class="grid">${alive().filter(c => c.id !== G.me).map(c => `<button class="ppl" data-v="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${c.known ? `past ${evidence(c)} sporen` : "kenmerken onbekend"}</small></button>`).join("")}</div><button class="btn" id="skip">🌙 Niemand beschuldigen, ga slapen</button><button class="btn red" id="cl">Terug</button>`);
+    $("#pc").querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.sure) doVote(+b.dataset.v); else { $("#pc").querySelectorAll("[data-v]").forEach(x => delete x.dataset.sure); b.dataset.sure = 1; b.querySelector("small").textContent = "tik nog een keer om te beschuldigen"; } });
+    $("#skip").onclick = () => { closePanel(); G.log.unshift("🌙 Niemand beschuldigd."); afterVote(); }; $("#cl").onclick = closePanel; }
+  else { openPanel(`<h2>⚖️ De stemming</h2><p class="dim">${G.cast[G.detective].alive ? `${E(G.cast[G.detective].n)} gaat iemand aanwijzen op basis van de sporen.` : "De detective is dood. Het huis kiest op gevoel."} Wordt jij het?</p><button class="btn red" id="kv">🔔 Start de stemming</button><button class="btn" id="cl">Nog even rondlopen</button>`);
+    $("#kv").onclick = () => { const det = G.cast[G.detective], al = alive(); let t; if (det.alive) { const s = al.filter(c => c !== det).map(c => [c, evidence(c) + c.sus * 0.5 + Math.random()]); s.sort((a, b) => b[1] - a[1]); t = s[0][0]; } else t = pick(al); G.log.unshift(`🔎 ${det.alive ? det.n + " beschuldigt" : "Het huis verdenkt"} ${t.n}.`); doVote(t.id); }; $("#cl").onclick = closePanel; }
+}
+function notesUI() { const cl = G.clues.filter(c => !c.weak); openPanel(`<h2>📓 Notities</h2><p class="dim">Sporen: ${cl.map(c => `<b>${E(c.label)}</b>`).join(" · ") || "nog niets"}.</p>
+  <table><tr><th>Verdachte</th><th>Maat</th><th>Haar</th><th>Hand</th><th>Past</th><th></th></tr>${G.cast.filter(c => c.id !== G.me).map(c => `<tr style="${!c.alive || c.out ? "opacity:.4" : ""}"><td>${c.ic} ${E(c.n)}${!c.alive ? " ✝" : c.out ? " ⚖️" : ""}</td><td>${c.known ? c.shoe : "?"}</td><td>${c.known ? c.hair : "?"}</td><td>${c.known ? c.hand[0].toUpperCase() : "?"}</td><td>${c.known ? `${evidence(c)}/${cl.length}` : "?"}</td><td><button class="chk" data-m="${c.id}">${c.mark || "⬜"}</button></td></tr>`).join("")}</table>
+  <p class="dim">Tik op ⬜: ❓ verdacht · ✅ onschuldig · 🔪 dader. Laat gasten hun schoenen zien om hun kenmerken te weten.</p><button class="btn red" id="cl">Terug</button>`);
+  $("#pc").querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const c = G.cast[+b.dataset.m], o = ["", "❓", "✅", "🔪"]; c.mark = o[(o.indexOf(c.mark) + 1) % 4]; notesUI(); }); $("#cl").onclick = closePanel; }
+const roomAt = (x, z) => { for (let i = 0; i < 8; i++) { const rb = roomBox(i); if (x > rb.x0 && x < rb.x1 && z > rb.z0 && z < rb.z1) return i; } return -1; };
+function mapUI() { const cur = roomAt(player.x, player.z); const cell = i => { const R = ROOMS[i], bl = G.scenes.some(s => s.room === R.k), ppl = npcs.filter(n => roomAt(n.x, n.z) === i).map(n => n.c.ic).join(""); return `<div class="${cur === i ? "here" : ""} ${bl ? "blood" : ""}">${R.ic}<br>${R.n}<br>${ppl}</div>`; };
+  openPanel(`<h2>🗺️ Plattegrond</h2><div id="map">${[0, 1, 2, 3].map(cell).join("")}<div class="hall ${cur < 0 ? "here" : ""}">Gang</div>${[4, 5, 6, 7].map(cell).join("")}</div><p class="dim">Rood = hier is iemand vermoord. Goud = hier ben jij.</p><button class="btn red" id="cl">Terug</button>`); $("#cl").onclick = closePanel; }
+function logUI() { openPanel(`<h2>📜 Verslag</h2>${G.log.map(l => `<p style="margin:6px 0;font-size:15px">${E(l)}</p>`).join("")}<button class="btn red" id="cl">Terug</button>`); $("#cl").onclick = closePanel; }
+$("#bNote").onclick = () => G && G.phase === "dag" && notesUI(); $("#bVote").onclick = () => G && G.phase === "dag" && voteUI(); $("#bMap").onclick = () => G && G.phase === "dag" && mapUI(); $("#bLog").onclick = () => G && logUI();
 
-// ---------- stemmen ----------
-function evidence(c) { return G.clues.filter(cl => !cl.weak && cl.test(c)).length; }
-function vote(target) {
-  const al = alive(); const ev = evidence(target), maxEv = Math.max(...al.map(evidence));
-  let yes = 0; const tally = [];
-  for (const v of al) { if (v === target) continue; let p;
-    if (isK(v)) p = isK(target) ? 0.1 : 0.85; else p = ev >= maxEv && ev >= 2 ? 0.85 : ev >= 2 ? 0.6 : 0.35;
-    if (v.id === G.me && G.mode === "detective") p = 1; const y = Math.random() < p; if (y) yes++; tally.push([v, y]); }
-  const pass = yes > (al.length - 1) / 2;
-  return { pass, yes, n: al.length - 1, tally };
-}
-function doVote(id) {
-  const t = G.cast[id], r = vote(t);
-  if (r.pass) { t.out = true; G.log.unshift(`⚖️ ${t.n} is verbannen (${r.yes} van ${r.n} stemmen). ${isK(t) ? "Het was een MOORDENAAR!" : "Het was onschuldig…"}`); }
-  else G.log.unshift(`⚖️ Niet genoeg stemmen om ${t.n} te verbannen (${r.yes} van ${r.n}).`);
-  sting();
-  const d = document.createElement("div"); d.className = "night"; d.innerHTML = `<p class="type dim">De stemming</p><h1 style="font-size:34px">${r.pass ? `${E(t.n)} wordt verbannen` : "Geen meerderheid"}</h1>
-    <p>${r.tally.map(([v, y]) => `${v.ic} ${E(v.n)}: ${y ? "✅" : "❌"}`).join("<br>")}</p>${r.pass ? `<h2 style="color:${isK(t) ? "#4ade80" : "#ff5a5a"}">${isK(t) ? "🔪 Het was een moordenaar!" : "😇 Onschuldig…"}</h2>` : ""}<button class="btn red" style="max-width:320px">Verder</button>`;
-  document.body.appendChild(d); d.querySelector("button").onclick = () => { d.remove(); afterVote(); };
-}
-function afterVote() {
-  if (!killersLeft().length) return end(true);
-  if (G.mode === "moordenaar" && G.cast[G.me].out) return end(false, "gepakt");
-  if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar");
-  if (G.mode === "detective" && G.cast[G.me].out) return end(false, "verbannen");
-  night();
-}
-// als moordenaar: het huis stemt op wie de detective verdenkt
-function killerDayVote() {
-  const det = G.cast[G.detective], al = alive();
-  let target;
-  if (det.alive) { const sc = al.filter(c => c !== det).map(c => [c, evidence(c) + c.sus * 0.5 + Math.random()]); sc.sort((a, b) => b[1] - a[1]); target = sc[0][0]; }
-  else target = pick(al.filter(c => !isK(c)).concat(al.filter(isK)));
-  G.log.unshift(`🔎 ${det.alive ? det.n + " beschuldigt" : "Het huis verdenkt"} ${target.n}.`);
-  doVote(target.id);
-}
-
-// ---------- weergave ----------
-function flash(t) { const d = document.createElement("div"); d.className = "card"; d.style.cssText = "position:fixed;left:16px;right:16px;bottom:20px;z-index:40;max-width:520px;margin:auto"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
-function render() {
-  if (!G || G.phase === "intro") return;
-  const me = G.cast[G.me], sc = G.lastScene, det = G.mode === "detective";
-  const tabs = det ? [["plaats", "🩸 Plaats delict"], ["verhoor", "🗣️ Verhoren"], ["notities", "📓 Notities"], ["stem", "⚖️ Stemmen"], ["log", "📜 Verslag"]] : [["plaats", "🩸 Plaats delict"], ["huis", "👥 Het huis"], ["stem", "⚖️ De stemming"], ["log", "📜 Verslag"]];
-  let body = "";
-  if (G.tab === "plaats" && sc) {
-    const v = G.cast[sc.victim], R = ROOMS.find(r => r.k === sc.room);
-    body = `<h2>${E(v.n)} · ${E(R.n)}</h2><p class="dim">${E(v.rol)}, gevonden rond ${sc.time}. ${det ? `Tik op een geel bordje om een spoor te onderzoeken. Nog <b>${G.sLeft}</b> sporen vandaag.` : `Dit is wat de detective ziet. Gevonden sporen: ${sc.found.length}.`}</p><canvas id="scene"></canvas>
-      ${sc.found.map(c => `<div class="note">${c.ic} ${c.txt}</div>`).join("")}
-      ${!det && G.plants < G.day ? `<div class="card"><b>🧤 Vals spoor leggen</b><p class="dim">Leg één keer per dag een vals spoor dat naar iemand anders wijst.</p><select class="sel2" id="plantT">${innocentsLeft().map(c => `<option value="${c.id}">${E(c.n)} (${c.hair} haar, maat ${c.shoe})</option>`).join("")}</select><button class="btn" id="plant">🧤 Leg vals spoor</button></div>` : ""}`;
-  }
-  if (G.tab === "verhoor") {
-    body = `<h2>Verhoren</h2><p class="dim">Nog <b>${G.qLeft}</b> vragen vandaag. Moordenaars liegen over waar ze waren. Vergelijk de alibi's!</p><div class="grid">${alive().filter(c => c.id !== G.me).map(c => `<button class="ppl ${G.sel === c.id ? "sel" : ""}" data-s="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${E(c.rol)}</small></button>`).join("")}</div>`;
-    const c = G.cast[G.sel];
-    if (c && c.alive && !c.out) body += `<div class="card"><h3>${c.ic} ${E(c.n)}, ${E(c.rol)}</h3><div class="row"><button class="btn" data-q="alibi" ${G.asked[c.id + "alibi"] ? "disabled" : ""}>📍 Waar was je?</button><button class="btn" data-q="zag" ${G.asked[c.id + "zag"] ? "disabled" : ""}>👁️ Wat zag je?</button><button class="btn" data-q="kenmerk" ${G.asked[c.id + "kenmerk"] || (c.known && c.known.shoe) ? "disabled" : ""}>👞 Laat je schoenen zien</button></div>
-      ${(c.answers || []).map(x => `<div class="q"><i>Dag ${x.day}:</i> ${x.a}</div>`).join("")}</div>`;
-  }
-  if (G.tab === "notities") {
-    const cl = G.clues.filter(c => !c.weak);
-    body = `<h2>📓 Notities</h2><p class="dim">Sporen tot nu toe: ${cl.map(c => `<b>${E(c.label)}</b>`).join(" · ") || "nog niets"}. Laat verdachten hun schoenen zien om hun kenmerken te weten.</p>
-      <table><tr><th>Verdachte</th><th>Maat</th><th>Haar</th><th>Hand</th><th>Past</th><th></th></tr>${G.cast.filter(c => c.id !== G.me).map(c => { const k = c.known && c.known.shoe; return `<tr style="${!c.alive || c.out ? "opacity:.4" : ""}"><td>${c.ic} ${E(c.n)}${!c.alive ? " ✝" : c.out ? " ⚖️" : ""}</td><td>${k ? c.shoe : "?"}</td><td>${k ? c.hair : "?"}</td><td>${k ? c.hand[0].toUpperCase() : "?"}</td><td>${k ? `${evidence(c)}/${cl.length}` : "?"}</td><td><button class="chk" data-m="${c.id}" style="background:none;border:0">${c.mark || "⬜"}</button></td></tr>`; }).join("")}</table><p class="dim">Tik op ⬜ om iemand te markeren: ❓ verdacht · ✅ onschuldig · 🔪 dader.</p>`;
-  }
-  if (G.tab === "huis") body = `<h2>👥 Het huis</h2><p class="dim">Jij bent <b>${E(me.n)}</b>: maat ${me.shoe}, ${me.hair} haar, ${me.hand}handig, ${me.coat}. ${G.K.length > 1 ? `Je handlanger: ${G.K.filter(id => id !== G.me).map(id => G.cast[id].n).join(", ")}.` : ""}</p><div class="grid">${G.cast.map(c => `<div class="ppl ${!c.alive ? "dead" : c.out ? "out" : ""}">${c.isDet ? '<span class="tag">🔎 DETECTIVE</span>' : ""}<span class="ic">${c.ic}</span><b>${E(c.n)}${c.id === G.me ? " (jij)" : ""}</b><small>${E(c.rol)} · verdenking ${evidence(c)}</small></div>`).join("")}</div>`;
-  if (G.tab === "stem") {
-    if (det) body = `<h2>⚖️ Beschuldig iemand</h2><p class="dim">Het huis stemt mee. Hoe meer sporen bij jouw verdachte passen, hoe meer mensen je volgen. Kies je verkeerd, dan wordt er een onschuldige verbannen en slaat de moordenaar vannacht weer toe.</p><div class="grid">${alive().filter(c => c.id !== G.me).map(c => `<button class="ppl" data-v="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${c.known && c.known.shoe ? `past ${evidence(c)} sporen` : "kenmerken onbekend"}</small></button>`).join("")}</div><button class="btn" id="skip">🌙 Niemand beschuldigen, ga slapen</button>`;
-    else body = `<h2>⚖️ De stemming</h2><p class="dim">${G.cast[G.detective].alive ? `${E(G.cast[G.detective].n)} wijst iemand aan op basis van de sporen.` : "De detective is dood. Het huis kiest op gevoel."} Wordt jij het?</p><button class="btn red" id="kv">🔔 Start de stemming</button>`;
-  }
-  if (G.tab === "log") body = `<h2>📜 Verslag</h2><div class="log">${G.log.map(l => `<p>${E(l)}</p>`).join("")}</div>`;
-  app.innerHTML = `<div class="bar"><b>${det ? "🔎" : "🔪"} Dag ${G.day}</b><span class="pill">👥 ${alive().length} over · 🔪 ${G.mode === "moordenaar" ? killersLeft().length : "?"}</span></div>
-    <main><div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${G.tab === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div><div class="card">${body}</div></main>`;
-  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { G.tab = b.dataset.t; click(); render(); });
-  app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { G.sel = +b.dataset.s; click(); render(); });
-  app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => interrogate(G.cast[G.sel], b.dataset.q));
-  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const c = G.cast[+b.dataset.m], o = ["", "❓", "✅", "🔪"]; c.mark = o[(o.indexOf(c.mark) + 1) % 4]; render(); });
-  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.sure) doVote(+b.dataset.v); else { app.querySelectorAll("[data-v]").forEach(x => delete x.dataset.sure); b.dataset.sure = 1; b.querySelector("small").textContent = "tik nog een keer om te beschuldigen"; } });
-  if ($("#skip")) $("#skip").onclick = () => { G.log.unshift("🌙 Niemand beschuldigd."); afterVote(); };
-  if ($("#kv")) $("#kv").onclick = killerDayVote;
-  if ($("#plant")) $("#plant").onclick = () => { const t = G.cast[+$("#plantT").value]; G.plants = G.day; const c = { t: "vals", ic: "🧶", txt: `Een <b>${t.hair}</b> haar op de mouw van het slachtoffer.`, test: x => x.hair === t.hair, label: `${t.hair} haar` }; G.clues.push(Object.assign({ day: G.day }, c)); sc.found.push(c); t.sus += 2; G.log.unshift(`🧤 Je legt een vals spoor naar ${t.n}.`); flash(`Vals spoor gelegd. ${t.n} lijkt nu verdacht.`); render(); };
-  const cv = $("#scene"); if (cv && sc) drawScene(cv, sc);
-}
+// ---------- schermen ----------
+function openPanel(h) { $("#pc").innerHTML = h; $("#panel").classList.remove("hidden"); $("#act").classList.add("hidden"); $("#pc").scrollTop = 0; }
+function closePanel() { $("#panel").classList.add("hidden"); }
+function toast(t, d = 2.6) { const el = $("#toast"); el.innerHTML = t; clearTimeout(toast.t); toast.t = setTimeout(() => el.innerHTML = "", d * 1000); }
+function updStat() { if (!G) return; $("#stat").innerHTML = `<b>${G.mode === "detective" ? "🔎" : "🔪"} Dag ${G.day}</b><br>👥 ${alive().length} over${G.mode === "detective" ? ` · 🔍 ${G.sLeft} sporen · 🗣️ ${G.qLeft} vragen` : ""}`; }
 function end(win, how) {
-  G.over = true; const K = G.K.map(id => G.cast[id]);
-  let title, txt;
-  if (G.mode === "detective") { title = win ? "🔎 Zaak opgelost!" : "🩸 De moordenaar wint"; txt = win ? `${K.map(k => k.n).join(" en ")} ${K.length > 1 ? "waren" : "was"} de moordenaar. Het landhuis is weer veilig.` : how === "dood" ? `Je kwam de moordenaar te dichtbij. Vannacht was jij het slachtoffer.` : how === "verbannen" ? "Het huis heeft jóú verbannen." : `De moordenaar heeft het huis in zijn macht.`; }
-  else { title = win ? "🔪 Jij wint!" : "⚖️ Ontmaskerd!"; txt = win ? "Niemand heeft je doorzien. Het landhuis is van jou." : "Het huis heeft je ontmaskerd en verbannen."; }
-  if (G.mode === "detective") { try { const s = JSON.parse(localStorage.getItem("mnStats") || "{}"); s.games = (s.games || 0) + 1; if (win) s.wins = (s.wins || 0) + 1; localStorage.setItem("mnStats", JSON.stringify(s)); } catch (e) {} }
+  G.over = true; G.phase = "einde"; const K = G.K.map(id => G.cast[id]); ["#top", "#cross", "#hint", "#act"].forEach(s => $(s).classList.add("hidden")); $("#labels").innerHTML = "";
+  let title, txt; if (G.mode === "detective") { title = win ? "🔎 Zaak opgelost!" : "🩸 De moordenaar wint"; txt = win ? `${K.map(k => k.n).join(" en ")} ${K.length > 1 ? "waren" : "was"} de moordenaar.` : how === "dood" ? "Je kwam te dichtbij. Vannacht was jij het slachtoffer." : how === "verbannen" ? "Het huis heeft jóú verbannen." : "De moordenaar heeft het huis in zijn macht."; }
+  else { title = win ? "🔪 Jij wint!" : "⚖️ Ontmaskerd!"; txt = win ? "Niemand heeft je doorzien." : "Het huis heeft je ontmaskerd."; }
   if (win) tone(523, 0.6, 0.12); else sting();
-  app.innerHTML = `<main><div class="card" style="text-align:center"><h1 style="font-size:38px">${title}</h1><p>${txt}</p>
-    <h3>De moordenaar${K.length > 1 ? "s" : ""}</h3><p>${K.map(k => `${k.ic} <b>${E(k.n)}</b>, ${E(k.rol)} · maat ${k.shoe}, ${k.hair} haar, ${k.hand}handig, ${k.coat}`).join("<br>")}</p>
-    <p class="dim">Dagen: ${G.day} · slachtoffers: ${G.cast.filter(c => !c.alive).length}</p>
-    <button class="btn red" id="again">🔁 Nog een keer</button><button class="btn" id="home">🏚️ Startscherm</button></div></main>`;
-  $("#again").onclick = () => newGame(G.mode, G.cast.length, G.K.length); $("#home").onclick = start;
-}
+  openPanel(`<div style="text-align:center"><h1 style="font-size:36px">${title}</h1><p>${txt}</p><h3>De moordenaar${K.length > 1 ? "s" : ""}</h3><p>${K.map(k => `${k.ic} <b>${E(k.n)}</b>, ${E(k.rol)} · maat ${k.shoe}, ${k.hair} haar, ${k.hand}handig, ${k.coat}`).join("<br>")}</p><p class="dim">Dagen: ${G.day} · slachtoffers: ${G.cast.filter(c => !c.alive).length}</p><button class="btn red" id="again">🔁 Nog een keer</button><button class="btn" id="home">🏚️ Startscherm</button></div>`);
+  $("#again").onclick = () => newGame(G.mode, G.cast.length, G.K.length); $("#home").onclick = start; }
 function start() {
-  let mode = "detective", n = 8, k = 1; const stats = (() => { try { return JSON.parse(localStorage.getItem("mnStats") || "{}"); } catch (e) { return {}; } })();
-  const draw = () => { app.innerHTML = `<main><p class="type dim" style="margin:30px 0 4px">Een landhuis. Een storm. Geen uitweg.</p><h1>Moordnacht</h1>
-    <p>De gasten zitten vast in het landhuis. Elke nacht valt de stroom uit, klinkt er een gil en ligt er iemand in een plas bloed. Overdag onderzoek je de sporen, verhoor je verdachten en stemt het huis wie er verbannen wordt.</p>
-    <div class="card"><h3 style="margin-top:0">Jouw rol</h3><div class="row"><button class="btn ${mode === "detective" ? "red" : ""}" data-mo="detective">🔎 Detective</button><button class="btn ${mode === "moordenaar" ? "red" : ""}" data-mo="moordenaar">🔪 Moordenaar</button></div>
-    <p class="dim">${mode === "detective" ? "Vind de moordenaar voordat er niemand meer over is. Sporen, alibi's en getuigen helpen je. De moordenaar liegt." : "Kies elke nacht je slachtoffer. Een detective zoekt naar sporen die naar jou wijzen. Leg valse sporen en blijf uit handen van het huis."}</p>
+  G = null; ["#top", "#cross", "#hint", "#act"].forEach(s => $(s).classList.add("hidden")); $("#labels").innerHTML = ""; while (dyn.children.length) dyn.remove(dyn.children[0]); markers = []; npcs = [];
+  player.x = 16; player.z = 0; player.yaw = -Math.PI / 2;
+  let mode = "detective", n = 8, k = 1;
+  const draw = () => { openPanel(`<p class="dim" style="margin:6px 0 2px">Een landhuis. Een storm. Geen uitweg.</p><h1>Moordnacht</h1><p>De gasten zitten vast in het landhuis. Elke nacht valt de stroom uit, klinkt er een gil en ligt er iemand in een plas bloed. Overdag loop je zelf door het huis: onderzoek de plaats delict, verhoor de gasten en laat het huis stemmen.</p>
+    <h3>Jouw rol</h3><div class="row"><button class="btn ${mode === "detective" ? "red" : ""}" data-mo="detective">🔎 Detective</button><button class="btn ${mode === "moordenaar" ? "red" : ""}" data-mo="moordenaar">🔪 Moordenaar</button></div>
     <h3>Gasten</h3><div class="row">${[6, 8, 10, 12].map(x => `<button class="btn ${n === x ? "red" : ""}" data-n="${x}">${x}</button>`).join("")}</div>
     <h3>Moordenaars</h3><div class="row">${[1, 2].map(x => `<button class="btn ${k === x ? "red" : ""}" data-k="${x}">${x}${x === 2 ? " (maffia)" : ""}</button>`).join("")}</div>
-    <button class="btn red" id="go" style="font-size:18px">🕯️ Betreed het landhuis</button></div>
-    <p class="dim">${stats.games ? `Als detective: ${stats.wins || 0} van ${stats.games} zaken opgelost.` : "Tip: laat verdachten hun schoenen zien en vergelijk alibi's."}</p></main>`;
-    app.querySelectorAll("[data-mo]").forEach(b => b.onclick = () => { mode = b.dataset.mo; click(); draw(); });
-    app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { n = +b.dataset.n; click(); draw(); });
-    app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { k = +b.dataset.k; click(); draw(); });
+    <button class="btn red" id="go" style="font-size:18px">🕯️ Betreed het landhuis</button>
+    <p class="dim">Lopen: duim links (of WASD). Kijken: sleep over het scherm. Kom dicht bij een geel bordje of een gast en tik op de rode knop (of E).</p>`);
+    $("#pc").querySelectorAll("[data-mo]").forEach(b => b.onclick = () => { mode = b.dataset.mo; click(); draw(); });
+    $("#pc").querySelectorAll("[data-n]").forEach(b => b.onclick = () => { n = +b.dataset.n; click(); draw(); });
+    $("#pc").querySelectorAll("[data-k]").forEach(b => b.onclick = () => { k = +b.dataset.k; click(); draw(); });
     $("#go").onclick = () => { au(); startRain(); if (k === 2 && n < 8) n = 8; newGame(mode, n, k); }; };
   draw();
 }
-start();
-window.__mn = () => G;
+
+// ---------- besturing ----------
+const keys = {}; let joy = { on: false, id: null, sx: 0, sy: 0, dx: 0, dy: 0 }, lk = { on: false, id: null, x: 0, y: 0 };
+addEventListener("keydown", e => { keys[e.key.toLowerCase()] = true; if (e.key.toLowerCase() === "e" && !$("#act").classList.contains("hidden")) $("#act").click(); });
+addEventListener("keyup", e => keys[e.key.toLowerCase()] = false);
+const J = $("#joy"), K = $("#knob"), LK = $("#look");
+J.addEventListener("pointerdown", e => { au(); joy = { on: true, id: e.pointerId, sx: e.clientX, sy: e.clientY, dx: 0, dy: 0 }; K.classList.remove("hidden"); K.style.left = e.clientX - 60 + "px"; K.style.top = e.clientY - 60 + "px"; J.setPointerCapture(e.pointerId); });
+J.addEventListener("pointermove", e => { if (!joy.on || e.pointerId !== joy.id) return; let dx = e.clientX - joy.sx, dy = e.clientY - joy.sy; const l = Math.hypot(dx, dy), m = 50; if (l > m) { dx *= m / l; dy *= m / l; } joy.dx = dx / m; joy.dy = dy / m; K.firstElementChild.style.transform = `translate(${dx}px,${dy}px)`; });
+const je = e => { if (e.pointerId !== joy.id) return; joy.on = false; joy.dx = joy.dy = 0; K.classList.add("hidden"); K.firstElementChild.style.transform = ""; };
+J.addEventListener("pointerup", je); J.addEventListener("pointercancel", je);
+LK.addEventListener("pointerdown", e => { au(); lk = { on: true, id: e.pointerId, x: e.clientX, y: e.clientY }; LK.setPointerCapture(e.pointerId); });
+LK.addEventListener("pointermove", e => { if (!lk.on || e.pointerId !== lk.id) return; player.yaw -= (e.clientX - lk.x) * 0.006; player.pitch = clamp(player.pitch - (e.clientY - lk.y) * 0.005, -1.1, 1.1); lk.x = e.clientX; lk.y = e.clientY; });
+LK.addEventListener("pointerup", () => lk.on = false); LK.addEventListener("pointercancel", () => lk.on = false);
+let actTarget = null;
+$("#act").onclick = () => { click(); if (!actTarget) return; if (actTarget.marker) inspect(actTarget.marker); else if (actTarget.npc) talk(actTarget.npc.c); };
+
+// ---------- lus ----------
+let last = performance.now(), stepT = 0, flashT = 0, nextFlash = 8, idleT = 0;
+const v3 = new THREE.Vector3();
+function loop(now) {
+  const dt = Math.min(0.05, (now - last) / 1000); last = now; const t = now / 1000;
+  const playing = G && G.phase === "dag" && $("#panel").classList.contains("hidden") && $("#night").classList.contains("hidden");
+  if (playing) {
+    let jx = joy.dx + ((keys.d || keys.arrowright) ? 1 : 0) - ((keys.a || keys.arrowleft) ? 1 : 0), jy = joy.dy + ((keys.s || keys.arrowdown) ? 1 : 0) - ((keys.w || keys.arrowup) ? 1 : 0); const l = Math.hypot(jx, jy); if (l > 1) { jx /= l; jy /= l; }
+    const sp = 2.6 * (keys.shift ? 1.6 : 1), sy = Math.sin(player.yaw), cy = Math.cos(player.yaw);
+    const mx = (-sy * -jy + cy * jx) * sp * dt, mz = (-cy * -jy - sy * jx) * sp * dt;
+    if (!blocked(player.x + mx, player.z, 0.28)) player.x += mx; if (!blocked(player.x, player.z + mz, 0.28)) player.z += mz;
+    for (const n of npcs) { const d = Math.hypot(player.x - n.x, player.z - n.z); if (d < 0.55 && d > 0.001) { player.x += (player.x - n.x) / d * (0.55 - d); player.z += (player.z - n.z) / d * (0.55 - d); } }
+    if (l > 0.1) { player.bob += dt * 9 * l; stepT -= dt * l; if (stepT <= 0) { step(); stepT = 0.42; if (Math.random() < 0.05) creak(); } }
+    actTarget = null; let best = 9; const fx = -Math.sin(player.yaw), fz = -Math.cos(player.yaw);
+    const consider = (x, z, o, range) => { const dx = x - player.x, dz = z - player.z, d = Math.hypot(dx, dz); if (d > range) return; const dot = (dx * fx + dz * fz) / (d || 1); if (dot < 0.5 && d > 0.8) return; const score = d - dot; if (score < best) { best = score; actTarget = o; } };
+    for (const m of markers) consider(m.x, m.z, { marker: m }, 1.9); for (const n of npcs) consider(n.x, n.z, { npc: n }, 2.3);
+    const A = $("#act"), H = $("#hint");
+    if (actTarget) { A.classList.remove("hidden"); if (actTarget.marker) { const m = actTarget.marker, done = m.sc.found.includes(m.c); A.textContent = done ? `📄 Lees spoor ${m.k + 1}` : `🔍 Onderzoek spoor ${m.k + 1}`; } else A.textContent = `🗣️ Praat met ${actTarget.npc.c.n}`; }
+    else A.classList.add("hidden");
+    const ri = roomAt(player.x, player.z); H.classList.remove("hidden"); H.textContent = ri >= 0 ? ROOMS[ri].ic + " " + ROOMS[ri].n : "Gang";
+  } else if (!G) { idleT += dt; player.yaw = -Math.PI / 2 + Math.sin(idleT * 0.15) * 0.8; player.x = 16 + Math.sin(idleT * 0.1) * 10; }
+  camera.position.set(player.x, 1.62 + Math.sin(player.bob) * 0.035, player.z); camera.rotation.set(player.pitch, player.yaw, 0);
+  const anchors = lightAnchors.slice().sort((a, b) => ((a.x - player.x) ** 2 + (a.z - player.z) ** 2) - ((b.x - player.x) ** 2 + (b.z - player.z) ** 2));
+  lightPool.forEach((L, i) => { const a = anchors[i]; if (!a) { L.intensity = 0; return; } L.position.set(a.x, a.y, a.z); const fl = 0.88 + Math.sin(t * 13 + i) * 0.06 + Math.sin(t * 7.3 + i * 2) * 0.05; L.intensity = a.pow * fl; L.color.setHex(a.fire ? 0xff8a3a : 0xffc27a); });
+  flickers.forEach((f, i) => f.scale.y = 1.4 + Math.sin(t * 20 + i * 1.7) * 0.3);
+  if (window.__pend) window.__pend.rotation.z = Math.sin(t * 2.2) * 0.25;
+  nextFlash -= dt; if (nextFlash <= 0) { flashT = 0.35; nextFlash = rnd(9, 22); if (AC) setTimeout(thunder, rnd(300, 1500)); }
+  flashT -= dt; const fl = flashT > 0 ? (Math.sin(flashT * 60) > 0 ? 1 : 0.3) : 0; flashL.intensity = fl * 2.5; for (const w of windows) w.material.color.setRGB(0.04 + fl * 0.7, 0.06 + fl * 0.75, 0.12 + fl * 0.9);
+  for (const n of npcs) { const f = n.c.fig, d = Math.hypot(player.x - n.x, player.z - n.z); n.ph += dt; f.userData.armL.rotation.x = Math.sin(n.ph * 1.3) * 0.05; f.userData.armR.rotation.x = -Math.sin(n.ph * 1.3) * 0.05;
+    if (d < 4) { const want = Math.atan2(player.x - n.x, player.z - n.z); let da = want - f.rotation.y; da = Math.atan2(Math.sin(da), Math.cos(da)); f.rotation.y += da * Math.min(1, dt * 3); }
+    v3.set(n.x, 2.05, n.z).project(camera); const vis = playing && v3.z < 1 && Math.abs(v3.x) < 1.1 && Math.abs(v3.y) < 1.1 && d < 7 && roomAt(n.x, n.z) === roomAt(player.x, player.z); n.lab.style.display = vis ? "block" : "none"; if (vis) { n.lab.style.left = (v3.x + 1) / 2 * innerWidth + "px"; n.lab.style.top = (1 - v3.y) / 2 * innerHeight + "px"; } }
+  renderer.render(scene, camera);
+  requestAnimationFrame(loop);
 }
+buildHouse();
+start(); requestAnimationFrame(loop);
+window.__mn = () => ({ G, player, markers, npcs, setupDay, camera });
 </script>
 </body>
 </html>
