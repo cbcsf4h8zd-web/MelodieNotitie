@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Moordnacht">
+<meta name="theme-color" content="#0d0a0b">
+<title>Moordnacht</title>
+<meta name="claude:search" content="Een duister detective- en maffiaspel in een landhuis. Elke nacht slaat een moordenaar toe; overdag onderzoek je de plaats delict met bloedsporen, verhoor je verdachten en laat je het huis stemmen. Je kunt ook zelf de moordenaar spelen en proberen niet ontmaskerd te worden.">
+<link href="https://fonts.googleapis.com/css2?family=Special+Elite&family=Inter:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#0d0a0b;--ink:#efe6dc;--dim:#a99c90;--red:#b3121b;--blood:#7a0610;--card:#1a1314;--line:#3a2a2b;--gold:#d9a441}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,-apple-system,sans-serif;min-height:100%}
+body{padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:radial-gradient(ellipse at top,#2a0d10 0,#0d0a0b 60%) fixed}
+h1,h2,h3,.type{font-family:"Special Elite",Georgia,serif;font-weight:400;letter-spacing:.5px}
+h1{font-size:44px;line-height:1.05;margin:0}h2{font-size:26px;margin:0 0 6px}h3{font-size:19px;margin:14px 0 6px}
+main{max-width:760px;margin:0 auto;padding:16px}
+button{font:inherit;cursor:pointer;color:var(--ink)}
+.btn{display:block;width:100%;padding:14px;border-radius:12px;border:1px solid var(--line);background:#241a1b;font-weight:800;font-size:16px;margin-top:10px;min-height:48px}
+.btn.red{background:var(--red);border-color:#e0313a}
+.btn:disabled{opacity:.4}
+.row{display:flex;gap:8px;flex-wrap:wrap}.row>.btn{flex:1;min-width:140px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-top:12px}
+.dim{color:var(--dim);font-size:14px}
+.bar{display:flex;justify-content:space-between;align-items:center;gap:8px;position:sticky;top:0;z-index:5;background:rgba(13,10,11,.92);backdrop-filter:blur(6px);padding:10px 16px;border-bottom:1px solid var(--line)}
+.bar b{font-family:"Special Elite";font-size:18px}
+.pill{font-size:13px;font-weight:800;padding:4px 10px;border-radius:999px;background:#2a1d1e;border:1px solid var(--line)}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin-top:12px}
+.tab{padding:10px 14px;border-radius:999px;border:1px solid var(--line);background:#1a1314;font-weight:800;white-space:nowrap;min-height:44px}
+.tab.on{background:var(--ink);color:#160e0f}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.ppl{border:1px solid var(--line);border-radius:14px;padding:10px;background:#160f10;text-align:left;position:relative;min-height:44px}
+.ppl .ic{font-size:30px;line-height:1}.ppl b{display:block;margin-top:4px}.ppl small{color:var(--dim);display:block;font-size:12.5px}
+.ppl.dead{opacity:.45;filter:grayscale(1)}.ppl.dead::after{content:"✝";position:absolute;right:10px;top:6px;color:var(--red);font-size:22px}
+.ppl.out{opacity:.45}.ppl.out::after{content:"VERBANNEN";position:absolute;right:8px;top:8px;font-size:10px;font-weight:800;color:var(--gold)}
+.ppl.sel{outline:2px solid var(--red)}
+.ppl .tag{position:absolute;left:8px;top:8px;font-size:11px;font-weight:800;color:#fff;background:var(--red);border-radius:6px;padding:1px 5px}
+canvas{display:block;width:100%;border-radius:14px;border:1px solid var(--line);touch-action:manipulation}
+.note{font-family:"Special Elite";background:#efe6d2;color:#2a1a12;border-radius:6px;padding:10px 12px;margin-top:8px;box-shadow:0 2px 0 #b9ab90;font-size:15px}
+.note b{color:#7a0610}
+.log p{margin:6px 0;font-size:15px}
+.q{padding:10px 12px;border-left:3px solid var(--red);background:#160f10;border-radius:0 10px 10px 0;margin-top:8px;font-size:15px}
+.q i{color:var(--dim)}
+.night{position:fixed;inset:0;z-index:30;background:#000;display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;padding:24px;animation:fade 1s}
+.night h1{color:var(--red);text-shadow:0 0 30px #b3121b88}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+.drip{position:fixed;left:0;right:0;top:0;height:22px;pointer-events:none;z-index:4;background:linear-gradient(var(--blood),transparent);opacity:.7}
+table{width:100%;border-collapse:collapse;font-size:14px}td,th{padding:6px 4px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--dim);font-weight:600}
+.chk{font-size:18px}
+.sel2{width:100%;padding:12px;border-radius:12px;background:#160f10;color:var(--ink);border:1px solid var(--line);font-size:16px;margin-top:6px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="drip"></div>
+<div id="app"><main><h1>Moordnacht</h1><p class="dim">Laden…</p></main></div>
+<script>
+{
+const $ = s => document.querySelector(s), app = $("#app");
+const rnd = (a, b) => a + Math.random() * (b - a), ri = (a, b) => Math.floor(rnd(a, b + 1)), pick = a => a[(Math.random() * a.length) | 0];
+const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const E = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+// ---------- geluid: regen, donder, schrik ----------
+let AC = null, rain = null;
+function au() { if (!AC) try { AC = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} if (AC && AC.state === "suspended") AC.resume(); return AC; }
+function noise(len, f, v, type = "lowpass") { const a = au(); if (!a) return; const n = a.sampleRate * len, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2); const s = a.createBufferSource(), fl = a.createBiquadFilter(), g = a.createGain(); fl.type = type; fl.frequency.value = f; g.gain.value = v; s.buffer = b; s.connect(fl).connect(g).connect(a.destination); s.start(); }
+function tone(f, d, v = 0.12, type = "sine", slide = 0) { const a = au(); if (!a) return; const o = a.createOscillator(), g = a.createGain(); o.type = type; o.frequency.value = f; if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, f + slide), a.currentTime + d); g.gain.value = v; g.gain.exponentialRampToValueAtTime(0.001, a.currentTime + d); o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + d); }
+function startRain() { const a = au(); if (!a || rain) return; const n = a.sampleRate * 2, b = a.createBuffer(1, n, a.sampleRate), d = b.getChannelData(0); for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1; const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain(); s.buffer = b; s.loop = true; f.type = "bandpass"; f.frequency.value = 1800; f.Q.value = 0.4; g.gain.value = 0.05; s.connect(f).connect(g).connect(a.destination); s.start(); rain = g; }
+const thunder = () => { noise(2.5, 120, 0.9); setTimeout(() => noise(1.5, 300, 0.4), 300); };
+const scream = () => { tone(900, 0.9, 0.08, "sawtooth", 600); tone(1300, 0.7, 0.05, "square", -500); };
+const click = () => tone(420, 0.05, 0.06, "triangle");
+const sting = () => { tone(110, 1.6, 0.18, "sawtooth"); tone(116, 1.6, 0.14, "sawtooth"); };
+
+// ---------- het landhuis ----------
+const ROOMS = [
+  { k: "bib", n: "Bibliotheek", ic: "📚", floor: "#3b2618", wall: "#2a1c14" },
+  { k: "keuken", n: "Keuken", ic: "🍳", floor: "#5b5650", wall: "#3a3632" },
+  { k: "serre", n: "Serre", ic: "🌿", floor: "#3c4a33", wall: "#22301f" },
+  { k: "zaal", n: "Balzaal", ic: "🎻", floor: "#4a3a2a", wall: "#2c1f18" },
+  { k: "kelder", n: "Wijnkelder", ic: "🍷", floor: "#2a2422", wall: "#171312" },
+  { k: "studeer", n: "Studeerkamer", ic: "🖋️", floor: "#33231b", wall: "#22160f" },
+  { k: "zolder", n: "Zolder", ic: "🕸️", floor: "#3a3128", wall: "#231d17" },
+  { k: "biljart", n: "Biljartkamer", ic: "🎱", floor: "#1f3a2a", wall: "#14261b" }
+];
+const WEAPONS = [
+  { k: "mes", n: "keukenmes", ic: "🔪", wound: "steekwonden", from: "keuken" },
+  { k: "kandelaar", n: "kandelaar", ic: "🕯️", wound: "een harde klap op het hoofd", from: "zaal" },
+  { k: "touw", n: "touw", ic: "🪢", wound: "wurgsporen in de nek", from: "zolder" },
+  { k: "gif", n: "gif", ic: "🧪", wound: "blauwe lippen: vergiftigd", from: "serre" },
+  { k: "fles", n: "wijnfles", ic: "🍾", wound: "glasscherven en een klap op het hoofd", from: "kelder" },
+  { k: "keu", n: "biljartkeu", ic: "🎱", wound: "een harde klap op het achterhoofd", from: "biljart" },
+  { k: "briefopener", n: "briefopener", ic: "🗡️", wound: "een diepe steekwond", from: "studeer" },
+  { k: "revolver", n: "revolver", ic: "🔫", wound: "een schotwond", from: "bib" }
+];
+const PEOPLE = [
+  ["Victor", "de butler", "🤵"], ["Rosalie", "de kokkin", "👩‍🍳"], ["Gerrit", "de tuinman", "👨‍🌾"], ["Isabella", "de erfgename", "👸"],
+  ["Lodewijk", "de generaal", "🎖️"], ["Margot", "de zangeres", "🎤"], ["Dr. Bram", "de dokter", "🩺"], ["Sofie", "het kamermeisje", "🧹"],
+  ["Felix", "de schrijver", "✍️"], ["Hendrik", "de notaris", "💼"], ["Cato", "de weduwe", "🖤"], ["Jules", "de chauffeur", "🚗"]
+];
+const HAIR = ["zwart", "blond", "rood", "grijs", "bruin"];
+const SHOES = [37, 38, 39, 40, 41, 42, 43, 44, 45, 46];
+const COAT = ["een zwarte jas", "een rode sjaal", "een groen vest", "een witte blouse", "een paarse cape", "een bruine hoed"];
+const TIMES = ["23:00", "23:30", "00:00", "00:30", "01:00", "01:30", "02:00", "03:00"];
+
+let G = null;
+function newGame(mode, n, killers) {
+  const cast = shuffle(PEOPLE).slice(0, n).map((p, i) => ({ id: i, n: p[0], rol: p[1], ic: p[2], hair: pick(HAIR), shoe: pick(SHOES), hand: Math.random() < 0.2 ? "links" : "rechts", coat: pick(COAT), alive: true, out: false, sus: 0, mark: "" }));
+  // zorg dat de moordenaar(s) uniek te vinden zijn met genoeg sporen
+  const ids = shuffle(cast.map(c => c.id)); const me = ids[0];
+  let K;
+  if (mode === "moordenaar") { K = [me].concat(ids.slice(1, killers)); } else { K = ids.slice(1, 1 + killers); }
+  G = { mode, cast, me, K, day: 0, phase: "intro", clues: [], scenes: [], log: [], qLeft: 0, sLeft: 0, asked: {}, over: false, tab: "plaats", lastScene: null, plants: 0, detective: mode === "moordenaar" ? ids[killers] : me, detNotes: {} };
+  cast[G.detective].isDet = true;
+  render();
+  setTimeout(() => night(), 400);
+}
+const alive = () => G.cast.filter(c => c.alive && !c.out);
+const isK = c => G.K.includes(c.id);
+const killersLeft = () => alive().filter(isK);
+const innocentsLeft = () => alive().filter(c => !isK(c));
+
+// ---------- de nacht ----------
+function night(chosen) {
+  G.day++; G.phase = "nacht";
+  const K = killersLeft(); if (!K.length) return end(true);
+  let victim, room, weapon;
+  if (G.mode === "moordenaar" && !chosen) { return killerChoice(); }
+  if (chosen) ({ victim, room, weapon } = chosen);
+  else {
+    const pool = innocentsLeft().filter(c => !(c.id === G.me && G.day < 3));
+    // de moordenaar kiest liefst wie hem verdenkt
+    victim = pool.sort((a, b) => (b.sus + (b.id === G.me ? 2 * G.day : 0) + Math.random() * 3) - (a.sus + (a.id === G.me ? 2 * G.day : 0) + Math.random() * 3))[0];
+    room = pick(ROOMS); weapon = pick(WEAPONS);
+  }
+  if (!victim) return end(false);
+  const killer = pick(K); victim.alive = false; victim.diedDay = G.day; victim.diedRoom = room.k;
+  // waar was iedereen? (alibi's)
+  const others = alive().filter(c => c !== killer);
+  const places = {}; for (const c of others) places[c.id] = pick(ROOMS.filter(r => r.k !== room.k)).k;
+  // soms zitten mensen samen
+  for (const c of others) if (Math.random() < 0.45) { const buddy = pick(others.filter(o => o !== c)); if (buddy) places[c.id] = places[buddy.id]; }
+  const claim = pick(ROOMS.filter(r => r.k !== room.k)).k; places[killer.id] = claim; // de leugen
+  const time = pick(TIMES);
+  const scene = { day: G.day, victim: victim.id, room: room.k, weapon: weapon.k, killer: killer.id, time, places, truthPlaces: Object.assign({}, places, { [killer.id]: room.k }), clues: makeClues(killer, victim, room, weapon, time, others), found: [], seed: Math.random() };
+  G.scenes.push(scene); G.lastScene = scene;
+  if (G.mode === "detective" && victim.id === G.me) return end(false, "dood");
+  G.log.unshift(`🌙 Nacht ${G.day}: ${victim.n} (${victim.rol}) is vermoord in de ${room.n}.`);
+  showNight(victim, room, () => { if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar"); G.phase = "dag"; G.qLeft = 4; G.sLeft = 3; G.tab = "plaats"; G.asked = {}; if (G.mode === "moordenaar") detectiveDay(scene); render(); });
+}
+function makeClues(k, v, room, w, time, others) {
+  const R = ROOMS.find(r => r.k === room.k);
+  const out = [
+    { t: "voet", ic: "👣", txt: `Bebloede voetafdrukken naar de deur. Schoenmaat <b>${k.shoe}</b>.`, test: c => c.shoe === k.shoe, label: `schoenmaat ${k.shoe}` },
+    { t: "haar", ic: "🧶", txt: `Een <b>${k.hair}</b> haar in de bloedplas, naast de hand van ${E(v.n)}.`, test: c => c.hair === k.hair, label: `${k.hair} haar` },
+    { t: "wond", ic: "🩸", txt: `${E(v.n)} heeft ${w.wound}. De aanval kwam van ${k.hand === "links" ? "<b>links</b>: de dader is linkshandig" : "rechts: de dader is rechtshandig"}.`, test: c => c.hand === k.hand, label: k.hand === "links" ? "linkshandig" : "rechtshandig" },
+    { t: "wapen", ic: w.ic, txt: `Het moordwapen: een bebloede <b>${w.n}</b>, meegenomen uit de ${ROOMS.find(r => r.k === w.from).n}.`, test: () => true, label: w.n, weak: 1 },
+    { t: "draad", ic: "🧵", txt: `Aan de deurklink hangt een draadje van <b>${k.coat}</b>.`, test: c => c.coat === k.coat, label: k.coat }
+  ];
+  // een getuige
+  const wit = pick(others.filter(o => !isK(o))); if (wit) { const what = pick(["hair", "coat"]); out.push({ t: "getuige", ic: "👁️", txt: `${E(wit.n)} zag rond <b>${time}</b> iemand met ${what === "hair" ? `<b>${k.hair}</b> haar` : `<b>${k.coat}</b>`} de ${E(R.n)} uit rennen.`, test: c => what === "hair" ? c.hair === k.hair : c.coat === k.coat, label: what === "hair" ? `${k.hair} haar` : k.coat }); }
+  return shuffle(out);
+}
+function showNight(victim, room, done) {
+  const d = document.createElement("div"); d.className = "night"; d.innerHTML = `<p class="type dim">Nacht ${G.day}</p><h1>Er klinkt een gil…</h1><p style="max-width:420px">De stroom valt uit. Bliksem verlicht het landhuis. Als de lichten weer aangaan, ligt <b>${E(victim.n)}</b> in de ${E(room.n)}, in een plas bloed.</p><button class="btn red" style="max-width:320px">🔦 Naar de plaats delict</button>`;
+  document.body.appendChild(d); thunder(); setTimeout(scream, 900);
+  d.querySelector("button").onclick = () => { click(); d.remove(); done(); };
+}
+
+// ---------- als moordenaar: kies je slachtoffer ----------
+function killerChoice() {
+  const pool = innocentsLeft(); let v = null, r = null, w = null;
+  const draw = () => {
+    app.innerHTML = `<div class="bar"><b>🔪 Nacht ${G.day}</b><span class="pill">Jij bent de moordenaar</span></div><main>
+      <h2>Wie, waar en waarmee?</h2><p class="dim">Pas op: de detective ${E(G.cast[G.detective].n)} ${G.cast[G.detective].alive ? "is nog in leven en zoekt naar sporen" : "is dood"}. Elk spoor dat je achterlaat, past bij jou: jouw schoenmaat ${G.cast[G.me].shoe}, jouw ${G.cast[G.me].hair} haar en ${G.cast[G.me].coat}.</p>
+      <h3>Slachtoffer</h3><div class="grid">${pool.map(c => `<button class="ppl ${v === c.id ? "sel" : ""}" data-v="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${E(c.rol)}${c.isDet ? " · 🔎 detective" : ""}</small></button>`).join("")}</div>
+      <h3>Kamer</h3><div class="grid">${ROOMS.map(x => `<button class="ppl ${r === x.k ? "sel" : ""}" data-r="${x.k}"><span class="ic">${x.ic}</span><b>${x.n}</b></button>`).join("")}</div>
+      <h3>Wapen</h3><div class="grid">${WEAPONS.map(x => `<button class="ppl ${w === x.k ? "sel" : ""}" data-w="${x.k}"><span class="ic">${x.ic}</span><b>${x.n}</b></button>`).join("")}</div>
+      <button class="btn red" id="go" ${v === null || !r || !w ? "disabled" : ""}>🌩️ Sla toe</button></main>`;
+    app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { v = +b.dataset.v; click(); draw(); });
+    app.querySelectorAll("[data-r]").forEach(b => b.onclick = () => { r = b.dataset.r; click(); draw(); });
+    app.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { w = b.dataset.w; click(); draw(); });
+    $("#go").onclick = () => { G.day--; night({ victim: G.cast[v], room: ROOMS.find(x => x.k === r), weapon: WEAPONS.find(x => x.k === w) }); };
+  };
+  draw(); window.scrollTo(0, 0);
+}
+// de computer-detective onderzoekt
+function detectiveDay(sc) {
+  const det = G.cast[G.detective]; if (!det.alive) return;
+  const found = shuffle(sc.clues.filter(c => !c.weak)).slice(0, 2);
+  for (const c of found) { sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); }
+  G.log.unshift(`🔎 ${det.n} onderzoekt de plaats delict en vindt: ${found.map(c => c.label).join(" en ")}.`);
+}
+
+// ---------- plaats delict tekenen (met bloed) ----------
+function drawScene(cv, sc) {
+  const R = ROOMS.find(r => r.k === sc.room), W = cv.width = cv.clientWidth * 2, H = cv.height = Math.round(W * 0.62), g = cv.getContext("2d"), s = W / 800;
+  let seed = sc.seed * 1e6; const sr = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  g.fillStyle = R.floor; g.fillRect(0, 0, W, H);
+  // planken
+  g.strokeStyle = "rgba(0,0,0,.25)"; g.lineWidth = 2 * s; for (let y = 0; y < H; y += 40 * s) { g.beginPath(); g.moveTo(0, y); g.lineTo(W, y); g.stroke(); for (let x = (y / (40 * s)) % 2 * 90 * s; x < W; x += 180 * s) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 40 * s); g.stroke(); } }
+  g.fillStyle = R.wall; g.fillRect(0, 0, W, 70 * s); g.fillStyle = "rgba(255,255,255,.04)"; g.fillRect(0, 66 * s, W, 4 * s);
+  // deur
+  g.fillStyle = "#1a0f0a"; g.fillRect(660 * s, 0, 90 * s, 70 * s); g.fillStyle = "#d9a441"; g.beginPath(); g.arc(735 * s, 40 * s, 4 * s, 0, 7); g.fill();
+  // meubels
+  g.font = `${70 * s}px serif`; g.textAlign = "center"; g.textBaseline = "middle"; g.globalAlpha = 0.8; g.fillText(R.ic, 110 * s, 140 * s); g.globalAlpha = 1;
+  const cx = 360 * s, cy = 280 * s;
+  // bloedplas
+  const pool = (x, y, r) => { const gr = g.createRadialGradient(x, y, r * 0.2, x, y, r); gr.addColorStop(0, "#5a0008"); gr.addColorStop(0.7, "#7a0610"); gr.addColorStop(1, "rgba(122,6,16,0)"); g.fillStyle = gr; g.beginPath(); for (let a = 0; a < 6.3; a += 0.3) { const rr = r * (0.75 + sr() * 0.35); g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr * 0.7); } g.closePath(); g.fill(); };
+  pool(cx + 20 * s, cy + 10 * s, 110 * s); pool(cx - 60 * s, cy - 40 * s, 50 * s);
+  // spatten
+  g.fillStyle = "#8a0812"; for (let i = 0; i < 60; i++) { const a = sr() * 6.3, d = (60 + sr() * 200) * s, r = (1 + sr() * 6) * s; g.beginPath(); g.ellipse(cx + Math.cos(a) * d, cy + Math.sin(a) * d * 0.7, r * 1.6, r, a, 0, 7); g.fill(); }
+  // krijtlijn
+  g.strokeStyle = "rgba(255,255,255,.9)"; g.lineWidth = 4 * s; g.setLineDash([]); g.beginPath();
+  const body = [[0, -110], [22, -100], [26, -78], [14, -66], [70, -40], [96, -60], [108, -50], [80, -20], [30, -30], [36, 30], [80, 100], [62, 112], [14, 46], [-14, 46], [-56, 112], [-74, 100], [-36, 30], [-30, -30], [-86, -10], [-100, -24], [-70, -46], [-14, -66], [-26, -78], [-22, -100]];
+  body.forEach(([x, y], i) => { const X = cx + x * s, Y = cy + y * s * 0.9; i ? g.lineTo(X, Y) : g.moveTo(X, Y); }); g.closePath(); g.stroke();
+  // bebloede voetstappen naar de deur
+  g.fillStyle = "rgba(110,4,14,.85)"; for (let i = 0; i < 9; i++) { const t = i / 8, x = cx + 80 * s + (650 * s - cx) * t, y = cy - 20 * s + (80 * s - cy) * t + (i % 2 ? 14 : -14) * s; g.save(); g.translate(x, y); g.rotate(-0.7); g.globalAlpha = 1 - t * 0.6; g.beginPath(); g.ellipse(0, 0, 9 * s, 5 * s, 0, 0, 7); g.fill(); g.beginPath(); g.ellipse(-12 * s, 0, 5 * s, 4 * s, 0, 0, 7); g.fill(); g.restore(); }
+  g.globalAlpha = 1;
+  // bloed aan de muur
+  g.fillStyle = "#7a0610"; for (let i = 0; i < 7; i++) { const x = (420 + i * 22 + sr() * 10) * s, l = (20 + sr() * 50) * s; g.fillRect(x, 70 * s, 4 * s, l); g.beginPath(); g.arc(x + 2 * s, 70 * s + l, 4 * s, 0, 7); g.fill(); }
+  // sporen-bordjes
+  sc.marks = sc.clues.map((c, i) => { const pos = [[cx + 150 * s, cy + 70 * s], [cx - 150 * s, cy + 60 * s], [cx + 40 * s, cy - 130 * s], [600 * s, 120 * s], [200 * s, 360 * s], [520 * s, 380 * s]][i % 6]; return { c, x: pos[0], y: pos[1] }; });
+  sc.marks.forEach((m, i) => { const done = sc.found.includes(m.c); g.fillStyle = done ? "#5a5a5a" : "#f2c230"; g.beginPath(); g.moveTo(m.x, m.y - 22 * s); g.lineTo(m.x + 18 * s, m.y + 14 * s); g.lineTo(m.x - 18 * s, m.y + 14 * s); g.closePath(); g.fill(); g.fillStyle = "#111"; g.font = `bold ${16 * s}px Inter,sans-serif`; g.fillText(done ? "✓" : String(i + 1), m.x, m.y + 2 * s); });
+  // vignet
+  const vg = g.createRadialGradient(W / 2, H / 2, H * 0.3, W / 2, H / 2, W * 0.7); vg.addColorStop(0, "rgba(0,0,0,0)"); vg.addColorStop(1, "rgba(0,0,0,.75)"); g.fillStyle = vg; g.fillRect(0, 0, W, H);
+  cv.onclick = e => { if (G.mode !== "detective" || G.phase !== "dag") return; const r = cv.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W, y = (e.clientY - r.top) / r.height * H;
+    const m = sc.marks.find(m => Math.hypot(m.x - x, m.y - y) < 55 * s); if (!m) return; inspect(sc, m.c); };
+}
+function inspect(sc, c) { if (sc.found.includes(c)) return; if (G.sLeft <= 0) { flash("Je hebt vandaag geen tijd meer voor sporen."); return; } G.sLeft--; sc.found.push(c); G.clues.push(Object.assign({ day: sc.day }, c)); tone(300, 0.2, 0.1, "triangle", 200); render(); }
+
+// ---------- verhoren ----------
+function interrogate(c, kind) {
+  if (G.qLeft <= 0) return flash("Je kunt vandaag niemand meer verhoren.");
+  const key = c.id + kind; if (G.asked[key]) return; G.asked[key] = 1; G.qLeft--;
+  const sc = G.lastScene, liar = isK(c); let a = "";
+  if (kind === "alibi") { const r = ROOMS.find(r => r.k === sc.places[c.id]); const with_ = alive().filter(o => o !== c && sc.places[o.id] === sc.places[c.id] && !isK(o));
+    a = liar ? `"Ik was de hele nacht in de ${r.n}. Alleen. Ik heb niets gehoord."` : `"Ik was in de ${r.n}${with_.length ? `, samen met ${with_.map(o => o.n).join(" en ")}` : ", alleen"}."`; }
+  if (kind === "zag") { const others = alive().filter(o => o !== c);
+    if (liar) { const scape = pick(others.filter(o => !isK(o))); a = scape ? `"Ik zag ${scape.n} midden in de nacht door de gang sluipen. Heel verdacht."` : `"Ik heb niemand gezien."`; scape && (scape.sus += 1); }
+    else { const k = G.cast[sc.killer]; const room = ROOMS.find(r => r.k === sc.places[c.id]); const sameRoomLiar = alive().find(o => isK(o) && sc.places[o.id] === sc.places[c.id]);
+      a = sameRoomLiar ? `"${sameRoomLiar.n} zegt in de ${room.n} te zijn geweest? Daar was ik. ${sameRoomLiar.n} was er níét!"` : Math.random() < 0.5 ? `"Rond ${sc.time} hoorde ik voetstappen. Iemand met ${k.coat}, denk ik."` : `"Ik heb niets gezien, maar ik vertrouw ${pick(others).n} niet."`; } }
+  if (kind === "kenmerk") a = `${c.n} laat zijn schoenen zien: maat <b>${c.shoe}</b>. Haar: ${c.hair}. Schrijft met ${c.hand === "links" ? "links" : "rechts"}. Draagt ${c.coat}.`;
+  G.log.unshift(`🗣️ ${c.n}: ${a.replace(/<[^>]+>/g, "")}`); c.answers = (c.answers || []).concat([{ kind, a, day: G.day }]); c.known = c.known || {}; if (kind === "kenmerk") c.known = { shoe: 1, hair: 1, hand: 1, coat: 1 };
+  click(); render();
+}
+
+// ---------- stemmen ----------
+function evidence(c) { return G.clues.filter(cl => !cl.weak && cl.test(c)).length; }
+function vote(target) {
+  const al = alive(); const ev = evidence(target), maxEv = Math.max(...al.map(evidence));
+  let yes = 0; const tally = [];
+  for (const v of al) { if (v === target) continue; let p;
+    if (isK(v)) p = isK(target) ? 0.1 : 0.85; else p = ev >= maxEv && ev >= 2 ? 0.85 : ev >= 2 ? 0.6 : 0.35;
+    if (v.id === G.me && G.mode === "detective") p = 1; const y = Math.random() < p; if (y) yes++; tally.push([v, y]); }
+  const pass = yes > (al.length - 1) / 2;
+  return { pass, yes, n: al.length - 1, tally };
+}
+function doVote(id) {
+  const t = G.cast[id], r = vote(t);
+  if (r.pass) { t.out = true; G.log.unshift(`⚖️ ${t.n} is verbannen (${r.yes} van ${r.n} stemmen). ${isK(t) ? "Het was een MOORDENAAR!" : "Het was onschuldig…"}`); }
+  else G.log.unshift(`⚖️ Niet genoeg stemmen om ${t.n} te verbannen (${r.yes} van ${r.n}).`);
+  sting();
+  const d = document.createElement("div"); d.className = "night"; d.innerHTML = `<p class="type dim">De stemming</p><h1 style="font-size:34px">${r.pass ? `${E(t.n)} wordt verbannen` : "Geen meerderheid"}</h1>
+    <p>${r.tally.map(([v, y]) => `${v.ic} ${E(v.n)}: ${y ? "✅" : "❌"}`).join("<br>")}</p>${r.pass ? `<h2 style="color:${isK(t) ? "#4ade80" : "#ff5a5a"}">${isK(t) ? "🔪 Het was een moordenaar!" : "😇 Onschuldig…"}</h2>` : ""}<button class="btn red" style="max-width:320px">Verder</button>`;
+  document.body.appendChild(d); d.querySelector("button").onclick = () => { d.remove(); afterVote(); };
+}
+function afterVote() {
+  if (!killersLeft().length) return end(true);
+  if (G.mode === "moordenaar" && G.cast[G.me].out) return end(false, "gepakt");
+  if (killersLeft().length >= innocentsLeft().length) return end(G.mode === "moordenaar");
+  if (G.mode === "detective" && G.cast[G.me].out) return end(false, "verbannen");
+  night();
+}
+// als moordenaar: het huis stemt op wie de detective verdenkt
+function killerDayVote() {
+  const det = G.cast[G.detective], al = alive();
+  let target;
+  if (det.alive) { const sc = al.filter(c => c !== det).map(c => [c, evidence(c) + c.sus * 0.5 + Math.random()]); sc.sort((a, b) => b[1] - a[1]); target = sc[0][0]; }
+  else target = pick(al.filter(c => !isK(c)).concat(al.filter(isK)));
+  G.log.unshift(`🔎 ${det.alive ? det.n + " beschuldigt" : "Het huis verdenkt"} ${target.n}.`);
+  doVote(target.id);
+}
+
+// ---------- weergave ----------
+function flash(t) { const d = document.createElement("div"); d.className = "card"; d.style.cssText = "position:fixed;left:16px;right:16px;bottom:20px;z-index:40;max-width:520px;margin:auto"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2200); }
+function render() {
+  if (!G || G.phase === "intro") return;
+  const me = G.cast[G.me], sc = G.lastScene, det = G.mode === "detective";
+  const tabs = det ? [["plaats", "🩸 Plaats delict"], ["verhoor", "🗣️ Verhoren"], ["notities", "📓 Notities"], ["stem", "⚖️ Stemmen"], ["log", "📜 Verslag"]] : [["plaats", "🩸 Plaats delict"], ["huis", "👥 Het huis"], ["stem", "⚖️ De stemming"], ["log", "📜 Verslag"]];
+  let body = "";
+  if (G.tab === "plaats" && sc) {
+    const v = G.cast[sc.victim], R = ROOMS.find(r => r.k === sc.room);
+    body = `<h2>${E(v.n)} · ${E(R.n)}</h2><p class="dim">${E(v.rol)}, gevonden rond ${sc.time}. ${det ? `Tik op een geel bordje om een spoor te onderzoeken. Nog <b>${G.sLeft}</b> sporen vandaag.` : `Dit is wat de detective ziet. Gevonden sporen: ${sc.found.length}.`}</p><canvas id="scene"></canvas>
+      ${sc.found.map(c => `<div class="note">${c.ic} ${c.txt}</div>`).join("")}
+      ${!det && G.plants < G.day ? `<div class="card"><b>🧤 Vals spoor leggen</b><p class="dim">Leg één keer per dag een vals spoor dat naar iemand anders wijst.</p><select class="sel2" id="plantT">${innocentsLeft().map(c => `<option value="${c.id}">${E(c.n)} (${c.hair} haar, maat ${c.shoe})</option>`).join("")}</select><button class="btn" id="plant">🧤 Leg vals spoor</button></div>` : ""}`;
+  }
+  if (G.tab === "verhoor") {
+    body = `<h2>Verhoren</h2><p class="dim">Nog <b>${G.qLeft}</b> vragen vandaag. Moordenaars liegen over waar ze waren. Vergelijk de alibi's!</p><div class="grid">${alive().filter(c => c.id !== G.me).map(c => `<button class="ppl ${G.sel === c.id ? "sel" : ""}" data-s="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${E(c.rol)}</small></button>`).join("")}</div>`;
+    const c = G.cast[G.sel];
+    if (c && c.alive && !c.out) body += `<div class="card"><h3>${c.ic} ${E(c.n)}, ${E(c.rol)}</h3><div class="row"><button class="btn" data-q="alibi" ${G.asked[c.id + "alibi"] ? "disabled" : ""}>📍 Waar was je?</button><button class="btn" data-q="zag" ${G.asked[c.id + "zag"] ? "disabled" : ""}>👁️ Wat zag je?</button><button class="btn" data-q="kenmerk" ${G.asked[c.id + "kenmerk"] || (c.known && c.known.shoe) ? "disabled" : ""}>👞 Laat je schoenen zien</button></div>
+      ${(c.answers || []).map(x => `<div class="q"><i>Dag ${x.day}:</i> ${x.a}</div>`).join("")}</div>`;
+  }
+  if (G.tab === "notities") {
+    const cl = G.clues.filter(c => !c.weak);
+    body = `<h2>📓 Notities</h2><p class="dim">Sporen tot nu toe: ${cl.map(c => `<b>${E(c.label)}</b>`).join(" · ") || "nog niets"}. Laat verdachten hun schoenen zien om hun kenmerken te weten.</p>
+      <table><tr><th>Verdachte</th><th>Maat</th><th>Haar</th><th>Hand</th><th>Past</th><th></th></tr>${G.cast.filter(c => c.id !== G.me).map(c => { const k = c.known && c.known.shoe; return `<tr style="${!c.alive || c.out ? "opacity:.4" : ""}"><td>${c.ic} ${E(c.n)}${!c.alive ? " ✝" : c.out ? " ⚖️" : ""}</td><td>${k ? c.shoe : "?"}</td><td>${k ? c.hair : "?"}</td><td>${k ? c.hand[0].toUpperCase() : "?"}</td><td>${k ? `${evidence(c)}/${cl.length}` : "?"}</td><td><button class="chk" data-m="${c.id}" style="background:none;border:0">${c.mark || "⬜"}</button></td></tr>`; }).join("")}</table><p class="dim">Tik op ⬜ om iemand te markeren: ❓ verdacht · ✅ onschuldig · 🔪 dader.</p>`;
+  }
+  if (G.tab === "huis") body = `<h2>👥 Het huis</h2><p class="dim">Jij bent <b>${E(me.n)}</b>: maat ${me.shoe}, ${me.hair} haar, ${me.hand}handig, ${me.coat}. ${G.K.length > 1 ? `Je handlanger: ${G.K.filter(id => id !== G.me).map(id => G.cast[id].n).join(", ")}.` : ""}</p><div class="grid">${G.cast.map(c => `<div class="ppl ${!c.alive ? "dead" : c.out ? "out" : ""}">${c.isDet ? '<span class="tag">🔎 DETECTIVE</span>' : ""}<span class="ic">${c.ic}</span><b>${E(c.n)}${c.id === G.me ? " (jij)" : ""}</b><small>${E(c.rol)} · verdenking ${evidence(c)}</small></div>`).join("")}</div>`;
+  if (G.tab === "stem") {
+    if (det) body = `<h2>⚖️ Beschuldig iemand</h2><p class="dim">Het huis stemt mee. Hoe meer sporen bij jouw verdachte passen, hoe meer mensen je volgen. Kies je verkeerd, dan wordt er een onschuldige verbannen en slaat de moordenaar vannacht weer toe.</p><div class="grid">${alive().filter(c => c.id !== G.me).map(c => `<button class="ppl" data-v="${c.id}"><span class="ic">${c.ic}</span><b>${E(c.n)}</b><small>${c.known && c.known.shoe ? `past ${evidence(c)} sporen` : "kenmerken onbekend"}</small></button>`).join("")}</div><button class="btn" id="skip">🌙 Niemand beschuldigen, ga slapen</button>`;
+    else body = `<h2>⚖️ De stemming</h2><p class="dim">${G.cast[G.detective].alive ? `${E(G.cast[G.detective].n)} wijst iemand aan op basis van de sporen.` : "De detective is dood. Het huis kiest op gevoel."} Wordt jij het?</p><button class="btn red" id="kv">🔔 Start de stemming</button>`;
+  }
+  if (G.tab === "log") body = `<h2>📜 Verslag</h2><div class="log">${G.log.map(l => `<p>${E(l)}</p>`).join("")}</div>`;
+  app.innerHTML = `<div class="bar"><b>${det ? "🔎" : "🔪"} Dag ${G.day}</b><span class="pill">👥 ${alive().length} over · 🔪 ${G.mode === "moordenaar" ? killersLeft().length : "?"}</span></div>
+    <main><div class="tabs">${tabs.map(([k, n]) => `<button class="tab ${G.tab === k ? "on" : ""}" data-t="${k}">${n}</button>`).join("")}</div><div class="card">${body}</div></main>`;
+  app.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { G.tab = b.dataset.t; click(); render(); });
+  app.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { G.sel = +b.dataset.s; click(); render(); });
+  app.querySelectorAll("[data-q]").forEach(b => b.onclick = () => interrogate(G.cast[G.sel], b.dataset.q));
+  app.querySelectorAll("[data-m]").forEach(b => b.onclick = () => { const c = G.cast[+b.dataset.m], o = ["", "❓", "✅", "🔪"]; c.mark = o[(o.indexOf(c.mark) + 1) % 4]; render(); });
+  app.querySelectorAll("[data-v]").forEach(b => b.onclick = () => { if (b.dataset.sure) doVote(+b.dataset.v); else { app.querySelectorAll("[data-v]").forEach(x => delete x.dataset.sure); b.dataset.sure = 1; b.querySelector("small").textContent = "tik nog een keer om te beschuldigen"; } });
+  if ($("#skip")) $("#skip").onclick = () => { G.log.unshift("🌙 Niemand beschuldigd."); afterVote(); };
+  if ($("#kv")) $("#kv").onclick = killerDayVote;
+  if ($("#plant")) $("#plant").onclick = () => { const t = G.cast[+$("#plantT").value]; G.plants = G.day; const c = { t: "vals", ic: "🧶", txt: `Een <b>${t.hair}</b> haar op de mouw van het slachtoffer.`, test: x => x.hair === t.hair, label: `${t.hair} haar` }; G.clues.push(Object.assign({ day: G.day }, c)); sc.found.push(c); t.sus += 2; G.log.unshift(`🧤 Je legt een vals spoor naar ${t.n}.`); flash(`Vals spoor gelegd. ${t.n} lijkt nu verdacht.`); render(); };
+  const cv = $("#scene"); if (cv && sc) drawScene(cv, sc);
+}
+function end(win, how) {
+  G.over = true; const K = G.K.map(id => G.cast[id]);
+  let title, txt;
+  if (G.mode === "detective") { title = win ? "🔎 Zaak opgelost!" : "🩸 De moordenaar wint"; txt = win ? `${K.map(k => k.n).join(" en ")} ${K.length > 1 ? "waren" : "was"} de moordenaar. Het landhuis is weer veilig.` : how === "dood" ? `Je kwam de moordenaar te dichtbij. Vannacht was jij het slachtoffer.` : how === "verbannen" ? "Het huis heeft jóú verbannen." : `De moordenaar heeft het huis in zijn macht.`; }
+  else { title = win ? "🔪 Jij wint!" : "⚖️ Ontmaskerd!"; txt = win ? "Niemand heeft je doorzien. Het landhuis is van jou." : "Het huis heeft je ontmaskerd en verbannen."; }
+  if (G.mode === "detective") { try { const s = JSON.parse(localStorage.getItem("mnStats") || "{}"); s.games = (s.games || 0) + 1; if (win) s.wins = (s.wins || 0) + 1; localStorage.setItem("mnStats", JSON.stringify(s)); } catch (e) {} }
+  if (win) tone(523, 0.6, 0.12); else sting();
+  app.innerHTML = `<main><div class="card" style="text-align:center"><h1 style="font-size:38px">${title}</h1><p>${txt}</p>
+    <h3>De moordenaar${K.length > 1 ? "s" : ""}</h3><p>${K.map(k => `${k.ic} <b>${E(k.n)}</b>, ${E(k.rol)} · maat ${k.shoe}, ${k.hair} haar, ${k.hand}handig, ${k.coat}`).join("<br>")}</p>
+    <p class="dim">Dagen: ${G.day} · slachtoffers: ${G.cast.filter(c => !c.alive).length}</p>
+    <button class="btn red" id="again">🔁 Nog een keer</button><button class="btn" id="home">🏚️ Startscherm</button></div></main>`;
+  $("#again").onclick = () => newGame(G.mode, G.cast.length, G.K.length); $("#home").onclick = start;
+}
+function start() {
+  let mode = "detective", n = 8, k = 1; const stats = (() => { try { return JSON.parse(localStorage.getItem("mnStats") || "{}"); } catch (e) { return {}; } })();
+  const draw = () => { app.innerHTML = `<main><p class="type dim" style="margin:30px 0 4px">Een landhuis. Een storm. Geen uitweg.</p><h1>Moordnacht</h1>
+    <p>De gasten zitten vast in het landhuis. Elke nacht valt de stroom uit, klinkt er een gil en ligt er iemand in een plas bloed. Overdag onderzoek je de sporen, verhoor je verdachten en stemt het huis wie er verbannen wordt.</p>
+    <div class="card"><h3 style="margin-top:0">Jouw rol</h3><div class="row"><button class="btn ${mode === "detective" ? "red" : ""}" data-mo="detective">🔎 Detective</button><button class="btn ${mode === "moordenaar" ? "red" : ""}" data-mo="moordenaar">🔪 Moordenaar</button></div>
+    <p class="dim">${mode === "detective" ? "Vind de moordenaar voordat er niemand meer over is. Sporen, alibi's en getuigen helpen je. De moordenaar liegt." : "Kies elke nacht je slachtoffer. Een detective zoekt naar sporen die naar jou wijzen. Leg valse sporen en blijf uit handen van het huis."}</p>
+    <h3>Gasten</h3><div class="row">${[6, 8, 10, 12].map(x => `<button class="btn ${n === x ? "red" : ""}" data-n="${x}">${x}</button>`).join("")}</div>
+    <h3>Moordenaars</h3><div class="row">${[1, 2].map(x => `<button class="btn ${k === x ? "red" : ""}" data-k="${x}">${x}${x === 2 ? " (maffia)" : ""}</button>`).join("")}</div>
+    <button class="btn red" id="go" style="font-size:18px">🕯️ Betreed het landhuis</button></div>
+    <p class="dim">${stats.games ? `Als detective: ${stats.wins || 0} van ${stats.games} zaken opgelost.` : "Tip: laat verdachten hun schoenen zien en vergelijk alibi's."}</p></main>`;
+    app.querySelectorAll("[data-mo]").forEach(b => b.onclick = () => { mode = b.dataset.mo; click(); draw(); });
+    app.querySelectorAll("[data-n]").forEach(b => b.onclick = () => { n = +b.dataset.n; click(); draw(); });
+    app.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { k = +b.dataset.k; click(); draw(); });
+    $("#go").onclick = () => { au(); startRain(); if (k === 2 && n < 8) n = 8; newGame(mode, n, k); }; };
+  draw();
+}
+start();
+window.__mn = () => G;
+}
+</script>
+</body>
+</html>
