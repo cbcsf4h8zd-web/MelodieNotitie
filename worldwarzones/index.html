@@ -13,6 +13,11 @@ canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;display:b
 .hidden{display:none!important}
 button{font:inherit;color:inherit}
 /* HUD */
+#rpBar{position:fixed;left:8px;right:8px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:9;background:rgba(10,16,28,.92);border:1px solid #2a3a55;border-radius:16px;padding:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;color:#fff;font:600 14px -apple-system,sans-serif}
+#rpBar button{min-width:44px;min-height:44px;border-radius:12px;border:1px solid #2a3a55;background:#16233a;color:#fff;font:700 16px -apple-system,sans-serif;padding:0 10px}
+#rpBar button.on{background:#f5b531;color:#111;border-color:#f5b531}#rpBar button.rec{background:#c0262d;border-color:#e0313a}
+#rpBar input{flex:1 1 160px;min-width:120px;accent-color:#f5b531;height:32px}
+#rpBar .sp{display:flex;gap:4px}#rpBar .sp button{min-width:40px;font-size:13px}
 #hud{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));display:flex;gap:8px;align-items:flex-start;pointer-events:none;z-index:4}
 #me{pointer-events:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:8px 10px;min-width:0;flex:1;max-width:330px}
 #me .nm{display:flex;align-items:center;gap:7px;font-weight:800;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -218,6 +223,7 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border-radius:50%;bac
   </div>
 </div>
 
+<div id="rpBar" class="hidden"></div>
 <div id="ov" class="hidden"><div id="ovc"></div></div>
 
 <script>
@@ -2613,7 +2619,7 @@ let w = null, s = null, mapId = "", W = 0, H = 0, N = 0;
 let off = null, octx = null, img = null, px = null;
 let scale = 1, ox = 0, oy = 0, hlProv = null;
 let speed = 1, paused = false, frac = 0.5, armyFrac = 1, mode = "cmd";
-let sel = null, card = null, picking = false, dirty = new Set(), fullPaint = false;
+let sel = null, card = null, picking = false, dirty = new Set(), fullPaint = false, replay = null;
 let db = null, uid = null;
 let settings = { tempo: "lang", chal: "geen", map: "europa", size: "normaal", diff: "standaard", mode: "spawn", bots: "20", flag: "alle", year: "2026", hist: "hist" };
 try { Object.assign(settings, JSON.parse(localStorage.getItem("wwz2set") || "{}")); } catch (e) { }
@@ -3410,13 +3416,13 @@ function render() {
   if (w.wrap) for (let X = ox; X < VW; X += span) ctx.drawImage(off, X, oy, span, H * scale);
   else ctx.drawImage(off, ox, oy, span, H * scale);
   if (!s) return;
-  drawFlags(); drawFronts();
+  drawFlags(); if (!replay) drawFronts();
   const now = performance.now(), pulse = 0.5 + 0.5 * Math.sin(now / 160);
   ctx.lineJoin = "round"; ctx.miterLimit = 2;
   // hoofdsteden
   ctx.textAlign = "center"; ctx.textBaseline = "middle";
   const provPx = Math.sqrt(w.PS) * scale;
-  for (const n of s.nations) if (n && n.alive && (provPx >= 48 || n.id === s.me)) { const x = scrX(w.cx[n.capital]), y = scrY(w.cy[n.capital]); if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) continue; ctx.font = "15px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#000"; ctx.strokeText("★", x, y - 1); ctx.fillStyle = n.id === s.me ? "#f5b531" : "#fff"; ctx.fillText("★", x, y - 1); }
+  for (const n of s.nations) if (n && (replay ? s.owner[n.capital] === n.id : n.alive) && (provPx >= 48 || n.id === s.me)) { const x = scrX(w.cx[n.capital]), y = scrY(w.cy[n.capital]); if (x < -20 || x > VW + 20 || y < -20 || y > VH + 20) continue; ctx.font = "15px sans-serif"; ctx.lineWidth = 3; ctx.strokeStyle = "#000"; ctx.strokeText("★", x, y - 1); ctx.fillStyle = n.id === s.me ? "#f5b531" : "#fff"; ctx.fillText("★", x, y - 1); }
   // landnamen
   for (const l of labels()) {
     const sz = Math.sqrt(l.n) * scale; if (sz < 46 && l.o !== s.me) continue;
@@ -3432,6 +3438,7 @@ function render() {
     lines.forEach((ln, k) => { const yy = y + fs * 1.1 + (k - (lines.length - 1) / 2) * fs * 1.05; ctx.strokeText(ln, x, yy); ctx.fillText(ln, x, yy); });
   }
   drawCities(provPx);
+  if (replay) { drawReplay(); return; }
   // routes van mijn legers
   for (const a of s.armies) if (a.o === s.me && a.path.length) arrowLine(pathPts(a), a === sel ? "#f5b531" : a.front ? "#fbbf24" : "#ffffff", a === sel ? 4 : 3, a.front ? [8, 6] : []);
   // vijandelijke aanvallen op mij
@@ -3467,6 +3474,7 @@ function render() {
 // ---------- invoer ----------
 const ptrs = new Map(); let g = null;
 function hitArmy(cx, cy, onlyMine) {
+  if (replay) return null;
   let best = null, bd = 22;
   const stack = new Map();
   for (const a of s.armies) {
@@ -3507,6 +3515,7 @@ cv.addEventListener("pointerup", endPtr); cv.addEventListener("pointercancel", e
 cv.addEventListener("wheel", e => { e.preventDefault(); const f = Math.exp(-e.deltaY * 0.0015), ns = Math.max(minScale(), Math.min(40, scale * f)); ox = e.clientX - (e.clientX - ox) * ns / scale; oy = e.clientY - (e.clientY - oy) * ns / scale; scale = ns; clampView(); }, { passive: false });
 
 function tap(cx, cy) {
+  if (replay) return;
   if (picking) { const p = provAt(cx, cy); if (p >= 0) { if (s.mode === "spawn") spawnCard(p); else pickCard(s.owner[p], p); } return; }
   if (!s || s.over) return;
   if (s.watch) { const p = provAt(cx, cy); if (p >= 0 && s.owner[p]) watchCard(p); else hideCard(); return; }
@@ -3837,10 +3846,11 @@ function loop(ts) {
   }
   if (dirty.size) { paintProvs(dirty); dirty.clear(); }
   if (s && ts - siegeT > 120) { siegeT = ts; paintSieges(); }
-  if (s && !picking && !LES && ts - lastHud > 250) { leaderPick(); maybeHist(); maybeReq(); maybeEvent(); doelTick(); goalTick(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
+  if (replay) rpStep(dt);
+  else if (s && !picking && !LES && ts - lastHud > 250) { recTick(); leaderPick(); maybeHist(); maybeReq(); maybeEvent(); doelTick(); goalTick(); lastHud = ts; hud(); if (card && card.upd) card.upd(); }
   // tekenvlak moet precies even groot zijn als het scherm, anders wordt de kaart uitgerekt (iPad na draaien)
   if (cv.clientWidth && (cv.clientWidth !== VW || cv.clientHeight !== VH)) resize();
-  render(); if (LES || planArr) drawLesson();
+  render(); if (!replay && (LES || planArr)) drawLesson();
   requestAnimationFrame(loop);
 }
 
@@ -4217,13 +4227,14 @@ function pauseMenu() {
   ov(`<h2>⏸ Gepauzeerd</h2><p>${(WZ.share(w, s, s.me) * 100).toFixed(1)}% veroverd · ${Math.floor(s.t / 60)} min gespeeld</p>
     <button class="big red" id="pC" type="button">▶ Verder spelen</button>
     <div class="lab">Snelheid</div>${opts("pS", [["0.5", "½×"], ["1", "1×"], ["2", "2×"], ["3", "3×"]], String(speed))}
+    <button class="big" id="pR" type="button">🎬 Animeer mijn kaart</button>
     <button class="big" id="pM" type="button">📋 Missies en prestaties</button>
     <button class="big" id="pA" type="button">🧑‍💼 Adviseur en strategie</button>
     <button class="big" id="pE" type="button">📊 Economie en leger</button>
     <button class="big" id="pT" type="button">🔬 Onderzoek</button>
     <button class="big" id="pH" type="button">❔ Hoe speel je?</button>
     <button class="big" id="pQ" type="button">🏳️ Stoppen en nieuw spel</button>`);
-  bindOpts("pS", v => speed = +v);
+  bindOpts("pS", v => speed = +v); $("pR").onclick = () => animMap(pauseMenu);
   $("pC").onclick = resumePlay; $("pM").onclick = () => { if (s.doel) misPanel(pauseMenu); else achPanel(pauseMenu); }; $("pH").onclick = () => help(pauseMenu); $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel; $("pA").onclick = advPanel; $("pE").onclick = () => ecoPanel(); $("pT").onclick = techPanel;
   $("pQ").onclick = () => { if ($("pQ").dataset.sure) { clearSave(); menu(null); } else { $("pQ").dataset.sure = 1; $("pQ").textContent = "Zeker? Je spel wordt gewist"; } };
 }
@@ -4252,15 +4263,117 @@ function facPanel() {
 }
 let endHTML = "";
 function end2() { ov(endHTML); $("eN").onclick = () => menu(null); if ($("eAch")) $("eAch").onclick = () => achPanel(end2); }
+
+// ---------- kaart-animatie: de hele oorlog als tijdlijn terugkijken (en als video opslaan) ----------
+const REC_DT = 2, REC_MAX = 900;
+let recLast = null, recFor = null, recT = -99;
+function recBuild(rec, n) { const o = Int16Array.from(rec.base.split(",").map(Number)); for (let i = 0; i < n && i < rec.f.length; i++) recApply(o, rec.f[i]); return o; }
+function recApply(o, fr, set) { if (!fr[2]) return; for (const it of fr[2].split(";")) { const k = it.indexOf(","), p = +it.slice(0, k); o[p] = +it.slice(k + 1); if (set) set.add(p); } }
+function recTick(force) {
+  if (!s || replay || picking || LES || !s.owner) return;
+  if (!s.rec) { s.rec = { base: Array.from(s.owner).join(","), f: [], t0: s.t, d0: scenDate() || "" }; recLast = Int16Array.from(s.owner); recFor = s; recT = s.t; return; }
+  if (recFor !== s || !recLast) { recLast = recBuild(s.rec, s.rec.f.length); recFor = s; recT = s.t; }
+  if (!force && s.t - recT < REC_DT) return; recT = s.t;
+  const ch = []; for (let p = 0; p < w.P; p++) if (s.owner[p] !== recLast[p]) { ch.push(p + "," + s.owner[p]); recLast[p] = s.owner[p]; }
+  if (!ch.length) return;
+  s.rec.f.push([Math.round(s.t), scenDate() || "", ch.join(";")]);
+  if (s.rec.f.length > REC_MAX) { // samenvoegen: telkens twee momenten tot één
+    const F = s.rec.f, out = [];
+    for (let i = 0; i < F.length; i += 2) { if (i + 1 >= F.length) { out.push(F[i]); break; } const m = new Map(); for (const fr of [F[i], F[i + 1]]) for (const it of fr[2].split(";")) { const k = it.indexOf(","); m.set(it.slice(0, k), it.slice(k + 1)); } out.push([F[i + 1][0], F[i + 1][1], [...m].map(([p, o]) => p + "," + o).join(";")]); }
+    s.rec.f = out;
+  }
+}
+const RP_SPD = [["0.5", "½×"], ["1", "1×"], ["2", "2×"], ["4", "4×"]];
+function animMap(back) {
+  if (!s) return; recTick(true);
+  if (!s.rec || !s.rec.f.length) { toast("🎬 Er is nog niets veranderd op de kaart. Speel eerst een stukje!"); return; }
+  paused = true; $("bPause").textContent = "▶"; closeOv(); hideCard(); sel = null; deal = null; lineM = null;
+  replay = { save: Int16Array.from(s.owner), i: 0, play: true, spd: 1, acc: -0.6, back, mr: null, n: s.rec.f.length };
+  s.owner.set(recBuild(s.rec, 0)); paintAll(); labelT = -9; labelCache = null;
+  for (const id of ["hud", "bottom", "alert", "toasts"]) { const el = $(id); if (el) el.style.visibility = "hidden"; }
+  const wb = $("watchBar"); if (wb) wb.style.visibility = "hidden";
+  zoomAll(); rpBar();
+}
+function zoomAll() { // hele gebied dat ooit van eigenaar wisselde in beeld
+  const F = s.rec.f, seen = new Set(); for (const fr of F) for (const it of fr[2].split(";")) seen.add(+it.slice(0, it.indexOf(",")));
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9; for (let p = 0; p < w.P; p++) if (seen.has(p) || (s.me && replay.save[p] === s.me)) { x0 = Math.min(x0, w.cx[p]); x1 = Math.max(x1, w.cx[p]); y0 = Math.min(y0, w.cy[p]); y1 = Math.max(y1, w.cy[p]); }
+  if (x1 < x0 || x1 - x0 > W * 0.8) { scale = minScale(); ox = (VW - W * scale) / 2; oy = (VH - H * scale) / 2; clampView(); return; }
+  const pad = Math.sqrt(w.PS) * 3; x0 -= pad; x1 += pad; y0 -= pad; y1 += pad;
+  scale = Math.max(minScale(), Math.min(40, Math.min(VW / (x1 - x0), (VH - 140) / (y1 - y0)))); ox = VW / 2 - (x0 + x1) / 2 * scale; oy = (VH - 120) / 2 - (y0 + y1) / 2 * scale + 30; clampView();
+}
+function rpBar() {
+  const R = replay, b = $("rpBar"); b.classList.remove("hidden");
+  b.innerHTML = `<button type="button" id="rpRw" aria-label="Terug naar begin">⏮</button><button type="button" id="rpPl" aria-label="Afspelen of pauzeren">${R.play ? "⏸" : "▶"}</button><input type="range" id="rpSl" min="0" max="${R.n}" value="${R.i}" aria-label="Tijdlijn"><div class="sp">${RP_SPD.map(([v, l]) => `<button type="button" data-sp="${v}" class="${+v === R.spd ? "on" : ""}">${l}</button>`).join("")}</div><button type="button" id="rpVid" class="${R.mr ? "rec" : ""}">${R.mr ? "⏺ Opnemen…" : "🎥 Video"}</button><button type="button" id="rpX" aria-label="Sluiten">✖</button>`;
+  $("rpRw").onclick = () => rpSeek(0); $("rpPl").onclick = () => { if (R.i >= R.n) rpSeek(0); R.play = !R.play; $("rpPl").textContent = R.play ? "⏸" : "▶"; };
+  $("rpSl").oninput = e => { R.play = false; $("rpPl").textContent = "▶"; rpSeek(+e.target.value); };
+  b.querySelectorAll("[data-sp]").forEach(x => x.onclick = () => { R.spd = +x.dataset.sp; b.querySelectorAll("[data-sp]").forEach(y => y.classList.toggle("on", y === x)); });
+  $("rpVid").onclick = () => R.mr ? rpStopRec() : rpRecord(); $("rpX").onclick = rpClose;
+}
+function rpSeek(i) { const R = replay; R.i = Math.max(0, Math.min(R.n, i)); s.owner.set(recBuild(s.rec, R.i)); paintAll(); labelT = -9; labelCache = null; R.acc = 0; const sl = $("rpSl"); if (sl) sl.value = R.i; }
+function rpStep(dt) {
+  const R = replay; if (!R.play) return;
+  R.acc += dt * 6 * R.spd; const set = new Set();
+  while (R.acc >= 1 && R.i < R.n) { R.acc -= 1; recApply(s.owner, s.rec.f[R.i], set); R.i++; }
+  if (set.size) { paintProvs(set); labelT = -9; labelCache = null; const sl = $("rpSl"); if (sl) sl.value = R.i; }
+  if (R.i >= R.n) { if (R.endT === undefined) R.endT = 0; R.endT += dt; if (R.endT > 1.5) { R.play = false; R.endT = undefined; const pl = $("rpPl"); if (pl) pl.textContent = "▶"; if (R.mr) rpStopRec(); } }
+}
+function rpLabel(i) { const F = s.rec.f; if (!i) return s.rec.d0 || "Begin"; const fr = F[Math.min(i, F.length) - 1]; return fr[1] || ("Minuut " + Math.floor(fr[0] / 60)); }
+function drawReplay() {
+  const R = replay;
+  // datum groot bovenaan
+  const lab = rpLabel(R.i); ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "top";
+  ctx.font = "900 30px -apple-system,sans-serif"; const tw = ctx.measureText(lab).width + 36;
+  ctx.fillStyle = "rgba(8,14,26,.82)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(VW / 2 - tw / 2, 14, tw, 50, 14) : ctx.rect(VW / 2 - tw / 2, 14, tw, 50); ctx.fill();
+  ctx.fillStyle = "#f5b531"; ctx.fillText(lab, VW / 2, 23);
+  // ranglijst van de grootste landen op dit moment
+  const cnt = new Map(); for (let p = 0; p < w.P; p++) { const o = s.owner[p]; if (o) cnt.set(o, (cnt.get(o) || 0) + w.size[p]); }
+  const top = [...cnt].sort((a, b) => b[1] - a[1]).slice(0, 6), tot = w.landN || 1;
+  ctx.textAlign = "left"; ctx.textBaseline = "middle"; ctx.font = "700 13px -apple-system,sans-serif";
+  const bw = 236, bh = 22 * top.length + 30, bx = 10, by = 76; ctx.fillStyle = "rgba(8,14,26,.78)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 12) : ctx.rect(bx, by, bw, bh); ctx.fill();
+  ctx.fillStyle = "#9fb0c8"; ctx.fillText("GROOTSTE LANDEN", bx + 10, by + 14);
+  top.forEach(([o, v], k) => { const y = by + 34 + k * 22, n = s.nations[o]; ctx.fillStyle = css(col(o)); ctx.fillRect(bx + 10, y - 7, 14, 14); ctx.strokeStyle = "#000"; ctx.lineWidth = 1; ctx.strokeRect(bx + 10, y - 7, 14, 14); ctx.fillStyle = o === s.me ? "#ffe28a" : "#fff"; let nmT = (n ? n.name : "?"); if (nmT.length > 20) nmT = nmT.slice(0, 19) + "…"; ctx.fillText(nmT, bx + 30, y); ctx.textAlign = "right"; ctx.fillText((v / tot * 100).toFixed(1) + "%", bx + bw - 10, y); ctx.textAlign = "left"; });
+  // voortgangsbalk
+  ctx.fillStyle = "rgba(255,255,255,.18)"; ctx.fillRect(VW / 2 - 120, 70, 240, 4); ctx.fillStyle = "#f5b531"; ctx.fillRect(VW / 2 - 120, 70, 240 * (R.n ? R.i / R.n : 1), 4);
+  ctx.font = "800 12px -apple-system,sans-serif"; ctx.textAlign = "right"; ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.fillText("WorldWarZones", VW - 12, VH - 90);
+  ctx.restore();
+}
+function rpRecord() {
+  const R = replay; if (!cv.captureStream || typeof MediaRecorder === "undefined") { toast("🎥 Video opnemen werkt niet in deze browser"); return; }
+  const types = ["video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"], mt = types.find(x => MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(x)) || "";
+  let mr; try { mr = new MediaRecorder(cv.captureStream(30), mt ? { mimeType: mt, videoBitsPerSecond: 6e6 } : undefined); } catch (e) { toast("🎥 Video opnemen lukt niet: " + e.message); return; }
+  const chunks = []; mr.ondataavailable = e => { if (e.data && e.data.size) chunks.push(e.data); };
+  mr.onstop = () => rpSaveVideo(new Blob(chunks, { type: mr.mimeType || mt || "video/webm" }));
+  rpSeek(0); R.acc = -1; R.play = true; R.mr = mr; mr.start(500); rpBar(); toast("⏺ Opnemen… de video stopt vanzelf aan het eind");
+}
+function rpStopRec() { const R = replay; if (!R || !R.mr) return; const mr = R.mr; R.mr = null; try { mr.stop(); } catch (e) { } rpBar(); }
+async function rpSaveVideo(blob) {
+  const ext = blob.type.includes("mp4") ? "mp4" : "webm", name = "worldwarzones-kaart." + ext, file = new File([blob], name, { type: blob.type });
+  const url = URL.createObjectURL(blob);
+  const box = document.createElement("div"); box.style.cssText = "position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:20;background:#0e1828;border:1px solid #2a3a55;border-radius:16px;padding:16px;width:min(92vw,420px);color:#fff;font:15px -apple-system,sans-serif;text-align:center";
+  box.innerHTML = `<b style="font-size:18px">🎥 Je video is klaar</b><video src="${url}" controls playsinline style="width:100%;margin-top:10px;border-radius:10px;max-height:40vh"></video><div style="display:flex;gap:8px;margin-top:10px"><button type="button" id="vSh" style="flex:1;min-height:44px;border-radius:12px;border:0;background:#f5b531;font-weight:800">📤 Delen / bewaren</button><a id="vDl" href="${url}" download="${name}" style="flex:1;min-height:44px;border-radius:12px;background:#16233a;color:#fff;display:flex;align-items:center;justify-content:center;text-decoration:none;font-weight:800">⬇️ Download</a></div><button type="button" id="vX" style="margin-top:8px;width:100%;min-height:44px;border-radius:12px;border:1px solid #2a3a55;background:none;color:#fff">Sluiten</button>`;
+  document.body.appendChild(box);
+  box.querySelector("#vSh").onclick = async () => { try { if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: "Mijn WorldWarZones-kaart" }); else box.querySelector("#vDl").click(); } catch (e) { } };
+  box.querySelector("#vX").onclick = () => { box.remove(); URL.revokeObjectURL(url); };
+}
+function rpClose() {
+  const R = replay; if (!R) return; if (R.mr) rpStopRec();
+  s.owner.set(R.save); replay = null; paintAll(); labelT = -9; labelCache = null; $("rpBar").classList.add("hidden");
+  for (const id of ["hud", "bottom", "alert", "toasts"]) { const el = $(id); if (el) el.style.visibility = ""; }
+  const wb = $("watchBar"); if (wb) wb.style.visibility = "";
+  if (s.me && s.nations[s.me]) focusProv(s.nations[s.me].capital, Math.max(minScale() * 2.2, 3 / w.L));
+  if (R.back) R.back(); else resumePlay();
+}
+window.__rp = () => ({ replay, rec: s && s.rec, animMap, rpClose, rpSeek, recTick });
 function end() {
   save(); clearSave(); hideCard(); sel = null; $("alert").classList.add("hidden");
   const me = s.nations[s.me], t = Math.round(s.t), dur = t < 60 ? t + " seconden" : Math.floor(t / 60) + " minuten";
   if (s.over === "sim") { const W2 = s.nations[s.winner], wid = s.world; ov(`<h2 class="big">🏆 ${E(W2 ? W2.name : "?")} wint!</h2><p>De simulatie van ${E(s.worldName || "je wereld")} is klaar na ${dur} speeltijd. ${W2 ? E(W2.name) + " beheerst " + (WZ.share(w, s, W2.id) * 100).toFixed(0) + "% van de kaart." : ""}</p><button class="big red" id="eA" type="button">🔁 Nog een keer</button><button class="big" id="eN" type="button">Menu</button>`);
+    $("eN").insertAdjacentHTML("beforebegin", `<button class="big" id="eR" type="button">🎬 Animeer de kaart</button>`); $("eR").onclick = () => animMap(end);
     $("eA").onclick = () => { loadWorlds(); const wd = worlds.find(x => x.id === wid); if (wd) playWorld(wd, true); else menu(null); }; $("eN").onclick = () => menu(null); watchBar(); return; }
   if (s.over === "won") ov(`<h2 class="big">🏆 OVERWINNING!</h2><p>${E(me.name)} beheerst ${(WZ.share(w, s, s.me) * 100).toFixed(1)}% van de kaart na ${dur}.</p><p>${s.diff === "relaxed" ? "Klaar voor Standaard?" : s.diff === "standaard" ? "Durf je Brutaal?" : "Respect. Dit is het zwaarste niveau."}</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
   else if (!me.alive) ov(`<h2 class="big">☠️ JE BENT GEËLIMINEERD</h2><p>${me.killedBy ? E(nm(me.killedBy)) + " heeft je laatste provincie veroverd." : "Je laatste provincie is gevallen."}</p><p>Je hield het ${dur} vol.</p><p>Tip: zet aan het begin je legers aan de grens, en verdedig je hoofdstad.</p><button class="big red" id="eN" type="button">Revanche</button>`);
   else ov(`<h2 class="big">💀 VERLOREN</h2><p>${E(nm(s.winner))} heeft ${(WZ.share(w, s, s.winner) * 100).toFixed(0)}% van de kaart veroverd.</p><button class="big red" id="eN" type="button">Nieuw spel</button>`);
-  $("eN").insertAdjacentHTML("beforebegin", doelEnd()); if ($("eAch")) $("eAch").onclick = () => achPanel(end2); endHTML = $("ovc").innerHTML;
+  $("eN").insertAdjacentHTML("beforebegin", doelEnd() + `<button class="big" id="eR" type="button">🎬 Animeer mijn kaart</button>`); $("eR").onclick = () => animMap(end); if ($("eAch")) $("eAch").onclick = () => achPanel(end2); endHTML = $("ovc").innerHTML;
   $("eN").onclick = () => menu(null);
 }
 $("bPause").onclick = () => { if (!s || s.over) return; paused = !paused; $("bPause").textContent = paused ? "▶" : "⏸"; toast(paused ? "⏸ Gepauzeerd" : "▶ Verder"); };
@@ -4715,6 +4828,7 @@ function watchCard(p) {
 
 // ---------- opslaan ----------
 async function save() {
+  if (replay) return;
   if (!s || s.over || picking || !s.me || s.watch) return;
   const data = { map: mapId, naam: s.nations[s.me].name, json: WZ.serialize(s), at: new Date().toISOString() };
   try { localStorage.setItem("wwz2", JSON.stringify(data)); } catch (e) { }
