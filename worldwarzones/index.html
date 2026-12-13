@@ -1170,7 +1170,7 @@ const WZ = (() => {
       ? (i, out) => { const x = i % W, y = (i / W) | 0; let n = 0; out[n++] = y * W + (x + W - 1) % W; out[n++] = y * W + (x + 1) % W; if (y > 0) out[n++] = i - W; if (y < H - 1) out[n++] = i + W; return n; }
       : (i, out) => { const x = i % W, y = (i / W) | 0; let n = 0; if (x > 0) out[n++] = i - 1; if (x < W - 1) out[n++] = i + 1; if (y > 0) out[n++] = i - W; if (y < H - 1) out[n++] = i + W; return n; };
     const tmp = new Int32Array(4);
-    const target = grootte === "giga" ? 3300 : grootte === "mega" ? 2000 : grootte === "groot" ? 560 : 320;
+    const target = grootte === "ultra" ? 11000 : grootte === "giga" ? 3300 : grootte === "mega" ? 2000 : grootte === "groot" ? 560 : 320;
     const PS = Math.max(40, landN / target);
     // heel kleine landen (Vaticaan, Andorra ...) opgaan in hun buurland
     const cnt = new Map(); for (let i = 0; i < N; i++) if (land[i]) cnt.set(ctry[i], (cnt.get(ctry[i]) || 0) + 1);
@@ -2641,7 +2641,7 @@ let settings = { tempo: "lang", chal: "geen", map: "europa", size: "normaal", di
 try { Object.assign(settings, JSON.parse(localStorage.getItem("wwz2set") || "{}")); } catch (e) { }
 if (!settings.v3) { settings.map = "mega"; settings.v3 = 1; }
 if (settings.flag === true) settings.flag = "alle"; if (settings.flag === false) settings.flag = "uit";
-const MAPS = [["europa", "🇪🇺 Europa"], ["wereld", "🌍 Wereld"], ["mega", "🌐 Megawereld XL · NIEUW"], ["azie", "🌏 Azië"], ["afrika", "🌍 Afrika"], ["noordamerika", "🌎 Noord-Amerika"], ["zuidamerika", "🌎 Zuid-Amerika"], ["oceanie", "🏝️ Oceanië"]];
+const MAPS = [["europa", "🇪🇺 Europa"], ["wereld", "🌍 Wereld"], ["mega", "🌐 Megawereld XL · 10.800 provincies"], ["megal", "🌐 Megawereld licht · 3.500 provincies"], ["azie", "🌏 Azië"], ["afrika", "🌍 Afrika"], ["noordamerika", "🌎 Noord-Amerika"], ["zuidamerika", "🌎 Zuid-Amerika"], ["oceanie", "🏝️ Oceanië"]];
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(Math.max(0, Math.round(n)));
 const E = x => String(x).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 const nm = id => !id ? "Niemandsland" : id === s.me ? "Jij" : (s.nations[id] ? s.nations[id].name : "?");
@@ -3892,7 +3892,7 @@ function menu(resumeData) {
     <div id="histBox" class="${settings.mode !== "spawn" && (settings.year === "1914" || settings.year === "1936") ? "" : "hidden"}"><div class="lab">Verloop van de oorlog</div>${opts("oHist", [["hist", "📜 Historisch"], ["rand", "🎲 Willekeurig"]], settings.hist)}<div style="font-size:12.5px;color:var(--muted);margin-top:6px">📜 Echte gebeurtenissen op hun moment: Anschluss, Polen 1939, Barbarossa, Pearl Harbor, D-Day … · 🎲 Zelfde allianties, maar alles kan anders lopen.</div></div>
     <div id="botsBox" class="${settings.mode === "spawn" ? "" : "hidden"}"><div class="lab">Tegenstanders</div>${opts("oBots", [["10", "10"], ["20", "20"], ["40", "40"], ["70", "70"], ["120", "120"]], settings.bots)}</div>
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
-    <div id="sizeBox" class="${settings.map === "mega" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">🌐 De hele wereld in groot formaat · ~3600 provincies en 225 landen · heel lange potjes</div>
+    <div id="sizeBox" class="${settings.map === "mega" || settings.map === "megal" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" || settings.map === "megal" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">${settings.map === "megal" ? "🌐 De hele wereld · ~3500 provincies en 225 landen · lichter voor oudere telefoons" : "🌐 De hele wereld zo fijn als alle gigantische continenten samen · ~10.800 provincies en 225 landen · extreem lange potjes. Loopt je telefoon vast? Kies Megawereld licht."}</div>
     <div class="lab">Spelduur</div>${opts("oTempo", [["kort", "⏩ Kort"], ["lang", "⏳ Lang"], ["episch", "🏰 Episch"]], settings.tempo || "lang")}
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
@@ -3910,7 +3910,7 @@ function menu(resumeData) {
   bindOpts("oYear", v => { settings.year = v; keepSet(); histVis(); });
   bindOpts("oHist", v => { settings.hist = v; keepSet(); });
   bindOpts("oTempo", v => { settings.tempo = v; keepSet(); });
-  bindOpts("oMap", v => { settings.map = v; keepSet(); $("sizeBox").classList.toggle("hidden", v === "mega"); $("megaNote").classList.toggle("hidden", v !== "mega"); }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); });
+  bindOpts("oMap", v => { settings.map = v; keepSet(); const mg = v === "mega" || v === "megal"; $("sizeBox").classList.toggle("hidden", mg); $("megaNote").classList.toggle("hidden", !mg); $("megaNote").textContent = v === "megal" ? "🌐 De hele wereld · ~3500 provincies en 225 landen · lichter voor oudere telefoons" : "🌐 De hele wereld zo fijn als alle gigantische continenten samen · ~10.800 provincies en 225 landen · extreem lange potjes. Loopt je telefoon vast? Kies Megawereld licht."; }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); });
   $("mGo").onclick = () => { clearSave(); startPick(); };
   $("mHelp").onclick = () => help(() => menu(resumeData));
   if (resumeData) $("mRes").onclick = () => resume(resumeData);
@@ -4432,7 +4432,7 @@ function focusPanel() {
 
 // ---------- kaart laden ----------
 const mapCache = {}, mapG = {};
-const mapKey = () => (settings.map === "mega" ? "wereld-giga" : settings.map + "-" + (settings.map.startsWith("eigen_") ? "normaal" : settings.size)) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
+const mapKey = () => (settings.map === "mega" ? "wereld-ultra" : settings.map === "megal" ? "wereld-giga" : settings.map + "-" + (settings.map.startsWith("eigen_") ? "normaal" : settings.size)) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
 async function loadMap(id) {
   $("loading").classList.remove("hidden");
   { const bid0 = id.split("@")[0]; if (bid0.startsWith("eigen_") && !mapG[bid0]) { loadWorlds(); const wd = worlds.find(x => "eigen_" + x.id + "-normaal" === bid0); if (wd) mapG[bid0] = buildG(wd).G; } }
