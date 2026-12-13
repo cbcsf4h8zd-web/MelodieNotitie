@@ -1874,6 +1874,7 @@ const WZ = (() => {
     s.ev = []; if (s.over) return s.ev;
     s.t += dt; const D = DIFF[s.diff];
     s._dd = (s._dd || 0) + dt; if (s._dd >= 1) { const d0 = s._dd; s._dd = 0; deepStep(w, s, d0); }
+    s._pk = (s._pk || 0) + dt; if (s._pk >= 2) { s._pk = 0; pockets(w, s); }
     // productie
     for (const n of s.nations) {
       if (!n || !n.alive) continue;
@@ -2101,6 +2102,20 @@ const WZ = (() => {
     s.owner[nq] = Y; s.mil[nq] = milMax(w, s, nq) * 0.6; if (s.core) s.core[nq] = Y;
     recount(w, s);
     return nq;
+  }
+  // dunne slierten en ingesloten provincies: wie vrijwel omsingeld is door een vijand en geen leger meer heeft, valt na een tijdje vanzelf
+  function pockets(w, s) {
+    if (s.t < (s.peaceUntil || 0)) return; let flips = 0; const has = new Set(); for (const a of s.armies) if (a.n > 0) { has.add(a.p + ":" + a.o); }
+    for (let p = 0; p < w.P && flips < 6; p++) {
+      const o = s.owner[p]; if (!o) continue; const O = s.nations[o]; if (!O || O.capital === p || has.has(p + ":" + o)) continue;
+      const adj = w.adj[p]; if (adj.length < 3) continue; let own = 0, tot = 0; const c = new Map();
+      for (const q of adj) { const e = s.owner[q]; tot++; if (e === o || (e && allied(s, o, e))) own++; else if (e) c.set(e, (c.get(e) || 0) + 1); }
+      if (own > 1) continue; let e = 0, ec = 0; for (const [k, v] of c) if (v > ec) { ec = v; e = k; }
+      if (!e || ec < 3 || ec < tot * 0.6 || !atWar(s, o, e)) continue;
+      s.pk = s.pk || {}; const k = p + ">" + e; s.pk[k] = (s.pk[k] || 0) + 1; if (s.pk[k] < 3) continue; delete s.pk[k];
+      capture(w, s, p, [{ o: e, n: 1, path: [] }]); flips++;
+    }
+    if (flips) { for (const n of s.nations) if (n && n.alive && n.provs <= 0) recountOne(w, s, n.id); }
   }
   function capture(w, s, q, attackers) {
     // twee landen vallen tegelijk aan en een van hen is de speler: de provincie wordt gedeeld
@@ -2578,8 +2593,9 @@ const WZ = (() => {
       if (a.path.length) continue;
       if (n.target) {
         // aangrenzende provincie van het doel met de minste verdediging
-        let best = -1, bv = Infinity;
-        for (const q of w.adj[a.p]) if (s.owner[q] === n.target) { const v = s.mil[q] + armiesIn(s, q).reduce((x, b) => x + b.n, 0); if (v < bv) { bv = v; best = q; } }
+        let best = -1, bv = Infinity, bv0 = 0;
+        for (const q of w.adj[a.p]) if (s.owner[q] === n.target) { const v0 = s.mil[q] + armiesIn(s, q).reduce((x, b) => x + b.n, 0); let own = 0; for (const r of w.adj[q]) if (s.owner[r] === id) own++; const v = v0 / (0.4 + own * 0.6); if (v < bv) { bv = v; best = q; bv0 = v0; } }
+        if (best >= 0) bv = bv0;
         if (best >= 0) { if (a.n > bv * 0.9 || Math.random() < 0.15) order(w, s, a, best); continue; }
         // anders naar de grens met het doel
         let goal = -1, gd = Infinity;
@@ -2972,6 +2988,12 @@ function paintTile(i, tmp) {
   const p = i * 4;
   if (!w.land[i]) { const m = w.nb(i, tmp); let near = false; for (let k = 0; k < m; k++) if (w.land[tmp[k]]) { near = true; break; } if (near) { px[p] = SHALLOW[0]; px[p + 1] = SHALLOW[1]; px[p + 2] = SHALLOW[2]; px[p + 3] = 255; return; } const f = vnoise((i % W) / 40, ((i / W) | 0) / 40); px[p] = DEEP[0] + (SEA[0] - DEEP[0]) * f; px[p + 1] = DEEP[1] + (SEA[1] - DEEP[1]) * f; px[p + 2] = DEEP[2] + (SEA[2] - DEEP[2]) * f; px[p + 3] = 255; return; }
   const pr = w.prov[i], o = s ? s.owner[pr] : 0;
+  if (replay && replay.flat) { // strakke kaart: effen kleuren, wit niemandsland, duidelijke grenzen
+    let c = o ? col(o) : [236, 236, 232], ownerEdge = false;
+    if (w.pEdge[i]) { const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (w.land[j] && s.owner[w.prov[j]] !== o) { ownerEdge = true; break; } } }
+    const f = ownerEdge ? 0 : w.pEdge[i] ? 0.82 : 1; if (ownerEdge) c = [20, 22, 28];
+    px[p] = c[0] * (ownerEdge ? 1 : f); px[p + 1] = c[1] * (ownerEdge ? 1 : f); px[p + 2] = c[2] * (ownerEdge ? 1 : f); px[p + 3] = 255; return;
+  }
   const sg = s && s.siege && s.siege[pr];
   if (sg && s.t - sg.t < 1 && sg.by && s.nations[sg.by] && siegeHit(pr, sg, i)) {
     const c = col(sg.by), a = T[i * 4 + 3] / 255 * 0.6, f = w.pEdge[i] ? 0.8 : 1;
@@ -3416,7 +3438,7 @@ function render() {
   if (w.wrap) for (let X = ox; X < VW; X += span) ctx.drawImage(off, X, oy, span, H * scale);
   else ctx.drawImage(off, ox, oy, span, H * scale);
   if (!s) return;
-  drawFlags(); if (!replay) drawFronts();
+  if (!(replay && replay.flat)) drawFlags(); if (!replay) drawFronts();
   const now = performance.now(), pulse = 0.5 + 0.5 * Math.sin(now / 160);
   ctx.lineJoin = "round"; ctx.miterLimit = 2;
   // hoofdsteden
@@ -3437,7 +3459,7 @@ function render() {
     ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(0,0,0,.75)"; ctx.fillStyle = l.o === s.me ? "#ffe28a" : "rgba(255,255,255,.92)";
     lines.forEach((ln, k) => { const yy = y + fs * 1.1 + (k - (lines.length - 1) / 2) * fs * 1.05; ctx.strokeText(ln, x, yy); ctx.fillText(ln, x, yy); });
   }
-  drawCities(provPx);
+  if (!(replay && replay.flat)) drawCities(provPx);
   if (replay) { drawReplay(); return; }
   // routes van mijn legers
   for (const a of s.armies) if (a.o === s.me && a.path.length) arrowLine(pathPts(a), a === sel ? "#f5b531" : a.front ? "#fbbf24" : "#ffffff", a === sel ? 4 : 3, a.front ? [8, 6] : []);
@@ -4288,7 +4310,7 @@ function animMap(back) {
   if (!s) return; recTick(true);
   if (!s.rec || !s.rec.f.length) { toast("🎬 Er is nog niets veranderd op de kaart. Speel eerst een stukje!"); return; }
   paused = true; $("bPause").textContent = "▶"; closeOv(); hideCard(); sel = null; deal = null; lineM = null;
-  replay = { save: Int16Array.from(s.owner), i: 0, play: true, spd: 1, acc: -0.6, back, mr: null, n: s.rec.f.length };
+  replay = { save: Int16Array.from(s.owner), i: 0, play: true, spd: 1, acc: -0.6, back, mr: null, n: s.rec.f.length, flat: settings.rpFlat !== false };
   s.owner.set(recBuild(s.rec, 0)); paintAll(); labelT = -9; labelCache = null;
   for (const id of ["hud", "bottom", "alert", "toasts"]) { const el = $(id); if (el) el.style.visibility = "hidden"; }
   const wb = $("watchBar"); if (wb) wb.style.visibility = "hidden";
@@ -4303,10 +4325,11 @@ function zoomAll() { // hele gebied dat ooit van eigenaar wisselde in beeld
 }
 function rpBar() {
   const R = replay, b = $("rpBar"); b.classList.remove("hidden");
-  b.innerHTML = `<button type="button" id="rpRw" aria-label="Terug naar begin">⏮</button><button type="button" id="rpPl" aria-label="Afspelen of pauzeren">${R.play ? "⏸" : "▶"}</button><input type="range" id="rpSl" min="0" max="${R.n}" value="${R.i}" aria-label="Tijdlijn"><div class="sp">${RP_SPD.map(([v, l]) => `<button type="button" data-sp="${v}" class="${+v === R.spd ? "on" : ""}">${l}</button>`).join("")}</div><button type="button" id="rpVid" class="${R.mr ? "rec" : ""}">${R.mr ? "⏺ Opnemen…" : "🎥 Video"}</button><button type="button" id="rpX" aria-label="Sluiten">✖</button>`;
+  b.innerHTML = `<button type="button" id="rpRw" aria-label="Terug naar begin">⏮</button><button type="button" id="rpPl" aria-label="Afspelen of pauzeren">${R.play ? "⏸" : "▶"}</button><input type="range" id="rpSl" min="0" max="${R.n}" value="${R.i}" aria-label="Tijdlijn"><div class="sp">${RP_SPD.map(([v, l]) => `<button type="button" data-sp="${v}" class="${+v === R.spd ? "on" : ""}">${l}</button>`).join("")}</div><button type="button" id="rpSt" class="${R.flat ? "on" : ""}">🎨 Strak</button><button type="button" id="rpVid" class="${R.mr ? "rec" : ""}">${R.mr ? "⏺ Opnemen…" : "🎥 Video"}</button><button type="button" id="rpX" aria-label="Sluiten">✖</button>`;
   $("rpRw").onclick = () => rpSeek(0); $("rpPl").onclick = () => { if (R.i >= R.n) rpSeek(0); R.play = !R.play; $("rpPl").textContent = R.play ? "⏸" : "▶"; };
   $("rpSl").oninput = e => { R.play = false; $("rpPl").textContent = "▶"; rpSeek(+e.target.value); };
   b.querySelectorAll("[data-sp]").forEach(x => x.onclick = () => { R.spd = +x.dataset.sp; b.querySelectorAll("[data-sp]").forEach(y => y.classList.toggle("on", y === x)); });
+  $("rpSt").onclick = () => { R.flat = !R.flat; settings.rpFlat = R.flat; keepSet(); paintAll(); rpBar(); };
   $("rpVid").onclick = () => R.mr ? rpStopRec() : rpRecord(); $("rpX").onclick = rpClose;
 }
 function rpSeek(i) { const R = replay; R.i = Math.max(0, Math.min(R.n, i)); s.owner.set(recBuild(s.rec, R.i)); paintAll(); labelT = -9; labelCache = null; R.acc = 0; const sl = $("rpSl"); if (sl) sl.value = R.i; }
