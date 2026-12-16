@@ -1402,6 +1402,13 @@ $("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textCont
   const a = new Audio("voices/" + id + ".mp3"); a.play().then(() => { out.push("voice file: playing ✓"); show(); }).catch(e => { out.push("voice file: " + e.name + " " + e.message); show(); });
   VEL.src = "voices/" + id + ".mp3"; VEL.play().then(() => { out.push("voice element: ✓"); show(); }).catch(e => { out.push("voice element: " + e.name); show(); }); };
 $("goL").onclick = () => { LONG = true; LNS = { t: 0, scares: 0, part: 1 }; lnSave(LNS); history.replaceState(null, "", "?long=1&ch=1"); startChapter(1); }; $("go").onclick = () => { LONG = false; startChapter(1); }; $("go2").onclick = () => startChapter(2); $("go3").onclick = () => startChapter(3);
+// app weggelegd of iPad op slot: alles stil en het spel op pauze; pas weer geluid als jij tikt
+function hush() { try { if (AC && AC.state === "running") AC.suspend(); } catch (e) { } try { VEL.pause(); } catch (e) { } try { speechSynthesis.cancel(); } catch (e) { } try { if (curVoice) curVoice.stop(); } catch (e) { }
+  try { if (navigator.audioSession) navigator.audioSession.type = "ambient"; } catch (e) { }
+  try { if (S.playing && S.ready && $("ovl").classList.contains("hidden") && !$("menuB").classList.contains("hidden")) $("menuB").click(); } catch (e) { } }
+document.addEventListener("visibilitychange", () => { if (document.hidden) hush(); });
+addEventListener("pagehide", hush); addEventListener("blur", () => { if (document.hidden) hush(); });
+addEventListener("pageshow", e => { if (e.persisted) hush(); });
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
 window.__g = { rooms, get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
