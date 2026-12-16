@@ -138,13 +138,38 @@ function smoothGeo(g) { if (GEOC.has(g)) return GEOC.get(g); let out = g; const 
   if (f && g.parameters) { try { const n = f(g); g.computeBoundingBox(); n.computeBoundingBox(); const a = g.boundingBox, b = n.boundingBox;
     if (a.min.distanceTo(b.min) < 1e-3 * (1 + a.max.length()) && a.max.distanceTo(b.max) < 1e-3 * (1 + a.max.length()) && n.attributes.position.count > g.attributes.position.count) out = n; else n.dispose(); } catch (e) { } }
   GEOC.set(g, out); return out; }
+
+// organische vorm: kleine bulten, deuken en doorzakking, zodat niets meer een perfecte bol of buis is
+function hash3(x, y, z) { let h = (x * 374761393 + y * 668265263 + z * 2147483647) | 0; h = (h ^ (h >>> 13)) * 1274126177 | 0; return ((h ^ (h >>> 16)) >>> 0) / 4294967295; }
+function vnoise(x, y, z) { const xi = Math.floor(x), yi = Math.floor(y), zi = Math.floor(z), xf = x - xi, yf = y - yi, zf = z - zi, s = v => v * v * (3 - 2 * v), u = s(xf), v = s(yf), w = s(zf);
+  const L = (a, b, t) => a + (b - a) * t; let r = 0;
+  for (let k = 0; k < 2; k++) { const a = L(L(hash3(xi, yi, zi + k), hash3(xi + 1, yi, zi + k), u), L(hash3(xi, yi + 1, zi + k), hash3(xi + 1, yi + 1, zi + k), u), v); r = k ? L(r, a, w) : a; } return r; }
+const fbm3 = (x, y, z) => vnoise(x, y, z) * 0.6 + vnoise(x * 2.1 + 7, y * 2.1, z * 2.1) * 0.28 + vnoise(x * 4.3, y * 4.3 + 3, z * 4.3) * 0.12;
+function sculpt(o, amp, seed) { const g = o.geometry.clone(), P = g.attributes.position, n = P.count; g.computeBoundingBox(); g.computeBoundingSphere();
+  const c = g.boundingSphere.center, R = g.boundingSphere.radius, f = 2.2 / Math.max(0.02, R), A = amp * R, v = new THREE.Vector3();
+  for (let i = 0; i < n; i++) { v.fromBufferAttribute(P, i); const d = v.clone().sub(c), len = d.length(); if (len < 1e-6) continue; d.divideScalar(len);
+    const k = (fbm3(v.x * f + seed, v.y * f, v.z * f) - 0.5) * 2, sag = -Math.max(0, -d.y) * 0.25; v.addScaledVector(d, A * (k + sag)); P.setXYZ(i, v.x, v.y, v.z); }
+  g.computeVertexNormals(); o.geometry = g; }
+// nep-occlusie en vuil: onderkanten en lage delen donkerder, zoals bij echt versleten speelgoed
+function shade(root) { root.updateMatrixWorld(true); const bb = new THREE.Box3().setFromObject(root), H = Math.max(0.1, bb.max.y - bb.min.y), v = new THREE.Vector3(), nm = new THREE.Vector3(), nmat = new THREE.Matrix3();
+  root.traverse(o => { if (!o.isMesh || o.userData.shell || !o.material || o.material.userData.noShade) return; const g = o.geometry, P = g.attributes.position, N = g.attributes.normal; if (!N) return; nmat.getNormalMatrix(o.matrixWorld);
+    const col = new Float32Array(P.count * 3); for (let i = 0; i < P.count; i++) { v.fromBufferAttribute(P, i).applyMatrix4(o.matrixWorld); nm.fromBufferAttribute(N, i).applyMatrix3(nmat).normalize();
+      const low = (v.y - bb.min.y) / H, under = Math.max(0, -nm.y), dirt = hash3(Math.floor(v.x * 40), Math.floor(v.y * 40), Math.floor(v.z * 40)) * 0.06;
+      let c = (1 - under * 0.38) * (0.84 + 0.16 * Math.min(1, low * 1.6)) - dirt; c = Math.max(0.25, Math.min(1, c)); col[i * 3] = c; col[i * 3 + 1] = c * 0.97; col[i * 3 + 2] = c * 0.93; }
+    if (o.geometry.userData.shared !== false) { o.geometry = o.geometry === g ? g.clone() : o.geometry; }
+    o.geometry.setAttribute("color", new THREE.BufferAttribute(col, 3)); o.material.vertexColors = true; o.material.needsUpdate = true; });
+}
 const MATC = new WeakMap();
 function realify(root) {
   const W = wearSet();
   root.traverse(o => { if (!o.isMesh || o.userData.shell) return;
     if (!o.morphTargetInfluences && !o.isSkinnedMesh && !(o.material && o.material.userData && o.material.userData.furLen) && o.geometry.attributes.position.count < 4000) o.geometry = smoothGeo(o.geometry);
-    const m = o.material; if (!m || Array.isArray(m) || MATC.has(m)) return; MATC.set(m, 1);
+    const m = o.material; if (!m || Array.isArray(m)) return;
     const glowy = m.emissive && m.emissiveIntensity > 0.5 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05;
+    if (glowy || m.transparent) m.userData.noShade = true;
+    { o.geometry.computeBoundingSphere(); const R = o.geometry.boundingSphere.radius * Math.max(o.scale.x, o.scale.y, o.scale.z); const soft = !!(m.userData.furLen || m.sheen);
+      if (!glowy && !m.transparent && R > 0.035 && o.geometry.attributes.position.count > 40 && o.geometry.attributes.normal) sculpt(o, soft ? 0.07 : m.metalness > 0.5 ? 0.012 : 0.028, Math.random() * 100); }
+    if (MATC.has(m)) return; MATC.set(m, 1);
     if (glowy || m.transparent || m.userData.furLen) return;
     if (!m.map) { m.map = W.map; if (!m.roughnessMap) m.roughnessMap = W.rough; if (!m.normalMap) { m.normalMap = W.normal; m.normalScale = new THREE.Vector2(0.25, 0.25); } m.roughness = Math.min(1, (m.roughness ?? 0.5) * 1.15 + 0.05); }
     m.envMapIntensity = m.clearcoat ? 4 : m.metalness > 0.5 ? 3 : 1.6;
@@ -160,7 +185,8 @@ export function furShells(root, layers = 10) {
       mat.onBeforeCompile = sh => { sh.uniforms.uOff = { value: L * h }; sh.uniforms.uDroop = { value: L * h * h * 0.6 };
         sh.vertexShader = "uniform float uOff; uniform float uDroop;\n" + sh.vertexShader.replace("#include <begin_vertex>", "#include <begin_vertex>\ntransformed += normalize(objectNormal) * uOff;")
           .replace("#include <project_vertex>", "vec4 mvPosition = vec4( transformed, 1.0 );\n#ifdef USE_INSTANCING\nmvPosition = instanceMatrix * mvPosition;\n#endif\nvec4 wp = modelMatrix * mvPosition; wp.y -= uDroop; mvPosition = viewMatrix * wp;\ngl_Position = projectionMatrix * mvPosition;"); };
-      mat.customProgramCacheKey = () => "fur2";
+      if (m.geometry.attributes.color) mat.vertexColors = true;
+      mat.customProgramCacheKey = () => "fur2" + (mat.vertexColors ? "c" : "");
       const s = new THREE.Mesh(m.geometry, mat); s.userData.shell = true; s.castShadow = false; s.receiveShadow = true; m.add(s); } }
 }
 
@@ -1778,7 +1804,7 @@ export const ANIMS = ["idle", "look", "walk", "sneak", "run", "attack"];
 // maak een personage met vloeiende overgangen tussen animaties
 export function makeChar(k) {
   const def = CHARS3D[k], b = def.build();
-  realify(b.root); enrich(b.root); furShells(b.root, 12); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
+  realify(b.root); shade(b.root); enrich(b.root); furShells(b.root, 12); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
   c.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   c.update = (t, dt) => { c.dt = dt; for (const a of ANIMS) { const target = c.state === a ? 1 : 0; c.w[a] += (target - c.w[a]) * Math.min(1, dt * 6); } def.anim(c, t, c.state, c.w); };
   return c;
