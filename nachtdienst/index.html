@@ -348,7 +348,7 @@ function drawBoltScreen() { if (!boltScr) return; const c = boltScr.c, g = c.get
   if (S.boltCracked) { g.strokeStyle = "rgba(255,255,255,.75)"; g.lineWidth = 3; const cx = w * 0.72, cy = h * 0.35; for (let i = 0; i < 7; i++) { g.beginPath(); g.moveTo(cx, cy); let x = cx, y = cy; const a = i * 0.9 + 0.3; for (let k = 0; k < 5; k++) { x += Math.cos(a + Math.sin(k * 3 + i) * 0.5) * 34; y += Math.sin(a + Math.cos(k * 2 + i) * 0.5) * 34; g.lineTo(x, y); } g.stroke(); }
     for (let i = 0; i < 5; i++) { g.fillStyle = ["rgba(255,0,80,.35)", "rgba(0,255,200,.3)"][i % 2]; g.fillRect(Math.random() * w, Math.random() * h, rnd(40, 160), rnd(4, 10)); } }
   boltScr.tex.needsUpdate = true; }
-const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], fr: ["???", "dol"], ellT: ["Ellien Brandt (tape) 📼", "ell"], dra: ["Meester Draad", "dol"], jij: ["You", ""] };
+const NAMES = { bolt: ["Bolt", ""], ell: ["Ellien Brandt 📻", "ell"], dol: ["Dolly", "dol"], dolEN: ["Dolly", "dol"], fr: ["???", "dol"], ellT: ["Ellien Brandt (tape) 📼", "ell"], dra: ["Meester Draad", "dol"], jij: ["You", ""], muis: ["Mr. Muizel", "mui"] };
 let sayQ = Promise.resolve(), sayId = 0;
 function vhash(s) { let h = 0x811c9dc5; for (const ch of s) { h ^= ch.codePointAt(0); h = Math.imul(h, 0x01000193) >>> 0; } return h.toString(16).padStart(8, "0"); }
 let VLIST = null; const VBUF = new Map(); let curVoice = null;
@@ -1272,15 +1272,15 @@ function inside(v) { const r = roomAt(v.x, v.z); return !!r; }
 function faceTo(st) { const dx = P.p.x - st.h.position.x, dz = P.p.z - st.h.position.z; st.h.rotation.set(0, Math.atan2(dx, dz), 0); }
 const SCARES = {
   async bang() { sfx("crash"); sfx("slam"); P.shake = 1.4; S.flickerAll = 1.6; await sleep(500); sfx("groan"); await sleep(1200); },
-  async lights() { const st = stalker(); S.blackout = true; const fl = S.flashOn; S.flashOn = false; sfx("zap"); sfx("thump"); await sleep(900); breath(P.p.clone().addScaledVector(fwd(), 1)); await sleep(1500);
+  async lights() { const st = stalker(); S.blackout = true; const fl = S.flashOn; S.flashOn = false; sfx("zap"); sfx("thump"); await sleep(900); breath(P.p.clone().addScaledVector(fwd(), 1)); say("muis", "Found you."); await sleep(1700);
     const p = P.p.clone().addScaledVector(fwd(), 1.25); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "attack"; st.h.visible = true; S.flashOn = true; await sleep(180); await faceLunge(); st.h.visible = false; S.flashOn = fl || true; S.blackout = false; },
   async runby() { const st = stalker(), f = fwd(), r = rgt(), a = P.p.clone().addScaledVector(f, 6).addScaledVector(r, -5), b = P.p.clone().addScaledVector(f, 6).addScaledVector(r, 5);
     if (!inside(a) || !inside(b) || !inside(P.p.clone().addScaledVector(f, 6))) return SCARES.bang();
     st.h.position.set(a.x, 0, a.z); st.h.rotation.set(0, Math.atan2(b.x - a.x, b.z - a.z), 0); st.state = "run"; st.h.visible = true; sfxAt("thump", st.h.position, 20); sfx("sting");
-    for (let t = 0; t <= 1; t += 0.06) { st.h.position.lerpVectors(a, b, t); await sleep(45); } st.h.visible = false; sfxAt("slam", b, 20); await sleep(400); say("jij", "What... what was THAT?!"); },
-  async behind() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), -1.5); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; breath(p); LN.behind = { t: 0, yaw: P.yaw }; },
-  async stare() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), 9); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; sfx("musicnote"); LN.stare = { t: 0, seen: 0 }; },
-  async whisper() { const side = Math.random() < 0.5 ? -1 : 1; breath(P.p.clone().addScaledVector(rgt(), side * 1.2)); await sleep(1500); say("jij", side < 0 ? "Somebody whispered my name. On my left." : "Something just breathed in my ear..."); sfx("laugh"); await sleep(800); }
+    for (let t = 0; t <= 1; t += 0.06) { st.h.position.lerpVectors(a, b, t); await sleep(45); } st.h.visible = false; sfxAt("slam", b, 20); await sleep(400); say("muis", "Hee hee hee hee..."); say("jij", "What... what was THAT?!"); },
+  async behind() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), -1.5); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; breath(p); say("muis", "Don't... turn... around."); LN.behind = { t: 0, yaw: P.yaw }; },
+  async stare() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), 9); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; sfx("musicnote"); LN.stare = { t: 0, seen: 0 }; setTimeout(() => { if (LN.stare) say("muis", "I see you, new worker."); }, 1200); },
+  async whisper() { const side = Math.random() < 0.5 ? -1 : 1; breath(P.p.clone().addScaledVector(rgt(), side * 1.2)); say("muis", "Come play with me..."); await sleep(2600); say("jij", side < 0 ? "Somebody whispered my name. On my left." : "Something just breathed in my ear..."); sfx("laugh"); await sleep(800); }
 };
 async function runScare(k) { LN.busy = true; try { await SCARES[k](); } catch (e) { } if (k !== "behind" && k !== "stare") LN.busy = false; }
 function longTick(dt) {
@@ -1302,10 +1302,10 @@ function longTick(dt) {
 const PARTS = { 2: ["PART 2", "TEETH & ASHES", "The lift drops. Somewhere below, something is counting teeth..."], 3: ["PART 3", "THE BASEMENT", "The lift falls even deeper. Nobody comes back from the basement."] };
 const fmtT = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 async function longNext(n) { S.playing = false; chaseOn = false; try { musicBox(false); buzzLevel(0); } catch (e) { } hud(false); LNS.part = n; lnSave(LNS);
-  fade(1); await sleep(1200); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${PARTS[n][0]} · ${PARTS[n][1]}</small></h1><p>${PARTS[n][2]}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnGo">▶ Keep going</button>`; e.classList.remove("hidden"); fade(0);
-  await sleep(1400); audioInit(); await faceLunge();
+  fade(1); await sleep(1200); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${PARTS[n][0]} · ${PARTS[n][1]}</small></h1><p>${PARTS[n][2]}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnGo">▶ Keep going</button>`; e.classList.remove("hidden"); fade(0); $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; };
+  await sleep(900); audioInit(); say("muis", "The night shift... never ends."); await sleep(2600); await faceLunge();
   $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; }; }
-async function longEnd() { S.playing = false; chaseOn = false; hud(false); fade(1); await sleep(1500); await faceLunge(); LNS.part = 1; const done = { ...LNS }; lnSave({ t: 0, scares: 0, part: 1 });
+async function longEnd() { S.playing = false; chaseOn = false; hud(false); fade(1); await sleep(1200); say("muis", "See you... at the delivery."); await sleep(2800); await faceLunge(); LNS.part = 1; const done = { ...LNS }; lnSave({ t: 0, scares: 0, part: 1 });
   const e = $("start"); e.innerHTML = `<h1>THE LONG NIGHT<br>SURVIVED<small>TOYLIFE.CO</small></h1><p>Chapter 1, 2 and 3 in one night. The sun comes up over the factory. But in the back of the delivery truck, two black eyes open...</p><p style="color:#f3c969">🌙 Total time: ${fmtT(done.t)} · 😱 ${done.scares || 0} jumpscares</p><button class="btn" type="button" onclick="location.href='?'">↻ Back to menu</button>`; e.classList.remove("hidden"); fade(0); }
 
 // ================= start =================
