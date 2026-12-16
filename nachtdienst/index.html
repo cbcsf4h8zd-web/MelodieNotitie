@@ -156,6 +156,7 @@ function room(name, x0, x1, z0, z1, h, o) {
   const fl = new THREE.Mesh(uvPlane(x1 - x0, z1 - z0, o.ft || 3, o.ft || 3), o.floor); fl.rotation.x = -Math.PI / 2; fl.position.set((x0 + x1) / 2, 0, (z0 + z1) / 2); fl.receiveShadow = true; scene.add(fl);
   const ce = new THREE.Mesh(uvPlane(x1 - x0, z1 - z0, 3, 3), o.ceil || std("ceil", { color: "#1b1a1c", roughness: 1 })); ce.rotation.x = Math.PI / 2; ce.position.set((x0 + x1) / 2, h, (z0 + z1) / 2); scene.add(ce);
   const D = o.doors || {};
+  for (const d of D.n || []) GAPS.push([d.at, z0]); for (const d of D.s || []) GAPS.push([d.at, z1]); for (const d of D.w || []) GAPS.push([x0, d.at]); for (const d of D.e || []) GAPS.push([x1, d.at]);
   side("x", z0, x0, x1, h, o.wall, D.n || [], 1); side("x", z1, x0, x1, h, o.wall, D.s || [], -1);
   side("z", x0, z0, z1, h, o.wall, D.w || [], 1); side("z", x1, z0, z1, h, o.wall, D.e || [], -1);
   if (o.beams) for (let x = x0 + 2; x < x1 - 1; x += o.beams) box(0.25, 0.35, z1 - z0, std("beam", { color: "#2a2622", roughness: 0.8, metalness: 0.3 }), x, h - 0.18, (z0 + z1) / 2, scene, false);
@@ -1199,6 +1200,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
   if (CH.bolt) CH.bolt.update(tt, dt);
   if (CHAP && CHAP.tick) CHAP.tick(dt);
   if (LONG) longTick(dt);
+  perfGuard(dt);
   updDust(dt); ambient(dt); heart(dt, S.danger || 0);
   for (const L of lamps) if (L.cone) { L.cone.visible = L.cur > 0.3; L.cone.material.opacity = 0.045 * L.cur; }
   // ---- interactie-knop ----
@@ -1308,6 +1310,82 @@ async function longNext(n) { S.playing = false; chaseOn = false; try { musicBox(
 async function longEnd() { S.playing = false; chaseOn = false; hud(false); fade(1); await sleep(1200); say("muis", "See you... at the delivery."); await sleep(2800); await faceLunge(); LNS.part = 1; const done = { ...LNS }; lnSave({ t: 0, scares: 0, part: 1 });
   const e = $("start"); e.innerHTML = `<h1>THE LONG NIGHT<br>SURVIVED<small>TOYLIFE.CO</small></h1><p>Chapter 1, 2 and 3 in one night. The sun comes up over the factory. But in the back of the delivery truck, two black eyes open...</p><p style="color:#f3c969">🌙 Total time: ${fmtT(done.t)} · 😱 ${done.scares || 0} jumpscares</p><button class="btn" type="button" onclick="location.href='?'">↻ Back to menu</button>`; e.classList.remove("hidden"); fade(0); }
 
+// ================= aankleding: kisten, dozen, vaten, posters, rommel en contactschaduwen in alle kamers =================
+const GAPS = [];
+const DRESS = (() => {
+  const crate = T(256, 256, (g, w, h) => { g.fillStyle = "#6b4a2b"; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 42) { g.fillStyle = `hsl(28,${rnd(30, 42)}%,${rnd(22, 32)}%)`; g.fillRect(0, y + 2, w, 40); g.fillStyle = "rgba(0,0,0,.45)"; g.fillRect(0, y, w, 3); }
+    g.fillStyle = "#4a321c"; g.fillRect(0, 0, w, 22); g.fillRect(0, h - 22, w, 22); g.fillRect(0, 0, 22, h); g.fillRect(w - 22, 0, 22, h);
+    g.save(); g.translate(w / 2, h / 2); g.rotate(Math.PI / 4); g.fillRect(-w * 0.7, -10, w * 1.4, 20); g.restore();
+    g.fillStyle = "rgba(20,10,5,.75)"; g.font = "bold 30px monospace"; g.textAlign = "center"; g.fillText("TOYLIFE.CO", w / 2, h / 2 - 18); g.font = "bold 18px monospace"; g.fillText("FRAGILE · DO NOT OPEN", w / 2, h / 2 + 26);
+    grain(g, w, h, 30); stains(g, w, h, 8, 0.4); });
+  const card = T(256, 256, (g, w, h) => { g.fillStyle = "#a57a4a"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.08)"; for (let x = 0; x < w; x += 6) g.fillRect(x, 0, 2, h);
+    g.fillStyle = "rgba(200,180,130,.75)"; g.fillRect(w / 2 - 22, 0, 44, h); g.fillStyle = "rgba(40,25,10,.8)"; g.font = "bold 24px sans-serif"; g.textAlign = "center"; g.fillText("⬆ THIS SIDE UP", w / 2, 50); g.font = "bold 20px sans-serif"; g.fillText("TEDDY PARTS ×48", w / 2, h - 40);
+    stains(g, w, h, 6, 0.35, "60,35,15"); grain(g, w, h, 22); });
+  const barrel = T(256, 256, (g, w, h) => { g.fillStyle = "#7a1f18"; g.fillRect(0, 0, w, h); g.fillStyle = "rgba(0,0,0,.35)"; for (const y of [30, 128, 226]) g.fillRect(0, y - 6, w, 12);
+    for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(${rnd(80, 130)},${rnd(40, 60)},20,${rnd(0.2, 0.6)})`; const x = rnd(0, w), y = rnd(0, h); g.fillRect(x, y, rnd(2, 6), rnd(8, 60)); }
+    g.fillStyle = "#f2c230"; g.beginPath(); g.moveTo(w / 2, 70); g.lineTo(w / 2 + 34, 120); g.lineTo(w / 2 - 34, 120); g.fill(); g.fillStyle = "#111"; g.font = "bold 34px sans-serif"; g.textAlign = "center"; g.fillText("!", w / 2, 115); grain(g, w, h, 28); });
+  const paper = T(128, 160, (g, w, h) => { g.fillStyle = "#e6dfcc"; g.fillRect(0, 0, w, h); g.strokeStyle = "rgba(60,60,90,.35)"; for (let y = 22; y < h; y += 12) { g.beginPath(); g.moveTo(10, y); g.lineTo(w - rnd(10, 40), y); g.stroke(); } stains(g, w, h, 3, 0.3); });
+  const posters = [
+    textTex([{ t: "SMILE!", f: "bold 120px Georgia", c: "#f3c969" }, { t: "Every toy needs a friend.", f: "italic 52px Georgia", c: "#f3e9d2" }, { t: "— TOYLIFE.CO", f: "bold 40px Georgia", c: "#d7263d" }], { w: 512, h: 700, bg: "#3a0d12", border: "#f3c969" }),
+    textTex([{ t: "SAFETY FIRST", f: "bold 70px sans-serif", c: "#111" }, { t: "DAYS WITHOUT", f: "bold 56px sans-serif", c: "#111" }, { t: "AN ACCIDENT:", f: "bold 56px sans-serif", c: "#111" }, { t: "0", f: "bold 170px sans-serif", c: "#b3121b" }], { w: 512, h: 700, bg: "#f2c230", border: "#111" }),
+    textTex([{ t: "MISSING", f: "bold 110px Georgia", c: "#b3121b" }, { t: "Night guard", f: "60px Georgia", c: "#222" }, { t: "Last seen: Hall C", f: "44px Georgia", c: "#222" }, { t: "DON'T GO ALONE", f: "bold 50px Georgia", c: "#111" }], { w: 512, h: 700, bg: "#e8e0c8", border: "#555" }),
+    textTex([{ t: "EMPLOYEE", f: "bold 76px Georgia", c: "#f3e9d2" }, { t: "OF THE MONTH", f: "bold 64px Georgia", c: "#f3e9d2" }, { t: "☻", f: "220px serif", c: "#888" }, { t: "(face scratched out)", f: "italic 34px Georgia", c: "#d7263d" }], { w: 512, h: 700, bg: "#1d2a3a", border: "#c9a227" }),
+    textTex([{ t: "THEY ARE", f: "bold 90px Georgia", c: "#b3121b" }, { t: "LISTENING", f: "bold 100px Georgia", c: "#b3121b" }, { t: "keep quiet · keep working", f: "italic 40px Georgia", c: "#ccc" }], { w: 512, h: 700, bg: "#0c0c0c", border: "#b3121b" })];
+  for (const t of [crate, card, barrel]) t.repeat.set(1, 1);
+  const M = { crate: enhance(new THREE.MeshStandardMaterial({ map: crate, roughness: 0.85 }), 3), card: enhance(new THREE.MeshStandardMaterial({ map: card, roughness: 0.95 }), 2), barrel: enhance(new THREE.MeshStandardMaterial({ map: barrel, roughness: 0.55, metalness: 0.45 }), 2),
+    paper: new THREE.MeshStandardMaterial({ map: paper, roughness: 1, side: THREE.DoubleSide }), pallet: std("pallet", { color: "#7a5a36", roughness: 0.9 }), sack: std("sack", { color: "#a89a74", roughness: 1 }), metal: std("dmetal", { color: "#5a5f63", roughness: 0.45, metalness: 0.8 }),
+    bag: std("tbag", { color: "#0d0d0f", roughness: 0.25, metalness: 0.1 }), cable: std("cable", { color: "#111", roughness: 0.5 }), bucket: std("bucket", { color: "#d1b21a", roughness: 0.4 }), porc: std("porc2", { color: "#e7ddd0", roughness: 0.35 }), pipe: std("pipe2", { color: "#3d4246", roughness: 0.4, metalness: 0.85 }),
+    blob: new THREE.MeshBasicMaterial({ map: T(128, 128, (g, w, h) => { const gr = g.createRadialGradient(w / 2, h / 2, 4, w / 2, h / 2, w / 2); gr.addColorStop(0, "rgba(0,0,0,.75)"); gr.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gr; g.fillRect(0, 0, w, h); }), transparent: true, depthWrite: false }) };
+  const posterM = posters.map(t => enhance(new THREE.MeshStandardMaterial({ map: t, roughness: 0.8 }), 1.5));
+  const G = { box: new THREE.BoxGeometry(1, 1, 1), cyl: new THREE.CylinderGeometry(0.5, 0.5, 1, 18), blob: new THREE.PlaneGeometry(1, 1), paper: new THREE.PlaneGeometry(0.21, 0.28), poster: new THREE.PlaneGeometry(0.7, 0.96), sph: new THREE.SphereGeometry(0.5, 14, 10) };
+  return { M, G, posterM };
+})();
+function dressBlob(x, z, sx, sz) { const b = new THREE.Mesh(DRESS.G.blob, DRESS.M.blob); b.rotation.x = -Math.PI / 2; b.scale.set(sx, sz, 1); b.position.set(x, 0.008, z); scene.add(b); }
+function dMesh(geo, mat, sx, sy, sz, x, y, z, ry = 0, cast = true) { const m = new THREE.Mesh(geo, mat); m.scale.set(sx, sy, sz); m.position.set(x, y, z); m.rotation.y = ry; m.castShadow = cast; m.receiveShadow = true; scene.add(m); return m; }
+const PROPS = {
+  crates(x, z, ry, big) { const s = rnd(0.55, 0.75); dMesh(DRESS.G.box, DRESS.M.crate, s, s, s, x, s / 2, z, ry); if (Math.random() < 0.6) { const s2 = s * rnd(0.7, 0.95); dMesh(DRESS.G.box, DRESS.M.crate, s2, s2, s2, x + rnd(-0.05, 0.05), s + s2 / 2, z + rnd(-0.05, 0.05), ry + rnd(-0.4, 0.4)); } if (big && Math.random() < 0.5) { const s3 = rnd(0.45, 0.6); dMesh(DRESS.G.box, DRESS.M.crate, s3, s3, s3, x + Math.cos(ry) * (s / 2 + s3 / 2 + 0.05), s3 / 2, z - Math.sin(ry) * (s / 2 + s3 / 2 + 0.05), ry + 0.3); } dressBlob(x, z, s * 2.2, s * 2.2); return s * 0.6 + 0.1; },
+  boxes(x, z, ry) { const n = 2 + ((Math.random() * 3) | 0); let y = 0; for (let i = 0; i < n; i++) { const w = rnd(0.35, 0.55), h = rnd(0.25, 0.4), d = rnd(0.3, 0.45); dMesh(DRESS.G.box, DRESS.M.card, w, h, d, x + rnd(-0.08, 0.08), y + h / 2, z + rnd(-0.08, 0.08), ry + rnd(-0.5, 0.5)); y += h; if (y > 1.1) break; } if (Math.random() < 0.5) { const m = dMesh(DRESS.G.box, DRESS.M.card, 0.45, 0.3, 0.38, x + rnd(0.4, 0.6), 0.19, z + rnd(-0.3, 0.3), 0); m.rotation.z = 1.2; } dressBlob(x, z, 1.3, 1.3); return 0.4; },
+  barrels(x, z, ry) { const n = 1 + ((Math.random() * 3) | 0); for (let i = 0; i < n; i++) { const a = i * 2.1 + ry, dx = n > 1 ? Math.cos(a) * 0.36 : 0, dz = n > 1 ? Math.sin(a) * 0.36 : 0; const m = dMesh(DRESS.G.cyl, DRESS.M.barrel, 0.56, 0.86, 0.56, x + dx, 0.43, z + dz, rnd(0, 6)); if (i === 2 && Math.random() < 0.5) { m.rotation.z = Math.PI / 2; m.position.y = 0.28; } } dressBlob(x, z, 1.6, 1.6); return n > 1 ? 0.65 : 0.35; },
+  pallet(x, z, ry) { dMesh(DRESS.G.box, DRESS.M.pallet, 1.0, 0.13, 0.8, x, 0.065, z, ry); for (let i = 0; i < 3; i++) { const m = dMesh(DRESS.G.sph, DRESS.M.sack, 0.42, 0.22, 0.6, x + (i - 1) * 0.3, 0.22 + (i === 1 ? 0.12 : 0), z, ry + rnd(-0.2, 0.2)); } dressBlob(x, z, 1.5, 1.2); return 0.55; },
+  bags(x, z) { for (let i = 0; i < 2 + ((Math.random() * 2) | 0); i++) { dMesh(DRESS.G.sph, DRESS.M.bag, rnd(0.4, 0.55), rnd(0.35, 0.5), rnd(0.4, 0.55), x + rnd(-0.25, 0.25), 0.18, z + rnd(-0.25, 0.25), rnd(0, 6)); } dressBlob(x, z, 1.2, 1.2); return 0; },
+  bucket(x, z) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.13, 0.3, 16, 1, true), DRESS.M.bucket); b.position.set(x, 0.15, z); b.castShadow = true; scene.add(b); const st = dMesh(DRESS.G.cyl, DRESS.M.pallet, 0.03, 1.3, 0.03, x + 0.05, 0.6, z, 0); st.rotation.z = 0.25; dressBlob(x, z, 0.6, 0.6); return 0; },
+  toys(x, z) { for (let i = 0; i < 3 + ((Math.random() * 4) | 0); i++) toy(x + rnd(-0.4, 0.4), 0, z + rnd(-0.4, 0.4)); return 0; },
+  heads(x, z) { for (let i = 0; i < 2 + ((Math.random() * 3) | 0); i++) { const r = rnd(0.08, 0.13), m = dMesh(DRESS.G.sph, DRESS.M.porc, r * 2, r * 2.2, r * 2, x + rnd(-0.35, 0.35), r, z + rnd(-0.35, 0.35), rnd(0, 6)); m.rotation.z = rnd(-1.4, 1.4); } return 0; },
+  papers(x, z) { for (let i = 0; i < 4 + ((Math.random() * 6) | 0); i++) { const m = new THREE.Mesh(DRESS.G.paper, DRESS.M.paper); m.rotation.set(-Math.PI / 2, 0, rnd(0, 6)); m.position.set(x + rnd(-0.7, 0.7), 0.004 + i * 0.0006, z + rnd(-0.7, 0.7)); m.receiveShadow = true; scene.add(m); } return 0; },
+  cable(x, z, ry) { const pts = []; for (let i = 0; i < 8; i++) pts.push(new V3(x + Math.cos(ry) * (i - 4) * 0.35 + rnd(-0.12, 0.12), 0.02, z - Math.sin(ry) * (i - 4) * 0.35 + rnd(-0.12, 0.12))); const m = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 40, 0.018, 6), DRESS.M.cable); m.receiveShadow = true; scene.add(m); return 0; }
+};
+function dressRooms() {
+  const big = ["crates", "crates", "boxes", "boxes", "barrels", "pallet", "bags"], small = ["toys", "heads", "papers", "cable", "bucket", "papers", "toys"];
+  const near = (x, z, d) => GAPS.some(g => Math.hypot(g[0] - x, g[1] - z) < d) || doors.some(o => Math.hypot(o.x - x, o.z - z) < d) || acts.some(a => Math.hypot(a.p.x - x, a.p.z - z) < d * 0.85);
+  const hitsSolid = (x, z, r) => solids.some(b => b.on && x + r > b.x0 && x - r < b.x1 && z + r > b.z0 && z - r < b.z1);
+  let n = 0;
+  for (const r of rooms) {
+    const W = r.x1 - r.x0, D = r.z1 - r.z0; if (W < 2.2 || D < 2.2) continue; const roomy = Math.min(W, D) >= 4.5; let cnt = 0, posters = 0;
+    const walls = [["n", r.x0, r.x1, r.z0, 1], ["s", r.x0, r.x1, r.z1, -1], ["w", r.z0, r.z1, r.x0, 1], ["e", r.z0, r.z1, r.x1, -1]];
+    for (const [side, a, b, fixed, nrm] of walls) {
+      for (let u = a + 0.9; u < b - 0.9 && cnt < 12; u += rnd(1.4, 2.4)) {
+        const inset = rnd(0.45, 0.6), x = side === "n" || side === "s" ? u : fixed + nrm * inset, z = side === "n" || side === "s" ? fixed + nrm * inset : u, ry = side === "n" || side === "s" ? rnd(-0.3, 0.3) : Math.PI / 2 + rnd(-0.3, 0.3);
+        if (near(x, z, 1.9)) continue;
+        // posters op de muur
+        if (posters < 2 && Math.random() < 0.22) { const wx = side === "n" || side === "s" ? u : fixed + nrm * 0.02, wz = side === "n" || side === "s" ? fixed + nrm * 0.02 : u; const p = new THREE.Mesh(DRESS.G.poster, DRESS.posterM[(Math.random() * DRESS.posterM.length) | 0]); p.position.set(wx, rnd(1.45, 1.7), wz); p.rotation.y = side === "n" ? 0 : side === "s" ? Math.PI : side === "w" ? Math.PI / 2 : -Math.PI / 2; p.rotation.z = rnd(-0.06, 0.06); p.receiveShadow = true; scene.add(p); posters++; }
+        if (Math.random() > 0.62) continue;
+        const useBig = roomy && Math.random() < 0.6, kind = useBig ? big[(Math.random() * big.length) | 0] : small[(Math.random() * small.length) | 0];
+        if (useBig && hitsSolid(x, z, 0.75)) continue;
+        const rad = PROPS[kind](x, z, ry, roomy); if (rad > 0) addSolid(x - rad, x + rad, z - rad, z + rad); cnt++; n++;
+      }
+    }
+    // rommel midden in grote kamers (alleen plat spul, nooit in de weg)
+    if (roomy) for (let i = 0; i < 2; i++) { const x = rnd(r.x0 + 1.2, r.x1 - 1.2), z = rnd(r.z0 + 1.2, r.z1 - 1.2); if (!near(x, z, 1.4)) PROPS[Math.random() < 0.6 ? "papers" : "cable"](x, z, rnd(0, 6)); }
+    // leidingen langs het plafond
+    if (roomy && Math.random() < 0.55) { const y = 2.75, horiz = W > D; const m = new THREE.Mesh(DRESS.G.cyl, DRESS.M.pipe); if (horiz) { m.scale.set(0.12, W, 0.12); m.rotation.z = Math.PI / 2; m.position.set((r.x0 + r.x1) / 2, y, r.z0 + 0.25); } else { m.scale.set(0.12, D, 0.12); m.rotation.x = Math.PI / 2; m.position.set(r.x0 + 0.25, y, (r.z0 + r.z1) / 2); } m.castShadow = true; scene.add(m); }
+  }
+  return n;
+}
+// lampschaduw: de dichtstbijzijnde lamp werpt ook echte schaduwen (zakt vanzelf terug als de telefoon het niet trekt)
+let LAMPSH = true, slowT = 0;
+POOL[0].castShadow = true; POOL[0].shadow.mapSize.set(512, 512); POOL[0].shadow.bias = -0.004; POOL[0].shadow.camera.near = 0.3; POOL[0].shadow.camera.far = 12;
+function perfGuard(dt) { if (!LAMPSH) return; if (dt > 1 / 26) slowT += dt; else slowT = Math.max(0, slowT - dt * 0.5); if (slowT > 4) { LAMPSH = false; POOL[0].castShadow = false; scene.traverse(o => { if (o.material) o.material.needsUpdate = true; }); } }
+
 // ================= start =================
 let CHAP = null, CHN = 1;
 const CH1 = { build() { buildWorld(); buildChars(); setupStory(); }, tick: tick1, async start() { P.p.set(0, 0, -0.9); P.yaw = 0; sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "The doors slam shut behind me. Great. First night."); obj("Look around the entrance", "The shop is on the left"); } };
@@ -1315,7 +1393,7 @@ async function boot() { requestAnimationFrame(frame); $("go").disabled = false; 
   if (LONG) { const n = +((location.search.match(/ch=(\d)/) || [0, 1])[1]); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${n > 1 ? PARTS[n][0] + " · " + PARTS[n][1] : "PART 1 · THE FACTORY"}</small></h1><p>${n > 1 ? PARTS[n][2] : "Your first night shift. It is going to be a long one."}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t || 0)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnC">▶ Continue</button><button class="btn alt" type="button" onclick="location.href='?'">Menu</button>`; $("lnC").onclick = () => startChapter(n); return; }
   if (/ch=2/.test(location.search)) $("go2").classList.remove("alt"); if (/ch=3/.test(location.search)) $("go3").classList.remove("alt"); }
 async function startChapter(n) { audioInit(); try { if (voicesOn && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) { }
-  CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; for (const id of ["go", "go2", "go3", "goL", "lnC"]) if ($(id)) $(id).disabled = true; if ($("go")) $("go").textContent = "Loading…"; if ($("lnC")) $("lnC").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
+  CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; for (const id of ["go", "go2", "go3", "goL", "lnC"]) if ($(id)) $(id).disabled = true; if ($("go")) $("go").textContent = "Loading…"; if ($("lnC")) $("lnC").textContent = "Loading…"; await sleep(60); CHAP.build(); try { dressRooms(); } catch (e) { console.warn(e); } prefetchVoices(n); S.ready = true;
   $("start").classList.add("hidden"); S.playing = true; hud(true); $("joyHint").classList.remove("hidden"); await CHAP.start(); }
 $("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); };
 $("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textContent = out.join("\n"); audioInit(); out.push("webaudio: " + (AC ? AC.state : "none")); tone("triangle", 660, 660, 0.3, 0.2); show();
@@ -1325,7 +1403,7 @@ $("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textCont
 $("goL").onclick = () => { LONG = true; LNS = { t: 0, scares: 0, part: 1 }; lnSave(LNS); history.replaceState(null, "", "?long=1&ch=1"); startChapter(1); }; $("go").onclick = () => { LONG = false; startChapter(1); }; $("go2").onclick = () => startChapter(2); $("go3").onclick = () => startChapter(3);
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
-window.__g = { get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
+window.__g = { rooms, get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
 window.__ln = () => ({ runScare, LN, S, P, endScreen, endScreen2, endScreen3, get LNS() { return LNS; } });
 boot();
 </script>
