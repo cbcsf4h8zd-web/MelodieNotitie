@@ -122,6 +122,35 @@ let STRANDS = null;
 function strands() { if (STRANDS) return STRANDS; const N = 512, cl = fbm(N, 24, 2), c = toCanvas(N, d => { for (let i = 0; i < N * N; i++) { // haarlengte per pixel; in plukjes gegroepeerd
     const v = Math.min(1, Math.pow(Math.random(), 0.55) * (0.55 + 0.7 * cl[i])) * 255; d[i * 4] = d[i * 4 + 1] = d[i * 4 + 2] = v; d[i * 4 + 3] = 255; } });
   STRANDS = new THREE.CanvasTexture(c); STRANDS.wrapS = STRANDS.wrapT = THREE.RepeatWrapping; STRANDS.repeat.set(10, 10); STRANDS.magFilter = THREE.NearestFilter; STRANDS.minFilter = THREE.NearestFilter; STRANDS.generateMipmaps = false; return STRANDS; }
+
+/* ============ realisme-pass: gladdere vormen, slijtage op kale materialen, glans en vuil ============ */
+function wearSet() { const N = 512, n1 = fbm(N, 4, 5), n2 = fbm(N, 14, 3), st = fbm(N, 3, 4), sc = new Float32Array(N * N);
+  for (let k = 0; k < 70; k++) { let x = Math.random() * N, y = Math.random() * N; const a = Math.random() * 6.28, L = 10 + Math.random() * 70; for (let s = 0; s < L; s++) { sc[(((y | 0) % N + N) % N) * N + (((x | 0) % N + N) % N)] = 1; x += Math.cos(a); y += Math.sin(a); } }
+  return pbrSet("wear", N, 2, (x, y, i, o) => { const stain = Math.max(0, st[i] - 0.58) * 2.4, grime = Math.max(0, n1[i] - 0.62) * 1.6, k = 255 * (0.9 + 0.1 * n2[i]) * (1 - stain * 0.45) * (1 - grime * 0.3);
+    o[0] = k * (1 - stain * 0.05); o[1] = k * (1 - stain * 0.12); o[2] = k * (1 - stain * 0.2); o[3] = 0.6 + 0.2 * n2[i] - sc[i] * 0.4; o[4] = 0.45 + 0.35 * n1[i] + stain * 0.3 + sc[i] * 0.2; o[5] = 0; }, 2.2); }
+const SEG = { SphereGeometry: g => { const p = g.parameters; return new THREE.SphereGeometry(p.radius, Math.min(64, Math.max(p.widthSegments, 32)), Math.min(48, Math.max(p.heightSegments, 22)), p.phiStart, p.phiLength, p.thetaStart, p.thetaLength); },
+  CylinderGeometry: g => { const p = g.parameters; return new THREE.CylinderGeometry(p.radiusTop, p.radiusBottom, p.height, Math.min(40, Math.max(p.radialSegments, 24)), p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength); },
+  ConeGeometry: g => { const p = g.parameters; return new THREE.ConeGeometry(p.radius, p.height, Math.min(40, Math.max(p.radialSegments, 24)), p.heightSegments, p.openEnded, p.thetaStart, p.thetaLength); },
+  CapsuleGeometry: g => { const p = g.parameters; return new THREE.CapsuleGeometry(p.radius, p.length ?? p.height, Math.max(p.capSegments, 10), Math.min(40, Math.max(p.radialSegments, 28))); },
+  TorusGeometry: g => { const p = g.parameters; return new THREE.TorusGeometry(p.radius, p.tube, Math.max(p.radialSegments, 16), Math.min(80, Math.max(p.tubularSegments, 48)), p.arc); } };
+const GEOC = new WeakMap();
+function smoothGeo(g) { if (GEOC.has(g)) return GEOC.get(g); let out = g; const f = SEG[g.type];
+  if (f && g.parameters) { try { const n = f(g); g.computeBoundingBox(); n.computeBoundingBox(); const a = g.boundingBox, b = n.boundingBox;
+    if (a.min.distanceTo(b.min) < 1e-3 * (1 + a.max.length()) && a.max.distanceTo(b.max) < 1e-3 * (1 + a.max.length()) && n.attributes.position.count > g.attributes.position.count) out = n; else n.dispose(); } catch (e) { } }
+  GEOC.set(g, out); return out; }
+const MATC = new WeakMap();
+function realify(root) {
+  const W = wearSet();
+  root.traverse(o => { if (!o.isMesh || o.userData.shell) return;
+    if (!o.morphTargetInfluences && !o.isSkinnedMesh && !(o.material && o.material.userData && o.material.userData.furLen) && o.geometry.attributes.position.count < 4000) o.geometry = smoothGeo(o.geometry);
+    const m = o.material; if (!m || Array.isArray(m) || MATC.has(m)) return; MATC.set(m, 1);
+    const glowy = m.emissive && m.emissiveIntensity > 0.5 && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05;
+    if (glowy || m.transparent || m.userData.furLen) return;
+    if (!m.map) { m.map = W.map; if (!m.roughnessMap) m.roughnessMap = W.rough; if (!m.normalMap) { m.normalMap = W.normal; m.normalScale = new THREE.Vector2(0.25, 0.25); } m.roughness = Math.min(1, (m.roughness ?? 0.5) * 1.15 + 0.05); }
+    m.envMapIntensity = m.clearcoat ? 4 : m.metalness > 0.5 ? 3 : 1.6;
+    if (m.isMeshPhysicalMaterial && m.clearcoat) m.clearcoatRoughness = Math.max(m.clearcoatRoughness || 0, 0.18);
+    m.needsUpdate = true; });
+}
 export function furShells(root, layers = 10) {
   const list = []; root.traverse(o => { if (o.isMesh && o.material.userData && o.material.userData.furLen && !o.userData.shell) list.push(o); });
   for (const m of list) { const L = m.material.userData.furLen;
@@ -1749,7 +1778,7 @@ export const ANIMS = ["idle", "look", "walk", "sneak", "run", "attack"];
 // maak een personage met vloeiende overgangen tussen animaties
 export function makeChar(k) {
   const def = CHARS3D[k], b = def.build();
-  enrich(b.root); furShells(b.root); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
+  realify(b.root); enrich(b.root); furShells(b.root, 12); const c = { k, labels: b.labels || {}, root: b.root, R: b.R, height: b.height, phase: 0, dt: 0, state: "idle", w: { idle: 1, look: 0, walk: 0, sneak: 0, run: 0, attack: 0 } };
   c.root.traverse(o => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   c.update = (t, dt) => { c.dt = dt; for (const a of ANIMS) { const target = c.state === a ? 1 : 0; c.w[a] += (target - c.w[a]) * Math.min(1, dt * 6); } def.anim(c, t, c.state, c.w); };
   return c;
