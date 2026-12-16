@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Wereldboek">
+<meta name="theme-color" content="#2b1d12">
+<title>Wereldboek</title>
+<meta name="claude:search" content="Wereldboek: verzin je eigen wereld en schrijf er een boek over. Landen met vlag, oorsprong, regering en cultuur; een tijdlijn met ontdekkingen, revoluties, oorlogen en verdragen; helden en leiders; een kaart die per jaar verandert; hoofdstukken die samen een boek vormen. Met een AI-modus die meedenkt en meeschrijft.">
+<style>
+:root{--bg:#f3ead8;--paper:#fbf6ea;--ink:#2b1d12;--dim:#7a6650;--line:#dccbad;--acc:#8b2e1a;--acc2:#b8862b;--card:#fffaf0;--ok:#2f6b3a;--sh:0 2px 10px rgba(60,35,10,.12)}
+@media (prefers-color-scheme:dark){:root{--bg:#17120d;--paper:#211a13;--ink:#f1e6d2;--dim:#b3a084;--line:#3e3226;--acc:#e0714f;--acc2:#e0b050;--card:#2a2118;--ok:#7bc58a;--sh:0 2px 10px rgba(0,0,0,.4)}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Georgia,"Iowan Old Style","Times New Roman",serif;min-height:100%}
+body{padding-bottom:calc(76px + env(safe-area-inset-bottom))}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+h1,h2,h3{font-weight:700;line-height:1.2;margin:0 0 8px}h1{font-size:28px}h2{font-size:22px}h3{font-size:17px;margin-top:14px}
+.top{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line);padding:calc(8px + env(safe-area-inset-top)) 12px 8px;display:flex;gap:8px;align-items:center}
+.top .ttl{flex:1;min-width:0;font-weight:700;font-size:18px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.top .ttl small{display:block;font-weight:400;font-size:12.5px;color:var(--dim)}
+.ib{min-width:44px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);font-size:19px;display:inline-flex;align-items:center;justify-content:center}
+main{max-width:760px;margin:0 auto;padding:12px}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--paper);border-top:1px solid var(--line);display:flex;padding:4px 4px calc(4px + env(safe-area-inset-bottom))}
+nav button{flex:1;border:0;background:none;padding:6px 0;border-radius:10px;font-size:11.5px;color:var(--dim);min-height:52px;display:flex;flex-direction:column;align-items:center;gap:1px}
+nav button i{font-style:normal;font-size:20px}
+nav button.on{color:var(--acc);background:color-mix(in srgb,var(--acc) 10%,transparent);font-weight:700}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:12px;padding:10px 14px;min-height:44px;font-weight:700;box-shadow:var(--sh)}
+.btn.p{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.ai{background:linear-gradient(135deg,#6b3fa0,#b8862b);border:0;color:#fff}
+.btn.sm{padding:6px 10px;min-height:36px;font-size:14px;box-shadow:none}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.row>.grow{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin:10px 0;box-shadow:var(--sh)}
+.list .it{display:flex;gap:12px;align-items:center;padding:10px;border-radius:14px;border:1px solid var(--line);background:var(--card);margin:8px 0;cursor:pointer;width:100%;text-align:left}
+.it .fl{width:54px;height:36px;border-radius:4px;flex:none;box-shadow:0 0 0 1px rgba(0,0,0,.25)}
+.it b{display:block}.it small{color:var(--dim)}
+.dim{color:var(--dim);font-size:14px}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;font-size:12.5px;background:color-mix(in srgb,var(--acc2) 22%,transparent);margin:2px 4px 2px 0}
+.empty{text-align:center;color:var(--dim);padding:28px 10px}
+label.f{display:block;margin:10px 0 4px;font-size:13.5px;color:var(--dim);font-weight:700}
+input.t,select.t,textarea.t{width:100%;border:1px solid var(--line);background:var(--paper);border-radius:10px;padding:10px;min-height:44px}
+textarea.t{min-height:110px;resize:vertical;line-height:1.5}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(20,12,5,.55);display:flex;align-items:flex-end;justify-content:center}
+.sheet .in{background:var(--paper);width:100%;max-width:760px;max-height:94vh;overflow:auto;border-radius:20px 20px 0 0;padding:16px 14px calc(20px + env(safe-area-inset-bottom))}
+.sheet .hd{display:flex;align-items:center;gap:8px;margin-bottom:6px}.sheet .hd h2{flex:1;margin:0}
+.aiRow{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}
+.tl{position:relative;margin-left:14px;border-left:3px solid var(--line);padding-left:16px}
+.tl .ev{position:relative;margin:10px 0;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);cursor:pointer}
+.tl .ev::before{content:"";position:absolute;left:-26px;top:14px;width:14px;height:14px;border-radius:50%;background:var(--c,#999);border:3px solid var(--bg)}
+.tl .yr{font-weight:700;color:var(--acc)}
+.book{background:var(--paper);border:1px solid var(--line);border-radius:6px 16px 16px 6px;box-shadow:var(--sh),inset 8px 0 14px -10px rgba(0,0,0,.35);padding:22px 20px;min-height:60vh}
+.book h1{text-align:center;font-size:30px}.book .sub{text-align:center;color:var(--dim);font-style:italic}
+.book p{text-align:justify;hyphens:auto}
+.book .drop::first-letter{float:left;font-size:3.1em;line-height:.85;padding:4px 6px 0 0;color:var(--acc);font-weight:700}
+.pg{display:flex;gap:8px;align-items:center;justify-content:space-between;margin:12px 0}
+.toc a{display:flex;justify-content:space-between;padding:7px 0;border-bottom:1px dotted var(--line);color:inherit;text-decoration:none;cursor:pointer}
+#mapc{width:100%;border-radius:14px;border:1px solid var(--line);touch-action:none;display:block;background:#7fa7c4}
+.chat{display:flex;flex-direction:column;gap:8px}
+.msg{padding:10px 12px;border-radius:14px;max-width:88%;white-space:pre-wrap}
+.msg.u{align-self:flex-end;background:var(--acc);color:#fff;border-bottom-right-radius:4px}
+.msg.a{align-self:flex-start;background:var(--card);border:1px solid var(--line);border-bottom-left-radius:4px}
+.msg.t{align-self:center;font-size:13px;color:var(--dim);background:none;padding:2px}
+.toast{position:fixed;left:50%;bottom:calc(90px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;z-index:40;max-width:88vw;font-size:15px;box-shadow:var(--sh)}
+.stat{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.stat div{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px;text-align:center}.stat b{display:block;font-size:22px;color:var(--acc)}
+.hidden{display:none!important}
+.swatches{display:flex;gap:6px;flex-wrap:wrap}.swatches button{width:34px;height:34px;border-radius:8px;border:2px solid transparent}.swatches button.on{border-color:var(--ink)}
+.pat{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.pat button{padding:0;border:2px solid transparent;border-radius:6px;background:none}.pat button.on{border-color:var(--acc)}
+.pat svg{width:100%;height:auto;display:block;border-radius:4px}
+@media print{nav,.top,.noprint{display:none!important}body{background:#fff;padding:0}.book{border:0;box-shadow:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<div class="top noprint"><button class="ib" id="bWorlds" aria-label="Werelden">📚</button><div class="ttl" id="ttl">Wereldboek</div><button class="ib" id="bMenu" aria-label="Menu">⋯</button></div>
+<main id="main"></main>
+<nav class="noprint" id="nav">
+  <button data-t="boek"><i>📖</i>Boek</button>
+  <button data-t="landen"><i>🏳️</i>Landen</button>
+  <button data-t="tijd"><i>📜</i>Tijdlijn</button>
+  <button data-t="mensen"><i>👤</i>Personen</button>
+  <button data-t="kaart"><i>🗺️</i>Kaart</button>
+  <button data-t="ai"><i>✨</i>AI</button>
+</nav>
+<script>
+"use strict";
+const $ = s => document.querySelector(s);
+const E = v => String(v ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const hex = c => /^#[0-9a-fA-F]{6}$/.test(c || "") ? c : "#888888";
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+function toast(t) { const d = document.createElement("div"); d.className = "toast"; d.textContent = t; document.body.appendChild(d); setTimeout(() => d.remove(), 2600); }
+
+// ---------- gegevens ----------
+const TYPES = {
+  oorsprong: { n: "Oorsprong", ic: "🌱", c: "#6b8e23" }, stichting: { n: "Stichting", ic: "🏛️", c: "#8b5a2b" }, ontdekking: { n: "Ontdekking", ic: "🧭", c: "#1f6f8b" },
+  uitvinding: { n: "Uitvinding", ic: "💡", c: "#d4a017" }, revolutie: { n: "Revolutie", ic: "✊", c: "#c0392b" }, oorlog: { n: "Oorlog", ic: "⚔️", c: "#7b1e1e" },
+  vrede: { n: "Vredesverdrag", ic: "🕊️", c: "#4a90a4" }, alliantie: { n: "Alliantie", ic: "🤝", c: "#2e7d6b" }, kroning: { n: "Kroning / nieuwe leider", ic: "👑", c: "#a0782a" },
+  ramp: { n: "Ramp", ic: "🌋", c: "#5d4037" }, gouden: { n: "Gouden eeuw", ic: "✨", c: "#c9a227" }, val: { n: "Val van een rijk", ic: "🏚️", c: "#555" },
+  geloof: { n: "Geloof / cultuur", ic: "⛪", c: "#6a4c93" }, handel: { n: "Handel", ic: "⚖️", c: "#2f6b3a" }, overig: { n: "Overig", ic: "📌", c: "#888" }
+};
+const REGERING = ["Koninkrijk", "Keizerrijk", "Republiek", "Democratie", "Dictatuur", "Theocratie", "Stammenbond", "Stadstaat", "Federatie", "Sultanaat", "Kalifaat", "Volksrepubliek", "Oligarchie", "Anarchie", "Technocratie", "Magiërsraad"];
+const COLORS = ["#b3261e", "#1d4e89", "#2e7d32", "#f9a825", "#6a1b9a", "#ef6c00", "#00838f", "#5d4037", "#212121", "#f5f5f5", "#c2185b", "#7cb342", "#0277bd", "#8d6e63", "#fdd835", "#455a64"];
+const PATS = ["effen", "h2", "h3", "v2", "v3", "kruis", "nordic", "diag", "cirkel", "driehoek"];
+const EMBL = ["", "⭐", "☀️", "🌙", "🦅", "🦁", "🐉", "🌲", "⚓", "🗡️", "👑", "🔥", "❄️", "🌊", "⛰️", "🌹", "🐺", "🐻", "🦉", "⚙️", "☘️", "🌾", "🏰", "🛡️"];
+let DB = { worlds: [], cur: null, v: 1 };
+function load() { try { const d = JSON.parse(localStorage.getItem("wereldboek_v1") || "null"); if (d && d.worlds) DB = d; } catch (e) { } }
+let saveT = 0, CDB = null, CUID = null; const dirtyW = new Set();
+function save() { const w = DB.worlds.find(x => x.id === DB.cur); if (w) { w.upd = Date.now(); dirtyW.add(w.id); } clearTimeout(saveT); saveT = setTimeout(async () => { try { localStorage.setItem("wereldboek_v1", JSON.stringify(DB)); } catch (e) { if (!CDB) toast("⚠️ Opslaan lukt niet: geheugen vol. Maak een back-up via ⋯."); }
+  if (CDB && CUID) for (const id of [...dirtyW]) { dirtyW.delete(id); const x = DB.worlds.find(y => y.id === id); try { if (x) await CDB.doc("data/users/" + CUID + "/" + id).set({ json: JSON.stringify(x), upd: x.upd || 0 }); } catch (e) { } } }, 600); }
+async function cloudDel(id) { if (CDB && CUID) try { await CDB.doc("data/users/" + CUID + "/" + id).delete(); } catch (e) { } }
+(async () => { try { if (!(window.claude && claude.use)) return; const [db, us] = await Promise.all([claude.use("db"), claude.use("user")]); if (!db || !us) return; const id = await us.id(); if (!id) return; CDB = db; CUID = id;
+  const snap = await db.collection("data/users/" + id).get(); let ch = 0;
+  for (const d of snap.docs) { try { const x = JSON.parse(d.data().json); const loc = DB.worlds.find(y => y.id === x.id); if (!loc) { DB.worlds.push(x); ch++; } else if ((x.upd || 0) > (loc.upd || 0)) { Object.assign(loc, x); ch++; } } catch (e) { } }
+  for (const x of DB.worlds) if (!snap.docs.some(d => d.id === x.id || d.ref && d.ref.id === x.id)) dirtyW.add(x.id);
+  if (dirtyW.size) save(); if (ch) render(); } catch (e) { } })();
+const W = () => DB.worlds.find(w => w.id === DB.cur) || null;
+function newWorld(naam) { const w = { id: uid(), naam: naam || "Mijn wereld", intro: "", jaartelling: "jaar", schrijver: "", landen: [], gebeurtenissen: [], personen: [], hoofdstukken: [], seed: Math.floor(Math.random() * 1e9), made: Date.now() }; DB.worlds.push(w); DB.cur = w.id; save(); return w; }
+const land = id => (W().landen.find(l => l.id === id));
+const landNm = id => { const l = land(id); return l ? l.naam : "?"; };
+const sortEv = w => w.gebeurtenissen.slice().sort((a, b) => (+a.jaar || 0) - (+b.jaar || 0));
+
+// ---------- vlaggen ----------
+function flagSVG(f, w = 60, h = 40) {
+  f = f || {}; const c = (f.c || ["#b3261e", "#f5f5f5", "#1d4e89"]).map(hex), p = PATS.includes(f.p) ? f.p : "h3";
+  let s = "";
+  if (p === "effen") s = `<rect width="60" height="40" fill="${c[0]}"/>`;
+  if (p === "h2") s = `<rect width="60" height="20" fill="${c[0]}"/><rect y="20" width="60" height="20" fill="${c[1]}"/>`;
+  if (p === "h3") s = `<rect width="60" height="14" fill="${c[0]}"/><rect y="13.3" width="60" height="13.4" fill="${c[1]}"/><rect y="26.6" width="60" height="13.4" fill="${c[2]}"/>`;
+  if (p === "v2") s = `<rect width="30" height="40" fill="${c[0]}"/><rect x="30" width="30" height="40" fill="${c[1]}"/>`;
+  if (p === "v3") s = `<rect width="20" height="40" fill="${c[0]}"/><rect x="20" width="20" height="40" fill="${c[1]}"/><rect x="40" width="20" height="40" fill="${c[2]}"/>`;
+  if (p === "kruis") s = `<rect width="60" height="40" fill="${c[0]}"/><rect x="25" width="10" height="40" fill="${c[1]}"/><rect y="15" width="60" height="10" fill="${c[1]}"/>`;
+  if (p === "nordic") s = `<rect width="60" height="40" fill="${c[0]}"/><rect x="16" width="9" height="40" fill="${c[1]}"/><rect y="15.5" width="60" height="9" fill="${c[1]}"/>`;
+  if (p === "diag") s = `<rect width="60" height="40" fill="${c[0]}"/><polygon points="0,40 60,0 60,40" fill="${c[1]}"/>`;
+  if (p === "cirkel") s = `<rect width="60" height="40" fill="${c[0]}"/><circle cx="30" cy="20" r="11" fill="${c[1]}"/>`;
+  if (p === "driehoek") s = `<rect width="60" height="20" fill="${c[1]}"/><rect y="20" width="60" height="20" fill="${c[2]}"/><polygon points="0,0 26,20 0,40" fill="${c[0]}"/>`;
+  const em = EMBL.includes(f.e) && f.e ? `<text x="${p === "nordic" || p === "driehoek" ? 11 : 30}" y="21" font-size="15" text-anchor="middle" dominant-baseline="central">${f.e}</text>` : "";
+  return `<svg viewBox="0 0 60 40" width="${w}" height="${h}" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">${s}${em}</svg>`;
+}
+const randFlag = () => { const sh = COLORS.slice().sort(() => Math.random() - 0.5); return { p: PATS[(Math.random() * PATS.length) | 0], c: sh.slice(0, 3), e: Math.random() < 0.45 ? EMBL[1 + ((Math.random() * (EMBL.length - 1)) | 0)] : "" }; };
+
+// ---------- AI (Claude) ----------
+let SAMPLE = null, AIok = false;
+(async () => { try { if (window.claude && claude.use) { SAMPLE = await claude.use("sample"); AIok = !!SAMPLE; if (TAB === "ai" || TAB) render(); } } catch (e) { SAMPLE = null; } })();
+function worldBrief(max = 7000) {
+  const w = W(); if (!w) return "";
+  const L = w.landen.map(l => `- ${l.naam} (${l.regering || "?"}${l.hoofdstad ? ", hoofdstad " + l.hoofdstad : ""}${l.leider ? ", leider " + l.leider : ""}${l.opgericht ? ", gesticht in " + l.opgericht : ""}${l.opgeheven ? ", verdwenen in " + l.opgeheven : ""})${l.oorsprong ? ": " + l.oorsprong.slice(0, 220) : ""}`).join("\n");
+  const G = sortEv(w).map(e => `- ${e.jaar}: [${(TYPES[e.type] || TYPES.overig).n}] ${e.titel}${e.landen && e.landen.length ? " (" + e.landen.map(landNm).join(", ") + ")" : ""}${e.tekst ? ": " + e.tekst.slice(0, 160) : ""}`).join("\n");
+  const P = w.personen.map(p => `- ${p.naam}, ${p.rol || ""} uit ${landNm(p.land)} (${p.geboren || "?"}-${p.gestorven || ""})`).join("\n");
+  let s = `Wereld: "${w.naam}". Jaartelling: ${w.jaartelling}.\n${w.intro ? "Over de wereld: " + w.intro.slice(0, 600) + "\n" : ""}LANDEN:\n${L || "(nog geen)"}\nGEBEURTENISSEN:\n${G || "(nog geen)"}\nPERSONEN:\n${P || "(nog geen)"}`;
+  return s.length > max ? s.slice(0, max) + "\n…" : s;
+}
+const STYLE = "Schrijf in levendig, beeldend Nederlands voor een lezer van rond de 12 jaar en ouder, als een geschiedenisboek over een verzonnen wereld. Geen echte bestaande landen of personen. Houd het spannend maar niet gruwelijk.";
+async function aiText(task, el, extra) {
+  if (!SAMPLE) { toast("✨ AI werkt alleen als je de app in Claude opent"); return null; }
+  const prompt = `${STYLE}\n\n${worldBrief()}\n\nOPDRACHT: ${task}\n${extra || ""}\nGeef alleen de tekst zelf, zonder titel en zonder uitleg vooraf.`;
+  const before = el ? el.value : ""; if (el) { el.disabled = true; }
+  try { const r = await SAMPLE(prompt, { onText: ({ text }) => { if (el) el.value = (extra && extra.startsWith("VERVOLG") ? before + (before ? "\n\n" : "") : "") + text; } });
+    if (el) { el.value = (extra && extra.startsWith("VERVOLG") ? before + (before ? "\n\n" : "") : "") + r.text; el.dispatchEvent(new Event("input")); } return r.text;
+  } catch (e) { toast(e.code === "rate_limited" ? "✨ Even rustig, de AI heeft pauze nodig" : e.code === "not_granted" ? "✨ Je gaf geen toestemming voor AI" : "✨ AI lukte niet: " + (e.message || "fout")); return null; }
+  finally { if (el) el.disabled = false; }
+}
+async function aiJSON(task, shape) {
+  if (!SAMPLE) { toast("✨ AI werkt alleen als je de app in Claude opent"); return null; }
+  const prompt = `${STYLE}\n\n${worldBrief()}\n\nOPDRACHT: ${task}\nAntwoord ALLEEN met geldige JSON in deze vorm: ${shape}`;
+  try { return await SAMPLE.json(prompt, { modelTier: "default" }); }
+  catch (e) { toast(e.code === "rate_limited" ? "✨ Even rustig, de AI heeft pauze nodig" : "✨ AI lukte niet: " + (e.message || "fout")); return null; }
+}
+
+// ---------- schermen ----------
+let TAB = "boek", PAGE = 0, MAPYEAR = null;
+function setTab(t) { TAB = t; PAGE = TAB === "boek" ? PAGE : 0; render(); scrollTo(0, 0); }
+$("#nav").onclick = e => { const b = e.target.closest("button"); if (b) setTab(b.dataset.t); };
+function render() {
+  const w = W(); document.querySelectorAll("#nav button").forEach(b => b.classList.toggle("on", b.dataset.t === TAB));
+  if (!w) return homeScreen();
+  $("#ttl").innerHTML = `${E(w.naam)}<small>${w.landen.length} landen · ${w.gebeurtenissen.length} gebeurtenissen · ${w.hoofdstukken.length} hoofdstukken</small>`;
+  ({ boek: boekTab, landen: landenTab, tijd: tijdTab, mensen: mensenTab, kaart: kaartTab, ai: aiTab })[TAB]();
+}
+function homeScreen() {
+  $("#ttl").innerHTML = "Wereldboek<small>verzin een wereld, schrijf haar geschiedenis</small>";
+  $("#main").innerHTML = `<div class="card" style="text-align:center"><div style="font-size:54px">📖🌍</div><h1>Wereldboek</h1><p>Verzin je eigen wereld: landen met een vlag en een oorsprong, ontdekkingen, revoluties, oorlogen en helden. Alles samen wordt een echt boek.</p>
+    <label class="f" for="nw">Naam van je wereld</label><input class="t" id="nw" placeholder="bijv. Het Rijk van Aldoria" maxlength="60">
+    <div class="row" style="margin-top:12px"><button class="btn p grow" id="mk">✍️ Begin met schrijven</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ai grow" id="mkAI">✨ Laat AI een startwereld verzinnen</button></div></div>
+    ${DB.worlds.length ? `<h2>Je werelden</h2><div class="list">${DB.worlds.map(w => `<button class="it" data-w="${w.id}"><span style="font-size:30px">🌍</span><span><b>${E(w.naam)}</b><small>${w.landen.length} landen · ${w.gebeurtenissen.length} gebeurtenissen</small></span></button>`).join("")}</div>` : ""}`;
+  $("#mk").onclick = () => { newWorld($("#nw").value.trim() || "Mijn wereld"); TAB = "landen"; render(); };
+  $("#mkAI").onclick = async () => { const w = newWorld($("#nw").value.trim() || "Nieuwe wereld"); TAB = "ai"; render(); genWorld(); };
+  document.querySelectorAll("[data-w]").forEach(b => b.onclick = () => { DB.cur = b.dataset.w; save(); TAB = "boek"; render(); });
+}
+$("#bWorlds").onclick = () => { DB.cur = null; save(); render(); };
+$("#bMenu").onclick = () => menuSheet();
+
+function sheet(title, html, onReady) {
+  const d = document.createElement("div"); d.className = "sheet"; d.innerHTML = `<div class="in"><div class="hd"><h2>${title}</h2><button class="ib" data-x aria-label="Sluiten">✕</button></div>${html}</div>`;
+  document.body.appendChild(d); const close = () => d.remove(); d.querySelector("[data-x]").onclick = close; d.onclick = e => { if (e.target === d) close(); };
+  if (onReady) onReady(d.querySelector(".in"), close); return close;
+}
+
+// ---------- menu ----------
+function menuSheet() {
+  const w = W();
+  sheet("⋯ Menu", `${w ? `<label class="f">Naam van de wereld</label><input class="t" id="mN" value="${E(w.naam)}" maxlength="60">
+    <label class="f">Schrijver</label><input class="t" id="mS" value="${E(w.schrijver)}" maxlength="60" placeholder="jouw naam">
+    <label class="f">Jaartelling (bijv. "na de Grote Vloed")</label><input class="t" id="mJ" value="${E(w.jaartelling)}" maxlength="40">
+    <label class="f">Inleiding van het boek</label><textarea class="t" id="mI" placeholder="Hoe ziet je wereld eruit? Continenten, magie, klimaat...">${E(w.intro)}</textarea>
+    <div class="aiRow"><button class="btn sm ai" id="mIai">✨ Schrijf inleiding</button></div>` : ""}
+    <h3>Opslaan en delen</h3>
+    <div class="row"><button class="btn grow" id="mExp">💾 Back-up downloaden</button><button class="btn grow" id="mImp">📂 Back-up terugzetten</button></div>
+    ${w ? `<div class="row" style="margin-top:8px"><button class="btn grow" id="mPr">🖨️ Boek printen / PDF</button><button class="btn grow" id="mTxt">📄 Boek als tekst</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn grow" id="mDel" style="color:var(--acc)">🗑️ Wereld verwijderen</button></div>` : ""}
+    <input type="file" id="mFile" accept=".json,application/json" class="hidden">`, (el, close) => {
+    if (w) {
+      const sync = () => { w.naam = el.querySelector("#mN").value.trim() || "Mijn wereld"; w.schrijver = el.querySelector("#mS").value; w.jaartelling = el.querySelector("#mJ").value || "jaar"; w.intro = el.querySelector("#mI").value; save(); render(); };
+      el.querySelectorAll("input.t,textarea").forEach(i => i.oninput = sync);
+      el.querySelector("#mIai").onclick = () => aiText("Schrijf een inleiding van 2 alinea's voor het boek over deze wereld: hoe de wereld eruitziet, de continenten, het klimaat en wat haar bijzonder maakt.", el.querySelector("#mI"));
+      el.querySelector("#mPr").onclick = () => { close(); TAB = "boek"; PAGE = -1; render(); setTimeout(() => print(), 400); };
+      el.querySelector("#mTxt").onclick = () => { const b = new Blob([bookText()], { type: "text/plain" }); dl(b, (w.naam || "wereld") + ".txt"); };
+      el.querySelector("#mDel").onclick = e => { if (!e.target.dataset.s) { e.target.dataset.s = 1; e.target.textContent = "Zeker weten? Tik nog een keer"; return; } DB.worlds = DB.worlds.filter(x => x.id !== w.id); cloudDel(w.id); DB.cur = null; save(); close(); render(); };
+    }
+    el.querySelector("#mExp").onclick = () => dl(new Blob([JSON.stringify(DB, null, 1)], { type: "application/json" }), "wereldboek-backup.json");
+    el.querySelector("#mImp").onclick = () => el.querySelector("#mFile").click();
+    el.querySelector("#mFile").onchange = async e => { const f = e.target.files[0]; if (!f) return; try { const d = JSON.parse(await f.text()); if (!d.worlds) throw 0; for (const x of d.worlds) if (!DB.worlds.some(y => y.id === x.id)) DB.worlds.push(x); save(); toast("📂 Teruggezet: " + d.worlds.length + " werelden"); close(); render(); } catch (er) { toast("❌ Dit is geen Wereldboek-back-up"); } };
+  });
+}
+async function dl(blob, name) { try { const d = window.claude && claude.use ? await claude.use("downloads") : null; if (d) { await d.save({ filename: name, data: blob }); return; } } catch (e) { if (e && e.code) { toast("Downloaden geannuleerd"); return; } } dl0(blob, name); }
+function dl0(blob, name) { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+
+// ---------- landen ----------
+function landenTab() {
+  const w = W(); const ls = w.landen.slice().sort((a, b) => (+a.opgericht || 0) - (+b.opgericht || 0));
+  $("#main").innerHTML = `<div class="row"><h2 class="grow" style="margin:0">🏳️ Landen</h2><button class="btn p" id="addL">＋ Land</button><button class="btn ai" id="aiL">✨</button></div>
+    ${ls.length ? `<div class="list">${ls.map(l => `<button class="it" data-l="${l.id}"><span class="fl">${flagSVG(l.vlag, 54, 36)}</span><span style="min-width:0"><b>${E(l.naam)}</b><small>${E(l.regering || "")}${l.hoofdstad ? " · " + E(l.hoofdstad) : ""}${l.opgericht ? " · sinds " + E(l.opgericht) : ""}${l.opgeheven ? " · tot " + E(l.opgeheven) : ""}</small></span></button>`).join("")}</div>`
+      : `<div class="empty">Nog geen landen. Maak je eerste land, of laat ✨ AI er een verzinnen.</div>`}`;
+  $("#addL").onclick = () => editLand(null); $("#aiL").onclick = aiNewLand;
+  document.querySelectorAll("[data-l]").forEach(b => b.onclick = () => viewLand(b.dataset.l));
+}
+async function aiNewLand() {
+  const ideas = prompt("Wat voor land? (bijv. 'woestijnrijk van handelaren', leeg = verras me)", "");
+  if (ideas === null) return; toast("✨ De AI verzint een land…");
+  const r = await aiJSON(`Verzin een nieuw land voor deze wereld dat goed past bij wat er al is. ${ideas ? "Wens: " + ideas : ""}`,
+    `{"naam":"","bijvoeglijk":"","regering":"één van: ${REGERING.join(", ")}","hoofdstad":"","leider":"","motto":"","religie":"","taal":"","munt":"","bevolking":"bijv. 3 miljoen","geografie":"2 zinnen","oorsprong":"een verhaal van 2 alinea's over hoe het land ontstond","cultuur":"2 zinnen","opgericht":123,"kleuren":["#rrggbb","#rrggbb","#rrggbb"],"embleem":"één emoji uit: ${EMBL.filter(Boolean).join(" ")}"}`);
+  if (!r || !r.naam) return; const l = mkLand(r); W().landen.push(l); save(); render(); viewLand(l.id); toast("✨ " + l.naam + " is gesticht!");
+}
+function mkLand(r) {
+  const fl = randFlag(); if (Array.isArray(r.kleuren) && r.kleuren.length >= 2) fl.c = r.kleuren.map(hex).concat(fl.c).slice(0, 3); if (r.embleem && EMBL.includes(r.embleem)) fl.e = r.embleem;
+  return { id: uid(), naam: String(r.naam || "Nieuw land").slice(0, 60), bijv: String(r.bijvoeglijk || "").slice(0, 40), regering: REGERING.includes(r.regering) ? r.regering : (r.regering ? String(r.regering).slice(0, 40) : "Koninkrijk"), hoofdstad: String(r.hoofdstad || "").slice(0, 60), leider: String(r.leider || "").slice(0, 60), motto: String(r.motto || "").slice(0, 120), religie: String(r.religie || "").slice(0, 80), taal: String(r.taal || "").slice(0, 60), munt: String(r.munt || "").slice(0, 40), bevolking: String(r.bevolking || "").slice(0, 40), geografie: String(r.geografie || ""), oorsprong: String(r.oorsprong || ""), cultuur: String(r.cultuur || ""), opgericht: r.opgericht !== undefined && r.opgericht !== "" ? String(r.opgericht) : "", opgeheven: r.opgeheven ? String(r.opgeheven) : "", vlag: fl, x: 0.15 + Math.random() * 0.7, y: 0.2 + Math.random() * 0.6, grootte: 1 };
+}
+function viewLand(id) {
+  const w = W(), l = land(id); if (!l) return;
+  const evs = sortEv(w).filter(e => (e.landen || []).includes(id)), ppl = w.personen.filter(p => p.land === id);
+  const row = (k, v) => v ? `<div><span class="dim">${k}</span><br>${E(v)}</div>` : "";
+  sheet(`<span style="display:inline-block;vertical-align:middle;margin-right:8px">${flagSVG(l.vlag, 48, 32)}</span>${E(l.naam)}`, `
+    ${l.motto ? `<p style="font-style:italic;text-align:center">“${E(l.motto)}”</p>` : ""}
+    <div class="stat" style="grid-template-columns:repeat(auto-fill,minmax(140px,1fr))">${[row("🏛️ Regering", l.regering), row("🏙️ Hoofdstad", l.hoofdstad), row("👑 Leider", l.leider), row("👥 Bevolking", l.bevolking), row("🙏 Geloof", l.religie), row("🗣️ Taal", l.taal), row("💰 Munt", l.munt), row("📅 Bestaat", (l.opgericht || "?") + (l.opgeheven ? " – " + l.opgeheven : " – nu"))].filter(Boolean).map(x => x.replace("<div>", '<div style="text-align:left">')).join("")}</div>
+    ${l.oorsprong ? `<h3>🌱 Oorsprong</h3><p style="white-space:pre-wrap">${E(l.oorsprong)}</p>` : ""}
+    ${l.geografie ? `<h3>⛰️ Land en natuur</h3><p style="white-space:pre-wrap">${E(l.geografie)}</p>` : ""}
+    ${l.cultuur ? `<h3>🎭 Cultuur</h3><p style="white-space:pre-wrap">${E(l.cultuur)}</p>` : ""}
+    <h3>📜 Geschiedenis</h3>${evs.length ? evs.map(e => `<div class="dim" style="margin:4px 0"><b style="color:var(--acc)">${E(e.jaar)}</b> ${(TYPES[e.type] || TYPES.overig).ic} ${E(e.titel)}</div>`).join("") : `<p class="dim">Nog niets gebeurd.</p>`}
+    ${ppl.length ? `<h3>👤 Bekende personen</h3>${ppl.map(p => `<span class="chip">${E(p.naam)}</span>`).join("")}` : ""}
+    <div class="row" style="margin-top:14px"><button class="btn p grow" id="vE">✏️ Bewerken</button><button class="btn grow" id="vEv">＋ Gebeurtenis</button></div>
+    <div class="aiRow" style="margin-top:8px"><button class="btn sm ai" id="vA1">✨ Bedenk een ontdekking</button><button class="btn sm ai" id="vA2">✨ Bedenk een revolutie</button><button class="btn sm ai" id="vA3">✨ Bedenk een held</button></div>`, (el, close) => {
+    el.querySelector("#vE").onclick = () => { close(); editLand(id); };
+    el.querySelector("#vEv").onclick = () => { close(); editEvent(null, { landen: [id] }); };
+    el.querySelector("#vA1").onclick = () => { close(); aiEvent("ontdekking", id); };
+    el.querySelector("#vA2").onclick = () => { close(); aiEvent("revolutie", id); };
+    el.querySelector("#vA3").onclick = () => { close(); aiPerson(id); };
+  });
+}
+function editLand(id) {
+  const w = W(), isNew = !id, l = id ? JSON.parse(JSON.stringify(land(id))) : mkLand({ naam: "" }); l.vlag = l.vlag || randFlag();
+  const fld = (k, lab, ph, ta) => `<label class="f">${lab}</label>${ta ? `<textarea class="t" data-k="${k}" placeholder="${ph || ""}">${E(l[k])}</textarea><div class="aiRow"><button class="btn sm ai" data-ai="${k}">✨ Schrijf dit</button>${l[k] ? `<button class="btn sm" data-ai2="${k}">✨ Verbeter</button>` : ""}</div>` : `<input class="t" data-k="${k}" value="${E(l[k])}" placeholder="${ph || ""}">`}`;
+  sheet(isNew ? "＋ Nieuw land" : "✏️ " + E(l.naam), `
+    <div style="text-align:center;margin:6px 0" id="flPrev">${flagSVG(l.vlag, 150, 100)}</div>
+    <label class="f">Vlag: patroon</label><div class="pat">${PATS.map(p => `<button data-p="${p}" class="${l.vlag.p === p ? "on" : ""}">${flagSVG({ p, c: l.vlag.c, e: "" }, 60, 40)}</button>`).join("")}</div>
+    ${[0, 1, 2].map(k => `<label class="f">Kleur ${k + 1}</label><div class="swatches" data-ci="${k}">${COLORS.map(c => `<button data-c="${c}" style="background:${c}" class="${l.vlag.c[k] === c ? "on" : ""}" aria-label="${c}"></button>`).join("")}</div>`).join("")}
+    <label class="f">Embleem</label><div class="swatches" id="emb">${EMBL.map(e => `<button data-e="${e}" class="${(l.vlag.e || "") === e ? "on" : ""}" style="background:var(--card);font-size:18px">${e || "∅"}</button>`).join("")}</div>
+    ${fld("naam", "Naam *", "bijv. Valoria")}${fld("bijv", "Bijvoeglijk naamwoord", "bijv. Valoriaans")}
+    <label class="f">Regering</label><select class="t" data-k="regering">${REGERING.map(r => `<option ${l.regering === r ? "selected" : ""}>${r}</option>`).join("")}${REGERING.includes(l.regering) ? "" : `<option selected>${E(l.regering)}</option>`}</select>
+    ${fld("hoofdstad", "Hoofdstad")}${fld("leider", "Leider")}${fld("motto", "Motto", "bijv. Samen sterk")}
+    <div class="row"><div class="grow">${fld("opgericht", "Gesticht in jaar", "bijv. 312")}</div><div class="grow">${fld("opgeheven", "Verdwenen in jaar", "leeg = bestaat nog")}</div></div>
+    ${fld("bevolking", "Bevolking", "bijv. 4 miljoen")}${fld("religie", "Geloof")}${fld("taal", "Taal")}${fld("munt", "Munt", "bijv. gouden kroon")}
+    ${fld("oorsprong", "🌱 Oorsprong: hoe is het land ontstaan?", "Wie waren de eerste bewoners? Welke legende hoort erbij?", 1)}
+    ${fld("geografie", "⛰️ Land en natuur", "Bergen, rivieren, klimaat, dieren...", 1)}
+    ${fld("cultuur", "🎭 Cultuur", "Feesten, eten, kleding, kunst...", 1)}
+    <div class="row" style="margin-top:14px"><button class="btn p grow" id="sv">💾 Opslaan</button>${isNew ? "" : `<button class="btn" id="del" style="color:var(--acc)">🗑️</button>`}</div>`, (el, close) => {
+    const upd = () => { el.querySelector("#flPrev").innerHTML = flagSVG(l.vlag, 150, 100); el.querySelectorAll(".pat button").forEach(b => b.innerHTML = flagSVG({ p: b.dataset.p, c: l.vlag.c }, 60, 40)); };
+    el.querySelectorAll("[data-k]").forEach(i => i.oninput = () => { l[i.dataset.k] = i.value; });
+    el.querySelectorAll(".pat button").forEach(b => b.onclick = () => { l.vlag.p = b.dataset.p; el.querySelectorAll(".pat button").forEach(x => x.classList.toggle("on", x === b)); upd(); });
+    el.querySelectorAll("[data-ci]").forEach(g => g.onclick = e => { const b = e.target.closest("[data-c]"); if (!b) return; l.vlag.c[+g.dataset.ci] = b.dataset.c; g.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === b)); upd(); });
+    el.querySelector("#emb").onclick = e => { const b = e.target.closest("[data-e]"); if (!b) return; l.vlag.e = b.dataset.e; el.querySelectorAll("#emb button").forEach(x => x.classList.toggle("on", x === b)); upd(); };
+    const asks = { oorsprong: "Schrijf het oorsprongsverhaal (2-3 alinea's) van het land %N: wie de eerste bewoners waren, welke legende erbij hoort en hoe het land gesticht werd.", geografie: "Beschrijf in 1-2 alinea's het landschap, klimaat, de rivieren en bijzondere dieren van het land %N.", cultuur: "Beschrijf in 1-2 alinea's de cultuur van het land %N: feesten, eten, kleding, kunst en gewoontes." };
+    el.querySelectorAll("[data-ai]").forEach(b => b.onclick = () => { if (!l.naam) return toast("Geef het land eerst een naam"); const k = b.dataset.ai; aiText(asks[k].replace("%N", l.naam) + ` Gegevens: regering ${l.regering}, hoofdstad ${l.hoofdstad || "?"}, leider ${l.leider || "?"}, gesticht ${l.opgericht || "?"}.`, el.querySelector(`[data-k="${k}"]`)).then(t => { if (t) l[k] = t; }); });
+    el.querySelectorAll("[data-ai2]").forEach(b => b.onclick = () => { const k = b.dataset.ai2, ta = el.querySelector(`[data-k="${k}"]`); aiText("Verbeter en verrijk deze tekst over het land " + l.naam + ", houd de inhoud gelijk maar maak hem levendiger en duidelijker:\n\n" + ta.value, ta).then(t => { if (t) l[k] = t; }); });
+    el.querySelector("#sv").onclick = () => { if (!l.naam.trim()) return toast("Geef het land een naam"); l.naam = l.naam.trim(); if (isNew) w.landen.push(l); else Object.assign(land(id), l); save(); close(); render(); toast(isNew ? "🏳️ " + l.naam + " is gesticht" : "💾 Opgeslagen"); };
+    const del = el.querySelector("#del"); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "Zeker?"; return; } w.landen = w.landen.filter(x => x.id !== id); for (const e of w.gebeurtenissen) e.landen = (e.landen || []).filter(x => x !== id); for (const p of w.personen) if (p.land === id) p.land = ""; save(); close(); render(); };
+  });
+}
+
+// ---------- tijdlijn ----------
+let TFILT = "";
+function tijdTab() {
+  const w = W(); const evs = sortEv(w).filter(e => !TFILT || e.type === TFILT || (e.landen || []).includes(TFILT));
+  $("#main").innerHTML = `<div class="row"><h2 class="grow" style="margin:0">📜 Tijdlijn</h2><button class="btn p" id="addE">＋</button><button class="btn ai" id="aiE">✨</button></div>
+    <select class="t" id="tf" style="margin-top:10px"><option value="">Alles laten zien</option><optgroup label="Soort">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${TFILT === k ? "selected" : ""}>${t.ic} ${t.n}</option>`).join("")}</optgroup><optgroup label="Land">${w.landen.map(l => `<option value="${l.id}" ${TFILT === l.id ? "selected" : ""}>${E(l.naam)}</option>`).join("")}</optgroup></select>
+    ${evs.length ? `<div class="tl" style="margin-top:14px">${evs.map(e => { const T = TYPES[e.type] || TYPES.overig; return `<div class="ev" data-e="${e.id}" style="--c:${T.c}"><span class="yr">${E(e.jaar)}</span> <span class="chip">${T.ic} ${T.n}</span><br><b>${E(e.titel)}</b>${(e.landen || []).length ? `<div class="dim">${e.landen.map(landNm).map(E).join(" · ")}</div>` : ""}</div>`; }).join("")}</div>`
+      : `<div class="empty">Nog geen gebeurtenissen${TFILT ? " met dit filter" : ""}. Voeg een oorsprong, ontdekking, revolutie of oorlog toe.</div>`}`;
+  $("#tf").onchange = e => { TFILT = e.target.value; render(); };
+  $("#addE").onclick = () => editEvent(null, {}); $("#aiE").onclick = () => aiEventMenu();
+  document.querySelectorAll("[data-e]").forEach(b => b.onclick = () => editEvent(b.dataset.e));
+}
+function aiEventMenu() {
+  sheet("✨ Laat AI iets laten gebeuren", `<p class="dim">De AI kijkt naar je landen en wat er al gebeurd is, en verzint wat er daarna kan gebeuren.</p>
+    <div class="list">${["ontdekking", "uitvinding", "revolutie", "oorlog", "vrede", "alliantie", "ramp", "gouden", "geloof", "val", "kroning"].map(k => `<button class="it" data-k="${k}"><span style="font-size:26px">${TYPES[k].ic}</span><b>${TYPES[k].n}</b></button>`).join("")}</div>
+    <button class="btn ai" id="next" style="width:100%;margin-top:8px">🔮 Wat gebeurt er hierna? (3 gebeurtenissen)</button>`, (el, close) => {
+    el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { close(); aiEvent(b.dataset.k); });
+    el.querySelector("#next").onclick = async () => { close(); toast("🔮 De AI schrijft de volgende bladzijde van de geschiedenis…"); const r = await aiJSON("Verzin de 3 logische volgende gebeurtenissen in de geschiedenis van deze wereld, na de laatste gebeurtenis. Laat landen op elkaar reageren. Je mag ook een nieuw land laten ontstaan door een revolutie of afsplitsing (zet dan nieuwLand).", `{"gebeurtenissen":[{"type":"één van: ${Object.keys(TYPES).join(", ")}","jaar":123,"titel":"","tekst":"1-2 alinea's","landen":["exacte namen van bestaande landen"],"nieuwLand":{"naam":"","regering":"","hoofdstad":"","leider":"","oorsprong":""} }]}`);
+      if (!r || !Array.isArray(r.gebeurtenissen)) return; let n = 0; for (const g of r.gebeurtenissen) { addAIEvent(g); n++; } save(); render(); toast(`🔮 ${n} nieuwe gebeurtenissen toegevoegd`); };
+  });
+}
+function addAIEvent(g) {
+  const w = W(); const ids = (g.landen || []).map(n => (w.landen.find(l => l.naam.toLowerCase() === String(n).toLowerCase()) || {}).id).filter(Boolean);
+  if (g.nieuwLand && g.nieuwLand.naam && !w.landen.some(l => l.naam === g.nieuwLand.naam)) { const nl = mkLand(Object.assign({ opgericht: g.jaar }, g.nieuwLand)); w.landen.push(nl); ids.push(nl.id); }
+  const e = { id: uid(), type: TYPES[g.type] ? g.type : "overig", jaar: String(g.jaar ?? ""), titel: String(g.titel || "Gebeurtenis").slice(0, 120), tekst: String(g.tekst || ""), landen: ids };
+  w.gebeurtenissen.push(e);
+  if (e.type === "val" && ids[0] && !land(ids[0]).opgeheven) land(ids[0]).opgeheven = e.jaar;
+  return e;
+}
+async function aiEvent(type, landId) {
+  toast(`✨ De AI bedenkt een ${TYPES[type].n.toLowerCase()}…`);
+  const r = await aiJSON(`Verzin een ${TYPES[type].n.toLowerCase()} die past in de geschiedenis van deze wereld${landId ? ", met het land " + landNm(landId) + " in de hoofdrol" : ""}. Kies een jaar dat logisch volgt op wat al gebeurd is.${type === "revolutie" ? " Vertel wie in opstand kwam, waarom, en wat er daarna veranderde (bijv. nieuwe regering of nieuw land)." : ""}${type === "ontdekking" ? " Bijvoorbeeld een nieuw continent, een verloren stad, een bron van magie of een nieuw dier." : ""}`,
+    `{"type":"${type}","jaar":123,"titel":"","tekst":"2 alinea's","landen":["exacte namen van betrokken bestaande landen"],"nieuweRegering":"alleen bij revolutie: nieuwe regeringsvorm of leeg","nieuwLand":{"naam":"","regering":"","hoofdstad":"","leider":"","oorsprong":""} }`);
+  if (!r) return; if (!landId && !(r.nieuwLand && r.nieuwLand.naam)) delete r.nieuwLand; if (r.nieuwLand && !r.nieuwLand.naam) delete r.nieuwLand;
+  if (landId && !(r.landen || []).some(n => n === landNm(landId))) r.landen = [landNm(landId)].concat(r.landen || []);
+  const e = addAIEvent(r);
+  if (type === "revolutie" && r.nieuweRegering && e.landen[0] && !r.nieuwLand) { const L = land(e.landen[0]); e.gevolg = `${L.naam}: ${L.regering} → ${r.nieuweRegering}`; L.regering = String(r.nieuweRegering).slice(0, 40); }
+  save(); TAB = "tijd"; render(); editEvent(e.id);
+}
+function editEvent(id, preset) {
+  const w = W(), isNew = !id, e = id ? JSON.parse(JSON.stringify(w.gebeurtenissen.find(x => x.id === id))) : Object.assign({ id: uid(), type: "ontdekking", jaar: "", titel: "", tekst: "", landen: [] }, preset || {});
+  sheet(isNew ? "＋ Gebeurtenis" : "📜 " + E(e.titel), `
+    <label class="f">Soort</label><select class="t" id="eT">${Object.entries(TYPES).map(([k, t]) => `<option value="${k}" ${e.type === k ? "selected" : ""}>${t.ic} ${t.n}</option>`).join("")}</select>
+    <div class="row"><div style="width:120px"><label class="f">Jaar</label><input class="t" id="eJ" inputmode="numeric" value="${E(e.jaar)}"></div><div class="grow"><label class="f">Titel</label><input class="t" id="eTi" value="${E(e.titel)}" placeholder="bijv. De Zilveren Revolutie"></div></div>
+    <label class="f">Betrokken landen</label><div>${w.landen.map(l => `<label class="chip" style="cursor:pointer;padding:6px 10px"><input type="checkbox" data-l="${l.id}" ${(e.landen || []).includes(l.id) ? "checked" : ""}> ${E(l.naam)}</label>`).join("") || `<span class="dim">Maak eerst landen aan.</span>`}</div>
+    ${e.gevolg ? `<p class="chip">➡️ ${E(e.gevolg)}</p>` : ""}
+    <label class="f">Wat gebeurde er?</label><textarea class="t" id="eTx" style="min-height:160px">${E(e.tekst)}</textarea>
+    <div class="aiRow"><button class="btn sm ai" id="eA">✨ Schrijf het verhaal</button><button class="btn sm ai" id="eA2">✨ Maak langer</button></div>
+    <div id="eExtra"></div>
+    <div class="row" style="margin-top:14px"><button class="btn p grow" id="sv">💾 Opslaan</button>${isNew ? "" : `<button class="btn" id="del" style="color:var(--acc)">🗑️</button>`}</div>`, (el, close) => {
+    const read = () => { e.type = el.querySelector("#eT").value; e.jaar = el.querySelector("#eJ").value.trim(); e.titel = el.querySelector("#eTi").value.trim(); e.tekst = el.querySelector("#eTx").value; e.landen = [...el.querySelectorAll("[data-l]:checked")].map(c => c.dataset.l); };
+    const extra = () => { read(); const x = el.querySelector("#eExtra");
+      if (e.type === "revolutie" && e.landen[0]) x.innerHTML = `<label class="f">Nieuwe regering van ${E(landNm(e.landen[0]))} na de revolutie (optioneel)</label><select class="t" id="eG"><option value="">(blijft hetzelfde)</option>${REGERING.map(r => `<option>${r}</option>`).join("")}</select>`;
+      else if (e.type === "val" && e.landen[0]) x.innerHTML = `<label class="chip" style="padding:8px 10px"><input type="checkbox" id="eV" checked> ${E(landNm(e.landen[0]))} houdt op te bestaan in dit jaar</label>`;
+      else if (e.type === "stichting") x.innerHTML = `<p class="dim">Tip: bij een stichting kun je ook meteen een nieuw land aanmaken via 🏳️ Landen.</p>`;
+      else x.innerHTML = ""; };
+    el.querySelector("#eT").onchange = extra; el.querySelectorAll("[data-l]").forEach(c => c.onchange = extra); extra();
+    el.querySelector("#eA").onclick = () => { read(); aiText(`Schrijf het verhaal (2-3 alinea's) van deze gebeurtenis: [${TYPES[e.type].n}] "${e.titel || "(verzin een titel)"}" in het jaar ${e.jaar || "?"}, met ${e.landen.map(landNm).join(", ") || "de landen die je kiest"}. Vertel oorzaken, wat er gebeurde, wie de hoofdrolspelers waren en wat de gevolgen waren.`, el.querySelector("#eTx")); };
+    el.querySelector("#eA2").onclick = () => { read(); aiText(`Schrijf het volgende stuk van dit verhaal (1-2 alinea's), sluit aan op de tekst: \n\n${e.tekst}`, el.querySelector("#eTx"), "VERVOLG"); };
+    el.querySelector("#sv").onclick = () => { read(); if (!e.titel) return toast("Geef de gebeurtenis een titel");
+      const g = el.querySelector("#eG"); if (g && g.value && e.landen[0]) { const L = land(e.landen[0]); e.gevolg = `${L.naam}: ${L.regering} → ${g.value}`; L.regering = g.value; }
+      const v = el.querySelector("#eV"); if (v && v.checked && e.landen[0]) land(e.landen[0]).opgeheven = e.jaar;
+      if (isNew) w.gebeurtenissen.push(e); else Object.assign(w.gebeurtenissen.find(x => x.id === id), e); save(); close(); render(); toast("💾 Opgeslagen"); };
+    const del = el.querySelector("#del"); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "Zeker?"; return; } w.gebeurtenissen = w.gebeurtenissen.filter(x => x.id !== id); for (const h of w.hoofdstukken) h.events = (h.events || []).filter(x => x !== id); save(); close(); render(); };
+  });
+}
+
+// ---------- personen ----------
+function mensenTab() {
+  const w = W(); const ps = w.personen.slice().sort((a, b) => (+a.geboren || 0) - (+b.geboren || 0));
+  $("#main").innerHTML = `<div class="row"><h2 class="grow" style="margin:0">👤 Personen</h2><button class="btn p" id="addP">＋</button><button class="btn ai" id="aiP">✨</button></div>
+    <p class="dim">Koningen, uitvinders, ontdekkingsreizigers, rebellen en helden.</p>
+    ${ps.length ? `<div class="list">${ps.map(p => `<button class="it" data-p="${p.id}"><span style="font-size:30px">${p.icon || "👤"}</span><span><b>${E(p.naam)}</b><small>${E(p.rol || "")}${p.land ? " · " + E(landNm(p.land)) : ""} · ${E(p.geboren || "?")}–${E(p.gestorven || "")}</small></span></button>`).join("")}</div>` : `<div class="empty">Nog geen personen.</div>`}`;
+  $("#addP").onclick = () => editPerson(null); $("#aiP").onclick = () => aiPerson();
+  document.querySelectorAll("[data-p]").forEach(b => b.onclick = () => editPerson(b.dataset.p));
+}
+const PICONS = ["👤", "👑", "👸", "🧙", "⚔️", "🧭", "🔬", "🎨", "📜", "⛪", "✊", "🏴‍☠️", "🛡️", "🌾", "⚓", "🐉"];
+async function aiPerson(landId) {
+  toast("✨ De AI verzint een persoon…");
+  const r = await aiJSON(`Verzin een bekend persoon uit de geschiedenis van deze wereld${landId ? " uit het land " + landNm(landId) : ""} (bijv. een ontdekkingsreiziger, uitvinder, rebellenleider, koningin of held). Laat de persoon passen bij de gebeurtenissen die er al zijn.`, `{"naam":"","rol":"","land":"exacte naam van een bestaand land","geboren":123,"gestorven":180,"icoon":"één emoji uit: ${PICONS.join(" ")}","verhaal":"2 alinea's"}`);
+  if (!r || !r.naam) return; const w = W(); const L = w.landen.find(l => l.naam.toLowerCase() === String(r.land || "").toLowerCase());
+  const p = { id: uid(), naam: String(r.naam).slice(0, 60), rol: String(r.rol || "").slice(0, 60), land: landId || (L ? L.id : ""), geboren: String(r.geboren ?? ""), gestorven: String(r.gestorven ?? ""), icon: PICONS.includes(r.icoon) ? r.icoon : "👤", verhaal: String(r.verhaal || "") };
+  w.personen.push(p); save(); TAB = "mensen"; render(); editPerson(p.id);
+}
+function editPerson(id) {
+  const w = W(), isNew = !id, p = id ? JSON.parse(JSON.stringify(w.personen.find(x => x.id === id))) : { id: uid(), naam: "", rol: "", land: "", geboren: "", gestorven: "", icon: "👤", verhaal: "" };
+  sheet(isNew ? "＋ Persoon" : p.icon + " " + E(p.naam), `
+    <label class="f">Icoon</label><div class="swatches" id="pi">${PICONS.map(i => `<button data-i="${i}" class="${p.icon === i ? "on" : ""}" style="background:var(--card);font-size:18px">${i}</button>`).join("")}</div>
+    <label class="f">Naam</label><input class="t" id="pN" value="${E(p.naam)}">
+    <label class="f">Rol</label><input class="t" id="pR" value="${E(p.rol)}" placeholder="bijv. ontdekkingsreiziger, koningin, rebellenleider">
+    <label class="f">Land</label><select class="t" id="pL"><option value="">(geen)</option>${w.landen.map(l => `<option value="${l.id}" ${p.land === l.id ? "selected" : ""}>${E(l.naam)}</option>`).join("")}</select>
+    <div class="row"><div class="grow"><label class="f">Geboren</label><input class="t" id="pG" value="${E(p.geboren)}"></div><div class="grow"><label class="f">Gestorven</label><input class="t" id="pD" value="${E(p.gestorven)}"></div></div>
+    <label class="f">Levensverhaal</label><textarea class="t" id="pV" style="min-height:150px">${E(p.verhaal)}</textarea>
+    <div class="aiRow"><button class="btn sm ai" id="pA">✨ Schrijf levensverhaal</button></div>
+    <div class="row" style="margin-top:14px"><button class="btn p grow" id="sv">💾 Opslaan</button>${isNew ? "" : `<button class="btn" id="del" style="color:var(--acc)">🗑️</button>`}</div>`, (el, close) => {
+    el.querySelector("#pi").onclick = ev => { const b = ev.target.closest("[data-i]"); if (!b) return; p.icon = b.dataset.i; el.querySelectorAll("#pi button").forEach(x => x.classList.toggle("on", x === b)); };
+    const read = () => { p.naam = el.querySelector("#pN").value.trim(); p.rol = el.querySelector("#pR").value; p.land = el.querySelector("#pL").value; p.geboren = el.querySelector("#pG").value; p.gestorven = el.querySelector("#pD").value; p.verhaal = el.querySelector("#pV").value; };
+    el.querySelector("#pA").onclick = () => { read(); if (!p.naam) return toast("Geef de persoon eerst een naam"); aiText(`Schrijf het levensverhaal (2-3 alinea's) van ${p.naam}, ${p.rol || "een bekend persoon"}${p.land ? " uit " + landNm(p.land) : ""}, geboren ${p.geboren || "?"}${p.gestorven ? ", gestorven " + p.gestorven : ""}. Koppel het aan gebeurtenissen uit de wereld.`, el.querySelector("#pV")); };
+    el.querySelector("#sv").onclick = () => { read(); if (!p.naam) return toast("Geef een naam"); if (isNew) w.personen.push(p); else Object.assign(w.personen.find(x => x.id === id), p); save(); close(); render(); };
+    const del = el.querySelector("#del"); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "Zeker?"; return; } w.personen = w.personen.filter(x => x.id !== id); save(); close(); render(); };
+  });
+}
+
+// ---------- kaart ----------
+let MAPEDIT = false, mapDrag = null;
+function rng(seed) { let s = seed % 2147483647; if (s <= 0) s += 2147483646; return () => (s = s * 16807 % 2147483647) / 2147483647; }
+let LANDMASK = null, LMseed = -1; const MW = 240, MH = 150;
+function landMask(seed) {
+  if (LMseed === seed && LANDMASK) return LANDMASK; const r = rng(seed), gw = 4, gh = 3, g = [], OCT = 6;
+  for (let o = 0; o < OCT; o++) g.push(Array.from({ length: (gw * (1 << o) + 1) * (gh * (1 << o) + 1) }, r));
+  const val = (x, y) => { let v = 0, a = 1, tot = 0; for (let o = 0; o < OCT; o++) { const W2 = gw * (1 << o), H2 = gh * (1 << o), fx = x * W2, fy = y * H2, ix = Math.min(W2 - 1, fx | 0), iy = Math.min(H2 - 1, fy | 0), tx = fx - ix, ty = fy - iy, sx = tx * tx * (3 - 2 * tx), sy = ty * ty * (3 - 2 * ty), A = g[o], R = W2 + 1;
+    const v00 = A[iy * R + ix], v10 = A[iy * R + ix + 1], v01 = A[(iy + 1) * R + ix], v11 = A[(iy + 1) * R + ix + 1]; v += a * ((v00 * (1 - sx) + v10 * sx) * (1 - sy) + (v01 * (1 - sx) + v11 * sx) * sy); tot += a; a *= 0.48; } return v / tot; };
+  const m = new Float32Array(MW * MH); for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) { const nx = x / MW, ny = y / MH, d = Math.hypot((nx - 0.5) * 1.25, (ny - 0.5) * 1.6); m[y * MW + x] = (val(nx * 0.999, ny * 0.999) - 0.5) * 2.2 + 0.78 - d * 0.9; }
+  LANDMASK = m; LMseed = seed; return m;
+}
+const alive = (l, yr) => yr === null || ((l.opgericht === "" || l.opgericht === undefined || isNaN(+l.opgericht) || +l.opgericht <= yr) && (!l.opgeheven || isNaN(+l.opgeheven) || +l.opgeheven > yr));
+function kaartTab() {
+  const w = W(), yrs = w.gebeurtenissen.map(e => e.jaar).concat(w.landen.flatMap(l => [l.opgericht, l.opgeheven])).filter(v => v !== "" && v !== undefined && v !== null).map(Number);
+  const ys = yrs.filter(v => Number.isFinite(v)), y0 = ys.length ? Math.min(...ys) : 0, y1 = ys.length ? Math.max(...ys) : 100;
+  if (MAPYEAR !== null && (MAPYEAR < y0 || MAPYEAR > y1)) MAPYEAR = null;
+  $("#main").innerHTML = `<div class="row"><h2 class="grow" style="margin:0">🗺️ Kaart</h2><button class="btn ${MAPEDIT ? "p" : ""}" id="me">${MAPEDIT ? "✅ Klaar" : "✋ Landen verplaatsen"}</button><button class="btn" id="ns" aria-label="Nieuw continent">🎲</button></div>
+    <p class="dim">${MAPEDIT ? "Sleep de stippen om landen te verplaatsen. Tik op + of − bij een land om het groter of kleiner te maken." : "Schuif door de tijd en zie welke landen er wanneer waren."}</p>
+    <canvas id="mapc" width="960" height="600"></canvas>
+    ${ys.length ? `<div class="row" style="margin-top:8px"><span class="dim">📅</span><input type="range" id="my" class="grow" min="${y0}" max="${y1}" value="${MAPYEAR ?? y1}"><b id="myv" style="min-width:70px;text-align:right">${MAPYEAR === null ? "Alles" : E(MAPYEAR)}</b><button class="btn sm" id="mAll">Alles</button></div><div id="myEv" class="dim"></div>` : ""}
+    ${MAPEDIT ? `<div class="list">${w.landen.map(l => `<div class="it" style="cursor:default"><span class="fl">${flagSVG(l.vlag, 54, 36)}</span><b class="grow" style="flex:1">${E(l.naam)}</b><button class="btn sm" data-s="${l.id}" data-d="-1">−</button><button class="btn sm" data-s="${l.id}" data-d="1">＋</button></div>`).join("")}</div>` : ""}`;
+  $("#me").onclick = () => { MAPEDIT = !MAPEDIT; render(); };
+  $("#ns").onclick = () => { w.seed = Math.floor(Math.random() * 1e9); save(); render(); };
+  const sl = $("#my"); if (sl) { sl.oninput = () => { MAPYEAR = +sl.value; $("#myv").textContent = MAPYEAR; drawMap(); showYearEvents(); }; $("#mAll").onclick = () => { MAPYEAR = null; render(); }; }
+  document.querySelectorAll("[data-s]").forEach(b => b.onclick = () => { const l = land(b.dataset.s); l.grootte = clamp((l.grootte || 1) + 0.25 * +b.dataset.d, 0.25, 4); save(); drawMap(); });
+  const cv = $("#mapc"); cv.height = Math.round(cv.width * MH / MW);
+  const pos = ev => { const r = cv.getBoundingClientRect(); return [(ev.clientX - r.left) / r.width, (ev.clientY - r.top) / r.height]; };
+  cv.onpointerdown = ev => { const [x, y] = pos(ev); if (MAPEDIT) { let best = null, bd = 0.05; for (const l of w.landen) { const d = Math.hypot(l.x - x, (l.y - y) * 0.62); if (d < bd) { bd = d; best = l; } } if (best) { mapDrag = best; cv.setPointerCapture(ev.pointerId); } } else { const o = ownerAt(x, y); if (o) viewLand(o.id); } };
+  cv.onpointermove = ev => { if (!mapDrag) return; const [x, y] = pos(ev); mapDrag.x = clamp(x, 0.02, 0.98); mapDrag.y = clamp(y, 0.03, 0.97); drawMap(true); };
+  cv.onpointerup = () => { if (mapDrag) { mapDrag = null; save(); drawMap(); } };
+  drawMap(); showYearEvents();
+}
+function showYearEvents() { const el = $("#myEv"); if (!el) return; if (MAPYEAR === null) { el.textContent = ""; return; } const w = W(), near = sortEv(w).filter(e => +e.jaar <= MAPYEAR).slice(-2); el.innerHTML = near.map(e => `${(TYPES[e.type] || TYPES.overig).ic} <b>${E(e.jaar)}</b> ${E(e.titel)}`).join("<br>"); }
+let OWN = null;
+function ownerAt(x, y) { if (!OWN) return null; const i = Math.floor(clamp(y, 0, 0.999) * MH) * MW + Math.floor(clamp(x, 0, 0.999) * MW); return OWN[i] || null; }
+function drawMap(fast) {
+  const cv = $("#mapc"); if (!cv) return; const w = W(), ctx = cv.getContext("2d"), m = landMask(w.seed), Ls = w.landen.filter(l => alive(l, MAPYEAR));
+  const S = cv.width / MW, img = ctx.createImageData(MW, MH), d = img.data; OWN = new Array(MW * MH);
+  const cols = Ls.map(l => { const c = hex(l.vlag && l.vlag.c && l.vlag.c[0] !== "#f5f5f5" ? l.vlag.c[0] : (l.vlag && l.vlag.c && l.vlag.c[1]) || "#888888"); return [parseInt(c.slice(1, 3), 16), parseInt(c.slice(3, 5), 16), parseInt(c.slice(5, 7), 16)]; });
+  for (let y = 0; y < MH; y++) for (let x = 0; x < MW; x++) {
+    const i = y * MW + x, h = m[i], k = i * 4;
+    if (h < 0.5) { const t = clamp((0.5 - h) * 3, 0, 1); d[k] = 120 - t * 60; d[k + 1] = 168 - t * 70; d[k + 2] = 200 - t * 50; d[k + 3] = 255; continue; }
+    let best = -1, bd = 1e9; for (let j = 0; j < Ls.length; j++) { const l = Ls[j], dx = x / MW - l.x, dy = (y / MH - l.y) * 0.62, dd = Math.hypot(dx, dy) / (0.6 + (l.grootte || 1) * 0.4); if (dd < bd) { bd = dd; best = j; } }
+    const mt = h > 0.78 ? 1 : 0, base = mt ? [150, 140, 120] : h > 0.66 ? [120, 150, 90] : [150, 180, 110];
+    if (best >= 0 && bd < 0.32) { OWN[i] = Ls[best]; const c = cols[best]; d[k] = c[0] * 0.62 + base[0] * 0.38; d[k + 1] = c[1] * 0.62 + base[1] * 0.38; d[k + 2] = c[2] * 0.62 + base[2] * 0.38; }
+    else { d[k] = base[0]; d[k + 1] = base[1]; d[k + 2] = base[2]; }
+    d[k + 3] = 255;
+  }
+  // grenzen
+  for (let y = 1; y < MH - 1; y++) for (let x = 1; x < MW - 1; x++) { const i = y * MW + x; if (m[i] < 0.5) continue; const o = OWN[i]; if (OWN[i + 1] !== o && m[i + 1] >= 0.5 || OWN[i + MW] !== o && m[i + MW] >= 0.5) { const k = i * 4; d[k] *= 0.35; d[k + 1] *= 0.35; d[k + 2] *= 0.35; } }
+  const tmp = document.createElement("canvas"); tmp.width = MW; tmp.height = MH; tmp.getContext("2d").putImageData(img, 0, 0);
+  ctx.imageSmoothingEnabled = true; ctx.clearRect(0, 0, cv.width, cv.height); ctx.drawImage(tmp, 0, 0, cv.width, cv.height);
+  // namen, hoofdsteden, vlaggen
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  for (const l of Ls) {
+    let sx = 0, sy = 0, n = 0; for (let i = 0; i < OWN.length; i += 2) if (OWN[i] === l) { sx += i % MW; sy += (i / MW) | 0; n++; }
+    const cx = n ? sx / n * S : l.x * cv.width, cy = n ? sy / n * S : l.y * cv.height, fs = clamp(Math.sqrt(n) * 1.6, 13, 30);
+    ctx.font = `700 ${fs}px Georgia,serif`; ctx.lineWidth = 4; ctx.strokeStyle = "rgba(255,250,235,.85)"; ctx.strokeText(l.naam.toUpperCase(), cx, cy); ctx.fillStyle = "#2b1d12"; ctx.fillText(l.naam.toUpperCase(), cx, cy);
+    if (l.hoofdstad) { ctx.font = "13px Georgia,serif"; ctx.strokeText("★ " + l.hoofdstad, cx, cy + fs * 0.9); ctx.fillText("★ " + l.hoofdstad, cx, cy + fs * 0.9); }
+    if (MAPEDIT) { ctx.beginPath(); ctx.arc(l.x * cv.width, l.y * cv.height, 12, 0, 7); ctx.fillStyle = "#fff"; ctx.fill(); ctx.lineWidth = 3; ctx.strokeStyle = "#8b2e1a"; ctx.stroke(); }
+  }
+  if (MAPYEAR !== null) { ctx.font = "700 26px Georgia,serif"; ctx.textAlign = "left"; ctx.lineWidth = 5; ctx.strokeStyle = "rgba(255,250,235,.9)"; const t = `${MAPYEAR} ${w.jaartelling || ""}`; ctx.strokeText(t, 14, 28); ctx.fillStyle = "#8b2e1a"; ctx.fillText(t, 14, 28); }
+}
+
+// ---------- het boek ----------
+function bookPages() {
+  const w = W(), P = [];
+  P.push({ t: "cover" }); P.push({ t: "toc" });
+  if (w.intro) P.push({ t: "intro" });
+  for (const h of w.hoofdstukken) P.push({ t: "hs", h });
+  if (w.landen.length) P.push({ t: "landen" });
+  if (w.gebeurtenissen.length) P.push({ t: "tijd" });
+  if (w.personen.length) P.push({ t: "mensen" });
+  return P;
+}
+const paras = t => String(t || "").split(/\n\s*\n|\n/).filter(x => x.trim()).map((p, i) => `<p class="${i === 0 ? "drop" : ""}">${E(p)}</p>`).join("");
+function pageHTML(pg, w, P) {
+  if (pg.t === "cover") return `<div style="text-align:center;padding:30px 0"><div style="font-size:64px">📖</div><h1 style="font-size:36px;margin:16px 0">${E(w.naam)}</h1><p class="sub">De geschiedenis van een wereld</p>${w.schrijver ? `<p style="margin-top:30px">door <b>${E(w.schrijver)}</b></p>` : ""}<div style="margin-top:26px">${w.landen.slice(0, 8).map(l => `<span style="display:inline-block;margin:3px">${flagSVG(l.vlag, 42, 28)}</span>`).join("")}</div></div>`;
+  if (pg.t === "toc") return `<h2>Inhoud</h2><div class="toc">${P.map((p, i) => p.t === "cover" || p.t === "toc" ? "" : `<a data-go="${i}"><span>${p.t === "hs" ? E(p.h.titel) : { intro: "Inleiding", landen: "De landen", tijd: "Tijdlijn", mensen: "Bekende personen" }[p.t]}</span><span>${i + 1}</span></a>`).join("")}</div>`;
+  if (pg.t === "intro") return `<h2>Inleiding</h2>${paras(w.intro)}`;
+  if (pg.t === "hs") { const h = pg.h, evs = (h.events || []).map(id => w.gebeurtenissen.find(e => e.id === id)).filter(Boolean); return `<p class="sub">Hoofdstuk ${w.hoofdstukken.indexOf(h) + 1}</p><h1>${E(h.titel)}</h1>${paras(h.tekst)}${evs.length ? `<div class="card"><b>In dit hoofdstuk</b>${evs.map(e => `<div class="dim">${E(e.jaar)} · ${(TYPES[e.type] || TYPES.overig).ic} ${E(e.titel)}</div>`).join("")}</div>` : ""}`; }
+  if (pg.t === "landen") return `<h2>De landen</h2>${w.landen.map(l => `<div style="margin:18px 0;border-bottom:1px solid var(--line);padding-bottom:12px"><div class="row">${flagSVG(l.vlag, 66, 44)}<div><h3 style="margin:0">${E(l.naam)}</h3><span class="dim">${E(l.regering || "")}${l.hoofdstad ? " · hoofdstad " + E(l.hoofdstad) : ""}${l.opgericht ? " · " + E(l.opgericht) + (l.opgeheven ? "–" + E(l.opgeheven) : "") : ""}</span></div></div>${l.motto ? `<p style="font-style:italic">“${E(l.motto)}”</p>` : ""}${paras(l.oorsprong)}${l.cultuur ? `<p>${E(l.cultuur)}</p>` : ""}</div>`).join("")}`;
+  if (pg.t === "tijd") return `<h2>Tijdlijn</h2>${sortEv(w).map(e => `<div style="margin:12px 0"><b style="color:var(--acc)">${E(e.jaar)}</b> ${(TYPES[e.type] || TYPES.overig).ic} <b>${E(e.titel)}</b>${e.tekst ? `<p class="dim" style="margin:4px 0;text-align:left">${E(e.tekst.slice(0, 280))}${e.tekst.length > 280 ? "…" : ""}</p>` : ""}</div>`).join("")}`;
+  if (pg.t === "mensen") return `<h2>Bekende personen</h2>${w.personen.map(p => `<div style="margin:14px 0"><h3 style="margin:0">${p.icon || "👤"} ${E(p.naam)}</h3><span class="dim">${E(p.rol || "")}${p.land ? " uit " + E(landNm(p.land)) : ""} · ${E(p.geboren || "?")}–${E(p.gestorven || "")}</span>${paras(p.verhaal)}</div>`).join("")}`;
+  return "";
+}
+function boekTab() {
+  const w = W(), P = bookPages();
+  if (PAGE === -1) { $("#main").innerHTML = P.map(pg => `<div class="book" style="margin-bottom:18px;break-after:page">${pageHTML(pg, w, P)}</div>`).join(""); PAGE = 0; return; }
+  PAGE = clamp(PAGE, 0, P.length - 1);
+  $("#main").innerHTML = `<div class="row noprint" style="margin-bottom:8px"><h2 class="grow" style="margin:0">📖 Het boek</h2><button class="btn" id="hs">📝 Hoofdstukken</button></div>
+    <div class="book">${pageHTML(P[PAGE], w, P)}</div>
+    <div class="pg noprint"><button class="btn" id="pv" ${PAGE === 0 ? "disabled" : ""}>◀ Vorige</button><span class="dim">${PAGE + 1} / ${P.length}</span><button class="btn" id="nx" ${PAGE >= P.length - 1 ? "disabled" : ""}>Volgende ▶</button></div>
+    ${!w.hoofdstukken.length ? `<div class="card noprint"><b>Tip:</b> schrijf hoofdstukken om er een echt verhaal van te maken. Kies gebeurtenissen en laat ✨ AI er een hoofdstuk van schrijven.</div>` : ""}`;
+  $("#pv").onclick = () => { PAGE--; render(); scrollTo(0, 0); }; $("#nx").onclick = () => { PAGE++; render(); scrollTo(0, 0); };
+  $("#hs").onclick = chaptersSheet;
+  document.querySelectorAll("[data-go]").forEach(a => a.onclick = () => { PAGE = +a.dataset.go; render(); scrollTo(0, 0); });
+  let sx = null; const bk = document.querySelector(".book"); bk.ontouchstart = e => sx = e.touches[0].clientX; bk.ontouchend = e => { if (sx === null) return; const dx = e.changedTouches[0].clientX - sx; sx = null; if (Math.abs(dx) > 70) { PAGE += dx < 0 ? 1 : -1; render(); scrollTo(0, 0); } };
+}
+function chaptersSheet() {
+  const w = W();
+  sheet("📝 Hoofdstukken", `${w.hoofdstukken.length ? `<div class="list">${w.hoofdstukken.map((h, i) => `<div class="it" style="cursor:default"><b style="flex:1;cursor:pointer" data-h="${h.id}">${i + 1}. ${E(h.titel)}</b><button class="btn sm" data-up="${i}" aria-label="Omhoog" ${i ? "" : "disabled"}>▲</button><button class="btn sm" data-dn="${i}" aria-label="Omlaag" ${i < w.hoofdstukken.length - 1 ? "" : "disabled"}>▼</button></div>`).join("")}</div>` : `<p class="dim">Nog geen hoofdstukken.</p>`}
+    <div class="row" style="margin-top:10px"><button class="btn p grow" id="nh">＋ Nieuw hoofdstuk</button></div>
+    <div class="row" style="margin-top:8px"><button class="btn ai grow" id="ah">✨ AI schrijft een hoofdstuk over een periode</button></div>`, (el, close) => {
+    el.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { close(); editChapter(b.dataset.h); });
+    el.querySelectorAll("[data-up]").forEach(b => b.onclick = () => { const i = +b.dataset.up; [w.hoofdstukken[i - 1], w.hoofdstukken[i]] = [w.hoofdstukken[i], w.hoofdstukken[i - 1]]; save(); close(); chaptersSheet(); render(); });
+    el.querySelectorAll("[data-dn]").forEach(b => b.onclick = () => { const i = +b.dataset.dn; [w.hoofdstukken[i + 1], w.hoofdstukken[i]] = [w.hoofdstukken[i], w.hoofdstukken[i + 1]]; save(); close(); chaptersSheet(); render(); });
+    el.querySelector("#nh").onclick = () => { close(); editChapter(null); };
+    el.querySelector("#ah").onclick = () => { close(); editChapter(null, true); };
+  });
+}
+function editChapter(id, aiFirst) {
+  const w = W(), isNew = !id, h = id ? JSON.parse(JSON.stringify(w.hoofdstukken.find(x => x.id === id))) : { id: uid(), titel: "", tekst: "", events: [] };
+  sheet(isNew ? "＋ Hoofdstuk" : "📝 " + E(h.titel), `
+    <label class="f">Titel</label><input class="t" id="hT" value="${E(h.titel)}" placeholder="bijv. De Eeuw van de Ontdekkers">
+    <label class="f">Over welke gebeurtenissen gaat het?</label><div style="max-height:180px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px">${sortEv(w).map(e => `<label style="display:block;padding:4px"><input type="checkbox" data-e="${e.id}" ${(h.events || []).includes(e.id) ? "checked" : ""}> <b>${E(e.jaar)}</b> ${(TYPES[e.type] || TYPES.overig).ic} ${E(e.titel)}</label>`).join("") || `<span class="dim">Nog geen gebeurtenissen.</span>`}</div>
+    <label class="f">Tekst</label><textarea class="t" id="hX" style="min-height:260px">${E(h.tekst)}</textarea>
+    <div class="aiRow"><button class="btn sm ai" id="hA">✨ Schrijf het hoofdstuk</button><button class="btn sm ai" id="hB">✨ Schrijf verder</button><button class="btn sm ai" id="hC">✨ Bedenk een titel</button></div>
+    <div class="row" style="margin-top:14px"><button class="btn p grow" id="sv">💾 Opslaan</button>${isNew ? "" : `<button class="btn" id="del" style="color:var(--acc)">🗑️</button>`}</div>`, (el, close) => {
+    const read = () => { h.titel = el.querySelector("#hT").value.trim(); h.tekst = el.querySelector("#hX").value; h.events = [...el.querySelectorAll("[data-e]:checked")].map(c => c.dataset.e); };
+    const evTxt = () => h.events.map(id => w.gebeurtenissen.find(e => e.id === id)).filter(Boolean).map(e => `${e.jaar}: ${e.titel}. ${e.tekst}`).join("\n");
+    el.querySelector("#hA").onclick = () => { read(); aiText(`Schrijf een hoofdstuk (5-7 alinea's) voor het geschiedenisboek${h.titel ? ' met de titel "' + h.titel + '"' : ""}. Vertel het als een spannend verhaal met hoofdrolspelers, dialogen mag, en oorzaken en gevolgen.${h.events.length ? "\nDe gebeurtenissen in dit hoofdstuk:\n" + evTxt() : " Kies zelf een interessante periode uit de wereld."}`, el.querySelector("#hX")); };
+    el.querySelector("#hB").onclick = () => { read(); aiText(`Schrijf het volgende deel van dit hoofdstuk (2-3 alinea's), sluit naadloos aan:\n\n${h.tekst.slice(-3000)}`, el.querySelector("#hX"), "VERVOLG"); };
+    el.querySelector("#hC").onclick = async () => { read(); const t = await aiText(`Bedenk één pakkende hoofdstuktitel (max 7 woorden) voor dit hoofdstuk:\n${(h.tekst || evTxt()).slice(0, 2000)}`, null); if (t) el.querySelector("#hT").value = t.replace(/["“”]/g, "").trim().split("\n")[0].slice(0, 80); };
+    el.querySelector("#sv").onclick = () => { read(); if (!h.titel) return toast("Geef het hoofdstuk een titel"); if (isNew) w.hoofdstukken.push(h); else Object.assign(w.hoofdstukken.find(x => x.id === id), h); save(); close(); TAB = "boek"; const P = bookPages(); PAGE = P.findIndex(p => p.t === "hs" && p.h.id === h.id); render(); };
+    const del = el.querySelector("#del"); if (del) del.onclick = () => { if (!del.dataset.s) { del.dataset.s = 1; del.textContent = "Zeker?"; return; } w.hoofdstukken = w.hoofdstukken.filter(x => x.id !== id); save(); close(); render(); };
+    if (aiFirst) setTimeout(() => el.querySelector("#hA").click(), 50);
+  });
+}
+function bookText() {
+  const w = W(); let s = `${w.naam}\n${"=".repeat(w.naam.length)}\n${w.schrijver ? "door " + w.schrijver + "\n" : ""}\n`;
+  if (w.intro) s += `INLEIDING\n\n${w.intro}\n\n`;
+  w.hoofdstukken.forEach((h, i) => s += `HOOFDSTUK ${i + 1}: ${h.titel}\n\n${h.tekst}\n\n`);
+  if (w.landen.length) s += `DE LANDEN\n\n` + w.landen.map(l => `${l.naam} (${l.regering}${l.hoofdstad ? ", " + l.hoofdstad : ""})\n${l.motto ? "“" + l.motto + "”\n" : ""}${l.oorsprong}\n${l.cultuur || ""}\n`).join("\n") + "\n";
+  if (w.gebeurtenissen.length) s += `TIJDLIJN\n\n` + sortEv(w).map(e => `${e.jaar}  ${(TYPES[e.type] || TYPES.overig).n}: ${e.titel}\n${e.tekst}\n`).join("\n") + "\n";
+  if (w.personen.length) s += `BEKENDE PERSONEN\n\n` + w.personen.map(p => `${p.naam}, ${p.rol} (${p.geboren}-${p.gestorven})\n${p.verhaal}\n`).join("\n");
+  return s;
+}
+
+// ---------- AI-modus: wereldhelper ----------
+let CHAT = [];
+function aiTab() {
+  const w = W();
+  $("#main").innerHTML = `<h2>✨ AI-wereldhelper</h2>
+    ${!AIok ? `<div class="card">✨ De AI werkt als je Wereldboek opent <b>in Claude</b>. Hier kun je gewoon zelf schrijven; je werk blijft bewaard.</div>` : `<p class="dim">Vraag wat je wilt: "verzin 3 landen in de woestijn", "laat een revolutie uitbreken in Valoria", "wat als het noorden een nieuw continent ontdekt?" De helper zet het meteen in je boek.</p>`}
+    <div class="aiRow">${["Verzin 3 nieuwe landen die bij mijn wereld passen", "Laat een grote revolutie uitbreken", "Er wordt een nieuw continent ontdekt", "Begin een wereldoorlog tussen de grootste landen", "Wat zijn de belangrijkste uitvindingen van mijn wereld?", "Schrijf een hoofdstuk over de oorsprong van de wereld"].map(q => `<button class="btn sm" data-q="${E(q)}">${E(q)}</button>`).join("")}</div>
+    <div class="chat" id="chat">${CHAT.map(m => `<div class="msg ${m.r}">${E(m.t)}</div>`).join("")}</div>
+    <div class="row" style="margin-top:10px;position:sticky;bottom:calc(70px + env(safe-area-inset-bottom));background:var(--bg);padding:6px 0"><textarea class="t grow" id="ask" style="min-height:48px;height:48px" placeholder="Vraag de wereldhelper…"></textarea><button class="btn ai" id="go" ${AIok ? "" : "disabled"}>➤</button></div>
+    <div class="card"><h3 style="margin-top:0">🌍 Hele wereld laten verzinnen</h3><p class="dim">De AI maakt een complete start: landen met vlaggen en oorsprong, plus een tijdlijn met ontdekkingen, revoluties en oorlogen.</p><input class="t" id="gw" placeholder="Thema, bijv. 'eilanden met piraten en draken' (leeg = verras me)"><button class="btn ai" id="gwb" style="width:100%;margin-top:8px" ${AIok ? "" : "disabled"}>🌍 Verzin mijn wereld</button></div>
+    <div class="stat">${[["🏳️", w.landen.length, "landen"], ["📜", w.gebeurtenissen.length, "gebeurtenissen"], ["✊", w.gebeurtenissen.filter(e => e.type === "revolutie").length, "revoluties"], ["🧭", w.gebeurtenissen.filter(e => e.type === "ontdekking").length, "ontdekkingen"], ["⚔️", w.gebeurtenissen.filter(e => e.type === "oorlog").length, "oorlogen"], ["👤", w.personen.length, "personen"]].map(([i, n, t]) => `<div>${i}<b>${n}</b>${t}</div>`).join("")}</div>`;
+  document.querySelectorAll("[data-q]").forEach(b => b.onclick = () => { $("#ask").value = b.dataset.q; ask(); });
+  $("#go").onclick = ask; $("#gwb").onclick = () => genWorld($("#gw").value.trim());
+  const c = $("#chat"); c.lastElementChild && c.lastElementChild.scrollIntoView({ block: "nearest" });
+}
+function chatAdd(r, t) { CHAT.push({ r, t }); const c = $("#chat"); if (c) { const d = document.createElement("div"); d.className = "msg " + r; d.textContent = t; c.appendChild(d); d.scrollIntoView({ block: "nearest" }); return d; } }
+const TOOLS = () => [
+  { name: "maak_land", description: "Voeg een nieuw land toe aan de wereld.", inputSchema: { type: "object", properties: { naam: { type: "string" }, regering: { type: "string" }, hoofdstad: { type: "string" }, leider: { type: "string" }, motto: { type: "string" }, opgericht: { type: "number" }, oorsprong: { type: "string", description: "2 alinea's" }, cultuur: { type: "string" }, geografie: { type: "string" }, kleuren: { type: "array", items: { type: "string" } } }, required: ["naam"] },
+    execute: i => { const l = mkLand(i); W().landen.push(l); save(); chatAdd("t", "🏳️ Land toegevoegd: " + l.naam); return { ok: true, id: l.id }; } },
+  { name: "wijzig_land", description: "Pas gegevens van een bestaand land aan (bijv. nieuwe regering of leider na een revolutie, of opgeheven-jaar als het verdwijnt).", inputSchema: { type: "object", properties: { naam: { type: "string" }, regering: { type: "string" }, leider: { type: "string" }, hoofdstad: { type: "string" }, opgeheven: { type: "number" }, nieuweNaam: { type: "string" } }, required: ["naam"] },
+    execute: i => { const l = W().landen.find(x => x.naam.toLowerCase() === String(i.naam).toLowerCase()); if (!l) throw new Error("land bestaat niet"); for (const k of ["regering", "leider", "hoofdstad"]) if (i[k]) l[k] = String(i[k]); if (i.opgeheven !== undefined) l.opgeheven = String(i.opgeheven); if (i.nieuweNaam) l.naam = String(i.nieuweNaam); save(); chatAdd("t", "✏️ Aangepast: " + l.naam); return { ok: true }; } },
+  { name: "maak_gebeurtenis", description: "Voeg een gebeurtenis toe aan de tijdlijn. Types: " + Object.keys(TYPES).join(", "), inputSchema: { type: "object", properties: { type: { type: "string" }, jaar: { type: "number" }, titel: { type: "string" }, tekst: { type: "string", description: "1-3 alinea's" }, landen: { type: "array", items: { type: "string" }, description: "namen van bestaande landen" } }, required: ["type", "jaar", "titel", "tekst"] },
+    execute: i => { const e = addAIEvent(i); save(); chatAdd("t", `${(TYPES[e.type] || TYPES.overig).ic} ${e.jaar}: ${e.titel}`); return { ok: true }; } },
+  { name: "maak_persoon", description: "Voeg een bekend persoon toe.", inputSchema: { type: "object", properties: { naam: { type: "string" }, rol: { type: "string" }, land: { type: "string" }, geboren: { type: "number" }, gestorven: { type: "number" }, verhaal: { type: "string" } }, required: ["naam"] },
+    execute: i => { const L = W().landen.find(l => l.naam.toLowerCase() === String(i.land || "").toLowerCase()); W().personen.push({ id: uid(), naam: String(i.naam), rol: String(i.rol || ""), land: L ? L.id : "", geboren: String(i.geboren ?? ""), gestorven: String(i.gestorven ?? ""), icon: "👤", verhaal: String(i.verhaal || "") }); save(); chatAdd("t", "👤 Persoon toegevoegd: " + i.naam); return { ok: true }; } },
+  { name: "maak_hoofdstuk", description: "Voeg een hoofdstuk aan het boek toe met lange verhalende tekst.", inputSchema: { type: "object", properties: { titel: { type: "string" }, tekst: { type: "string", description: "4-8 alinea's" } }, required: ["titel", "tekst"] },
+    execute: i => { W().hoofdstukken.push({ id: uid(), titel: String(i.titel), tekst: String(i.tekst), events: [] }); save(); chatAdd("t", "📝 Hoofdstuk toegevoegd: " + i.titel); return { ok: true }; } }
+];
+async function ask() {
+  const q = $("#ask").value.trim(); if (!q || !SAMPLE) return; $("#ask").value = ""; chatAdd("u", q); const bub = chatAdd("a", "…"); $("#go").disabled = true;
+  const hist = CHAT.filter(m => m.r !== "t").slice(-8, -1).map(m => ({ role: m.r === "u" ? "user" : "assistant", content: m.t }));
+  const sys = `Je bent de Wereldhelper van de app Wereldboek: je helpt een jonge schrijver een verzonnen wereld en haar geschiedenis te bedenken. ${STYLE} Gebruik de tools om dingen echt in het boek te zetten wanneer de schrijver iets wil laten gebeuren of maken; gebruik bestaande landnamen exact. Antwoord daarna kort (max 4 zinnen) in het Nederlands wat je gedaan hebt of geef je ideeën.\n\nDE WERELD NU:\n${worldBrief(6000)}`;
+  const msgs = hist.length ? [{ role: "user", content: sys + "\n\n(Begin van het gesprek)" }, { role: "assistant", content: "Ik ben er klaar voor." }].concat(hist).concat([{ role: "user", content: q }]) : sys + "\n\nVRAAG: " + q;
+  try { const r = await SAMPLE(msgs, { tools: TOOLS(), onText: ({ text }) => { bub.textContent = text; }, cache: false }); bub.textContent = r.text || "Klaar!"; fixChat(bub.textContent); }
+  catch (e) { bub.textContent = e.code === "rate_limited" ? "Even rustig, probeer het zo opnieuw." : e.code === "not_granted" ? "Je gaf geen toestemming voor AI." : "Dat lukte niet: " + (e.message || "fout"); fixChat(bub.textContent); }
+  finally { const g = $("#go"); if (g) g.disabled = false; $("#ttl") && render2(); }
+}
+function fixChat(t) { for (let i = CHAT.length - 1; i >= 0; i--) if (CHAT[i].r === "a") { CHAT[i].t = t; break; } }
+function render2() { const w = W(); if (w) $("#ttl").innerHTML = `${E(w.naam)}<small>${w.landen.length} landen · ${w.gebeurtenissen.length} gebeurtenissen · ${w.hoofdstukken.length} hoofdstukken</small>`; }
+async function genWorld(theme) {
+  if (!SAMPLE) { toast("✨ AI werkt alleen als je de app in Claude opent"); return; }
+  if (W().landen.length && !confirm("De AI voegt landen en gebeurtenissen toe aan je bestaande wereld. Doorgaan?")) return;
+  chatAdd("t", "🌍 De AI verzint je wereld… dit duurt even.");
+  const r = await aiJSON(`Verzin een complete startwereld voor een geschiedenisboek${theme ? " met thema: " + theme : ""}. Maak 5 landen met elk een eigen karakter, en 12 gebeurtenissen verspreid over minstens 800 jaar: minstens 2 ontdekkingen, 2 revoluties (één ervan laat een nieuw land ontstaan), 2 oorlogen, 1 vredesverdrag, 1 uitvinding en 1 ramp. Geef de wereld ook een naam, een jaartelling en een inleiding.`,
+    `{"wereld":"","jaartelling":"bijv. na de Grote Vloed","inleiding":"2 alinea's","landen":[{"naam":"","regering":"","hoofdstad":"","leider":"","motto":"","opgericht":0,"oorsprong":"2 alinea's","cultuur":"","geografie":"","kleuren":["#rrggbb","#rrggbb","#rrggbb"],"embleem":"emoji"}],"gebeurtenissen":[{"type":"","jaar":0,"titel":"","tekst":"","landen":["namen"],"nieuwLand":{"naam":"","regering":"","hoofdstad":"","leider":"","oorsprong":""}}],"personen":[{"naam":"","rol":"","land":"","geboren":0,"gestorven":0,"verhaal":""}]}`);
+  if (!r) { chatAdd("t", "❌ Dat lukte niet, probeer het nog eens."); return; }
+  const w = W(); if (r.wereld && (w.naam === "Nieuwe wereld" || w.naam === "Mijn wereld")) w.naam = String(r.wereld).slice(0, 60); if (r.jaartelling) w.jaartelling = String(r.jaartelling).slice(0, 40); if (r.inleiding && !w.intro) w.intro = String(r.inleiding);
+  const n = (r.landen || []).length; (r.landen || []).forEach((x, i) => { const l = mkLand(x); l.x = 0.2 + 0.6 * ((i * 0.618) % 1); l.y = 0.25 + 0.5 * ((i * 0.37 + 0.1) % 1); w.landen.push(l); });
+  (r.gebeurtenissen || []).forEach(addAIEvent);
+  for (const p of (r.personen || [])) { const L = w.landen.find(l => l.naam.toLowerCase() === String(p.land || "").toLowerCase()); w.personen.push({ id: uid(), naam: String(p.naam || "?"), rol: String(p.rol || ""), land: L ? L.id : "", geboren: String(p.geboren ?? ""), gestorven: String(p.gestorven ?? ""), icon: "👤", verhaal: String(p.verhaal || "") }); }
+  save(); chatAdd("t", `✅ ${w.naam}: ${n} landen, ${(r.gebeurtenissen || []).length} gebeurtenissen en ${(r.personen || []).length} personen.`); render();
+}
+
+load(); if (DB.cur && !W()) DB.cur = null; render();
+window.__wb = () => ({ DB, render, setTab, addAIEvent, mkLand, newWorld });
+</script>
+</body>
+</html>

@@ -83,6 +83,7 @@ h1 small{display:block;font-size:13px;letter-spacing:6px;color:#d7263d;text-shad
   <h1>TOY FACTORY<br>NIGHT SHIFT<small>TOYLIFE.CO · CHAPTER 1</small></h1>
   <p>Your first night shift at Toylife.CO. The building has been closed for years. Yet the lights are still on.</p>
   <button class="btn" id="go" type="button" disabled>Loading…</button>
+  <button class="btn" id="goL" type="button" disabled style="background:#5a0610;border-color:#d7263d">🌙 THE LONG NIGHT<br><small style="font-weight:600">chapter 1, 2 &amp; 3 as one big chapter · extra jumpscares</small></button>
   <button class="btn alt" id="go2" type="button" disabled>▶ Chapter 2: Teeth &amp; Ashes</button>
   <button class="btn alt" id="go3" type="button" disabled>▶ Chapter 3: The Basement</button>
   <button class="btn alt" id="sndTest" type="button">🔊 Sound test</button><div id="sndRes" style="font:12px monospace;color:#9cf;max-width:330px;white-space:pre-wrap"></div>
@@ -644,7 +645,7 @@ async function dollyScene() { S.stage = 14; S.lock = true; S.boltWait = true; mu
   $("fade").style.transition = "opacity 2s"; $("fade").style.opacity = 0; $("red").style.opacity = 0.5; await sleep(1800);
   sfx("laugh"); await say("dolEN", "You made a genuine mistake, that counts for the whole factory. MUHUHAHAHAA.", 5200);
   fade(1); await sleep(1800); endScreen(); }
-function endScreen() { S.playing = false; chaseOn = false; musicBox(false); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 1<small>TOYLIFE.CO</small></h1><p>Mr. Muizel lies under the toys. Dolly is broken. But something in the factory is now wide awake.</p><p style="color:#7fd1ff">📻 Ellien: "Something is buzzing in the vents. Little teeth. They count to thirty-two..."</p><p style="color:#d7263d;font-weight:800">Chapter 2 is coming.</p><button class="btn" type="button" onclick="location.href='?ch=2'">▶ Chapter 2</button><button class="btn alt" type="button" onclick="location.reload()">↻ Play again</button>`; e.classList.remove("hidden"); }
+function endScreen() { if (LONG) return longNext(2); S.playing = false; chaseOn = false; musicBox(false); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 1<small>TOYLIFE.CO</small></h1><p>Mr. Muizel lies under the toys. Dolly is broken. But something in the factory is now wide awake.</p><p style="color:#7fd1ff">📻 Ellien: "Something is buzzing in the vents. Little teeth. They count to thirty-two..."</p><p style="color:#d7263d;font-weight:800">Chapter 2 is coming.</p><button class="btn" type="button" onclick="location.href='?ch=2'">▶ Chapter 2</button><button class="btn alt" type="button" onclick="location.reload()">↻ Play again</button>`; e.classList.remove("hidden"); }
 // ---- Ellien-verhalen als je de kamers binnenloopt ----
 const LORE = [
   ["Testkamer 1", ["Toylife.CO started in 1962 as an ordinary toy factory. Trains, dolls, spinning tops. Until the Living Toys project.", "Toys that play with you. That know you. That never leave. Sounds sweet, right?"]],
@@ -866,7 +867,7 @@ async function liftEnding() { S.stage = 9; chaseOn = false; S.lock = true; W2.ga
   CH.frank.h.visible = false; buzzLevel(0); lookAt(new V3(29, 0.8, -119)); sfx("lift"); S.liftShake = true; await sleep(1200);
   await say("bolt", "We made it... bleep. Going down."); await say("ell", "You made it. Good. Come down to the basement. I'm waiting for you.");
   await say("ell", "It's been so long since I had... a new night shift."); sfx("radio"); await sleep(600); sfx("buzzby"); await say("fr", "Thirty-one... thirty-two...", 2600); fade(1); await sleep(1800); endScreen2(); }
-function endScreen2() { S.playing = false; chaseOn = false; buzzLevel(0); hud(false); $("batt").classList.add("hidden"); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 2<small>TOYLIFE.CO</small></h1><p>Burnerd is still listening in the ashes. Dolly is still watching. The swarm is still counting. And Ellien is waiting in the basement...</p><p style="color:#d7263d;font-weight:800">Chapter 3: The Basement is next.</p><button class="btn" type="button" onclick="location.href='?ch=3'">▶ Chapter 3</button><button class="btn alt" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
+function endScreen2() { if (LONG) return longNext(3); S.playing = false; chaseOn = false; buzzLevel(0); hud(false); $("batt").classList.add("hidden"); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 2<small>TOYLIFE.CO</small></h1><p>Burnerd is still listening in the ashes. Dolly is still watching. The swarm is still counting. And Ellien is waiting in the basement...</p><p style="color:#d7263d;font-weight:800">Chapter 3: The Basement is next.</p><button class="btn" type="button" onclick="location.href='?ch=3'">▶ Chapter 3</button><button class="btn alt" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
 let scareCd = 0;
 function tick2(dt) { const rm = roomAt(P.p.x, P.p.z), rn = rm && rm.name;
   if (S.playing) {
@@ -1122,7 +1123,7 @@ async function dawn() { S.stage = 10; S.lock = true; sfx("lift"); for (let i = 0
   sfxAt("thump", W3.crate.position); await sleep(600); sfxAt("thump", W3.crate.position); W3.lid.rotation.z = 0.4; W3.lid.position.y += 0.15; lookAt(new V3(-28.4, 1, -152.4)); await sleep(900);
   const m = CH.muis; m.h.visible = true; m.h.position.set(-28.4, -1.2, -152.4); m.state = "look"; m.h.rotation.y = Math.atan2(P.p.x + 28.4, P.p.z + 152.4); for (let i = 0; i < 30; i++) { m.h.position.y += 0.03; await sleep(40); } sfx("sting");
   await say("bolt", "Bl-bleep... Mr. Muizel. He's in the delivery truck. Those toys are being shipped... to children."); await sleep(500); fade(1); await sleep(1800); endScreen3(); }
-function endScreen3() { S.playing = false; chaseOn = false; buzzLevel(0); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 3<small>TOYLIFE.CO</small></h1><p>You survived your first night shift. Meester Draad's strings are cut. But the Toylife truck leaves at sunrise... and Mr. Muizel is in it.</p><p style="color:#d7263d;font-weight:800">Chapter 4: Deliveries is coming.</p><button class="btn" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
+function endScreen3() { if (LONG) return longEnd(); S.playing = false; chaseOn = false; buzzLevel(0); hud(false); const e = $("start"); e.innerHTML = `<h1>END OF<br>CHAPTER 3<small>TOYLIFE.CO</small></h1><p>You survived your first night shift. Meester Draad's strings are cut. But the Toylife truck leaves at sunrise... and Mr. Muizel is in it.</p><p style="color:#d7263d;font-weight:800">Chapter 4: Deliveries is coming.</p><button class="btn" type="button" onclick="location.reload()">↻ Back to menu</button>`; e.classList.remove("hidden"); }
 const SPIN_WP = [[-15, -26.5], [-37, -26.5], [-37, -32.5], [-15, -32.5], [-15, -38.5], [-37, -38.5], [-37, -44.5], [-15, -44.5], [-15, -51.5], [-37, -51.5]];
 function tick3(dt) { const rm = roomAt(P.p.x, P.p.z), rn = rm && rm.name;
   if (S.playing) {
@@ -1182,7 +1183,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
   cam.position.set(P.p.x + (Math.random() - 0.5) * sh * 0.08, P.eye + Math.sin(P.bob * 2) * 0.035 + (Math.random() - 0.5) * sh * 0.08, P.p.z); cam.rotation.set(P.pitch + Math.sin(tt * 0.9) * 0.004, P.yaw + Math.sin(P.bob) * 0.006, 0);
   // ---- lampen (pool met de dichtstbijzijnde) ----
   const flk = S.flickerAll > 0; if (flk) S.flickerAll -= dt;
-  const cand = lamps.map(L => { let on = L.circuit === "nood" ? (S.power ? 0.4 : 1) : L.circuit === "sun" ? (S.dawn ? 1 : 0) : S.power ? 1 : 0; if (S.ending || L.dead) on = 0; if (on && (L.flick || flk)) on *= (Math.random() < (flk ? 0.35 : 0.04)) ? 0.1 : 1; L.fx.material = L.dead ? fixtureDead : L.red ? fixtureRed : fixtureOn; L.fx.visible = true; L.cur = on; return [L, L.p.distanceToSquared(P.p)]; }).sort((a, b) => a[1] - b[1]);
+  const cand = lamps.map(L => { let on = L.circuit === "nood" ? (S.power ? 0.4 : 1) : L.circuit === "sun" ? (S.dawn ? 1 : 0) : S.power ? 1 : 0; if (S.ending || L.dead || S.blackout) on = 0; if (on && (L.flick || flk)) on *= (Math.random() < (flk ? 0.35 : 0.04)) ? 0.1 : 1; L.fx.material = L.dead ? fixtureDead : L.red ? fixtureRed : fixtureOn; L.fx.visible = true; L.cur = on; return [L, L.p.distanceToSquared(P.p)]; }).sort((a, b) => a[1] - b[1]);
   fixtureOn.emissiveIntensity = S.power && !S.ending ? 2 : 0.02;
   POOL.forEach((l, i) => { const c = cand[i]; if (!c) { l.intensity = 0; return; } const L = c[0]; l.position.copy(L.p); l.color.copy(L.col); l.distance = L.dist; l.intensity = L.int * L.cur; });
   amb.intensity = S.ending ? 0 : S.power ? 0.35 : 0.12; flash.visible = S.flashOn && !S.ending; scene.fog.density = S.ending ? 0.12 : 0.055;
@@ -1197,6 +1198,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
     const v = new V3(bp.x, 0, bp.z); collide(v, 0.22); bp.x = v.x; bp.z = v.z; bp.y = 0; }
   if (CH.bolt) CH.bolt.update(tt, dt);
   if (CHAP && CHAP.tick) CHAP.tick(dt);
+  if (LONG) longTick(dt);
   updDust(dt); ambient(dt); heart(dt, S.danger || 0);
   for (const L of lamps) if (L.cone) { L.cone.visible = L.cur > 0.3; L.cone.material.opacity = 0.045 * L.cur; }
   // ---- interactie-knop ----
@@ -1234,23 +1236,97 @@ function tick1(dt) {
   if (CH.lola.h.visible) { CH.lola.update(tt, dt); if (S.endLight) { POOL[0].position.set(CH.lola.h.position.x, 2.2, CH.lola.h.position.z + 0.6); POOL[0].color.set("#ff2010"); POOL[0].intensity = 6; POOL[0].distance = 5; } }
 }
 
+// ================= THE LONG NIGHT: hoofdstuk 1, 2 en 3 als één lange nacht, met extra jumpscares =================
+let LONG = /long=1/.test(location.search);
+const LN = { next: 30, busy: false, st: null, stare: null, behind: null, cnt: 0 };
+function lnLoad() { try { return JSON.parse(localStorage.getItem("longnight") || "null") || { t: 0, scares: 0, part: 1 }; } catch (e) { return { t: 0, scares: 0, part: 1 }; } }
+function lnSave(o) { try { localStorage.setItem("longnight", JSON.stringify(o)); } catch (e) { } }
+let LNS = lnLoad();
+// eigen gruwelgezicht (getekend, geen bestaand personage)
+const jsC = document.createElement("canvas"); jsC.width = 512; jsC.height = 640; jsC.style.cssText = "position:fixed;left:50%;top:50%;width:min(130vw,130vh);height:auto;transform:translate(-50%,-50%) scale(.2);z-index:30;pointer-events:none;opacity:0;filter:contrast(1.25)";
+document.body.appendChild(jsC);
+(function drawFace() { const g = jsC.getContext("2d"), W2 = 512, H2 = 640;
+  const sk = g.createRadialGradient(256, 290, 40, 256, 300, 300); sk.addColorStop(0, "#efe4d6"); sk.addColorStop(0.7, "#c9b8a4"); sk.addColorStop(1, "#5a4636");
+  g.fillStyle = sk; g.beginPath(); g.ellipse(256, 320, 215, 290, 0, 0, 7); g.fill();
+  g.strokeStyle = "rgba(40,20,10,.55)"; g.lineWidth = 3; for (let k = 0; k < 9; k++) { g.beginPath(); let x = 130 + Math.random() * 250, y = 90 + Math.random() * 120; g.moveTo(x, y); for (let j = 0; j < 7; j++) { x += (Math.random() - 0.5) * 50; y += 18 + Math.random() * 22; g.lineTo(x, y); } g.stroke(); }
+  for (const s of [-1, 1]) { const ex = 256 + s * 92, ey = 270;
+    g.fillStyle = "#000"; g.beginPath(); g.ellipse(ex, ey, 62, 74, s * 0.15, 0, 7); g.fill();
+    const gl = g.createRadialGradient(ex, ey + 6, 1, ex, ey + 6, 16); gl.addColorStop(0, "#fff"); gl.addColorStop(0.35, "#ff2a1a"); gl.addColorStop(1, "rgba(255,0,0,0)"); g.fillStyle = gl; g.beginPath(); g.arc(ex, ey + 6, 16, 0, 7); g.fill();
+    g.strokeStyle = "rgba(0,0,0,.8)"; g.lineWidth = 5; g.beginPath(); g.moveTo(ex - 10, ey + 72); g.lineTo(ex - 18, ey + 150); g.stroke(); }
+  g.fillStyle = "#120202"; g.beginPath(); g.moveTo(90, 430); g.quadraticCurveTo(256, 610, 422, 430); g.quadraticCurveTo(256, 500, 90, 430); g.fill();
+  g.fillStyle = "#e8e0c8"; for (let k = 0; k < 15; k++) { const x = 105 + k * 21.5, t = Math.sin(k / 14 * Math.PI); g.beginPath(); g.moveTo(x, 438 + t * 30); g.lineTo(x + 10, 478 + t * 55); g.lineTo(x + 20, 440 + t * 30); g.fill(); g.beginPath(); g.moveTo(x, 470 + t * 95); g.lineTo(x + 10, 430 + t * 60); g.lineTo(x + 20, 470 + t * 95); g.fill(); }
+  g.strokeStyle = "#3a1a10"; g.lineWidth = 4; for (const s of [-1, 1]) for (let k = 0; k < 6; k++) { const x = 256 + s * (170 - k * 12), y = 420 - k * 14; g.beginPath(); g.moveTo(x - 8, y - 8); g.lineTo(x + 8, y + 8); g.stroke(); }
+  g.fillStyle = "rgba(90,0,0,.85)"; for (let k = 0; k < 5; k++) { const x = 150 + Math.random() * 220; g.fillRect(x, 500 + Math.random() * 40, 5, 60 + Math.random() * 60); }
+})();
+function screech(v = 1) { if (!AC) return; const t = AC.currentTime, o = AC.createGain(); o.gain.setValueAtTime(0.0001, t); o.gain.exponentialRampToValueAtTime(1.4 * v, t + 0.03); o.gain.exponentialRampToValueAtTime(0.0001, t + 1.1); o.connect(master);
+  for (const [f, ty] of [[620, "sawtooth"], [931, "square"], [1240, "sawtooth"], [410, "triangle"]]) { const s = AC.createOscillator(); s.type = ty; s.frequency.setValueAtTime(f, t); s.frequency.exponentialRampToValueAtTime(f * 2.6, t + 0.25); s.frequency.exponentialRampToValueAtTime(f * 1.7, t + 1); const lfo = AC.createOscillator(), lg = AC.createGain(); lfo.frequency.value = 37; lg.gain.value = f * 0.08; lfo.connect(lg); lg.connect(s.frequency); lfo.start(t); lfo.stop(t + 1.1); s.connect(o); s.start(t); s.stop(t + 1.1); }
+  const len = AC.sampleRate * 0.9, b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.5); const n = AC.createBufferSource(), ng = AC.createGain(); n.buffer = b; ng.gain.value = 0.9 * v; n.connect(ng); ng.connect(o); n.start(t); }
+function breath(pos) { if (!AC) return; sfxAt("whisper", pos, 12); const t = AC.currentTime, len = AC.sampleRate * 1.6, b = AC.createBuffer(1, len, AC.sampleRate), d = b.getChannelData(0); for (let i = 0; i < len; i++) { const x = i / len; d[i] = (Math.random() * 2 - 1) * Math.sin(x * Math.PI * 2) ** 2 * 0.6; } const n = AC.createBufferSource(), f = AC.createBiquadFilter(), g2 = AC.createGain(); f.type = "bandpass"; f.frequency.value = 900; g2.gain.value = 0.5; n.buffer = b; n.connect(f); f.connect(g2); g2.connect(master); n.start(t); }
+async function faceLunge() { LN.cnt++; LNS.scares = (LNS.scares || 0) + 1; screech(); P.shake = 1.8; $("red").style.opacity = 0.9; whiteFlash && whiteFlash();
+  jsC.style.transition = "none"; jsC.style.opacity = 1; jsC.style.transform = "translate(-50%,-50%) scale(.25) rotate(-4deg)"; void jsC.offsetWidth;
+  jsC.style.transition = "transform .32s cubic-bezier(.2,1.6,.4,1)"; jsC.style.transform = "translate(-50%,-50%) scale(1.15) rotate(3deg)";
+  await sleep(420); jsC.style.transition = "transform .25s ease-in,opacity .25s"; jsC.style.transform = "translate(-50%,-50%) scale(1.6) rotate(-2deg)"; await sleep(260); jsC.style.opacity = 0; await sleep(300); $("red").style.opacity = 0; }
+function stalker() { if (!LN.st) { LN.st = wrapC(makeChar("muis")); LN.st.h.visible = false; LN.st.h.scale.setScalar(1.05); } return LN.st; }
+const fwd = () => new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)), rgt = () => new V3(Math.cos(P.yaw), 0, -Math.sin(P.yaw));
+function inside(v) { const r = roomAt(v.x, v.z); return !!r; }
+function faceTo(st) { const dx = P.p.x - st.h.position.x, dz = P.p.z - st.h.position.z; st.h.rotation.set(0, Math.atan2(dx, dz), 0); }
+const SCARES = {
+  async bang() { sfx("crash"); sfx("slam"); P.shake = 1.4; S.flickerAll = 1.6; await sleep(500); sfx("groan"); await sleep(1200); },
+  async lights() { const st = stalker(); S.blackout = true; const fl = S.flashOn; S.flashOn = false; sfx("zap"); sfx("thump"); await sleep(900); breath(P.p.clone().addScaledVector(fwd(), 1)); await sleep(1500);
+    const p = P.p.clone().addScaledVector(fwd(), 1.25); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "attack"; st.h.visible = true; S.flashOn = true; await sleep(180); await faceLunge(); st.h.visible = false; S.flashOn = fl || true; S.blackout = false; },
+  async runby() { const st = stalker(), f = fwd(), r = rgt(), a = P.p.clone().addScaledVector(f, 6).addScaledVector(r, -5), b = P.p.clone().addScaledVector(f, 6).addScaledVector(r, 5);
+    if (!inside(a) || !inside(b) || !inside(P.p.clone().addScaledVector(f, 6))) return SCARES.bang();
+    st.h.position.set(a.x, 0, a.z); st.h.rotation.set(0, Math.atan2(b.x - a.x, b.z - a.z), 0); st.state = "run"; st.h.visible = true; sfxAt("thump", st.h.position, 20); sfx("sting");
+    for (let t = 0; t <= 1; t += 0.06) { st.h.position.lerpVectors(a, b, t); await sleep(45); } st.h.visible = false; sfxAt("slam", b, 20); await sleep(400); say("jij", "What... what was THAT?!"); },
+  async behind() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), -1.5); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; breath(p); LN.behind = { t: 0, yaw: P.yaw }; },
+  async stare() { const st = stalker(), p = P.p.clone().addScaledVector(fwd(), 9); if (!inside(p)) return SCARES.bang(); st.h.position.set(p.x, 0, p.z); faceTo(st); st.state = "idle"; st.h.visible = true; sfx("musicnote"); LN.stare = { t: 0, seen: 0 }; },
+  async whisper() { const side = Math.random() < 0.5 ? -1 : 1; breath(P.p.clone().addScaledVector(rgt(), side * 1.2)); await sleep(1500); say("jij", side < 0 ? "Somebody whispered my name. On my left." : "Something just breathed in my ear..."); sfx("laugh"); await sleep(800); }
+};
+async function runScare(k) { LN.busy = true; try { await SCARES[k](); } catch (e) { } if (k !== "behind" && k !== "stare") LN.busy = false; }
+function longTick(dt) {
+  if (!LONG) return; if (S.playing) LNS.t = (LNS.t || 0) + dt;
+  const st = LN.st;
+  if (LN.behind) { LN.behind.t += dt; let dy = P.yaw - LN.behind.yaw; dy = Math.abs(Math.atan2(Math.sin(dy), Math.cos(dy))); if (st) { st.update(tt, dt); faceTo(st); }
+    if (dy > 2.1) { LN.behind = null; faceLunge().then(() => { if (st) st.h.visible = false; LN.busy = false; }); }
+    else if (LN.behind.t > 6) { LN.behind = null; if (st) st.h.visible = false; LN.busy = false; say("jij", "I feel like something was right behind me..."); } }
+  if (LN.stare && st) { LN.stare.t += dt; st.update(tt, dt); faceTo(st); const dx = st.h.position.x - P.p.x, dz = st.h.position.z - P.p.z, d = Math.hypot(dx, dz), f = fwd(), dot = (dx * f.x + dz * f.z) / Math.max(0.01, d);
+    if (dot > 0.85) LN.stare.seen += dt; if (d < 3.2) { LN.stare = null; faceLunge().then(() => { st.h.visible = false; LN.busy = false; }); }
+    else if (LN.stare.seen > 1.6) { LN.stare = null; st.h.visible = false; S.flickerAll = 0.8; sfx("sting"); LN.busy = false; say("jij", "It was standing there. Watching me. And now it's gone."); }
+    else if (LN.stare.t > 14) { LN.stare = null; st.h.visible = false; LN.busy = false; } }
+  if (st && st.h.visible && !LN.behind && !LN.stare) st.update(tt, dt);
+  if (!S.playing || S.lock || S.ui || S.chase || S.caught || LN.busy || S.ending) return;
+  LN.next -= dt; if (LN.next > 0) return;
+  const part = CHN || 1, pool = ["bang", "whisper", "runby", "lights", "behind", "stare", "runby", "lights"];
+  const k = pool[(Math.random() * pool.length) | 0]; LN.next = (38 + Math.random() * 40) / (1 + 0.2 * (part - 1)); runScare(k);
+}
+const PARTS = { 2: ["PART 2", "TEETH & ASHES", "The lift drops. Somewhere below, something is counting teeth..."], 3: ["PART 3", "THE BASEMENT", "The lift falls even deeper. Nobody comes back from the basement."] };
+const fmtT = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
+async function longNext(n) { S.playing = false; chaseOn = false; try { musicBox(false); buzzLevel(0); } catch (e) { } hud(false); LNS.part = n; lnSave(LNS);
+  fade(1); await sleep(1200); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${PARTS[n][0]} · ${PARTS[n][1]}</small></h1><p>${PARTS[n][2]}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnGo">▶ Keep going</button>`; e.classList.remove("hidden"); fade(0);
+  await sleep(1400); audioInit(); await faceLunge();
+  $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; }; }
+async function longEnd() { S.playing = false; chaseOn = false; hud(false); fade(1); await sleep(1500); await faceLunge(); LNS.part = 1; const done = { ...LNS }; lnSave({ t: 0, scares: 0, part: 1 });
+  const e = $("start"); e.innerHTML = `<h1>THE LONG NIGHT<br>SURVIVED<small>TOYLIFE.CO</small></h1><p>Chapter 1, 2 and 3 in one night. The sun comes up over the factory. But in the back of the delivery truck, two black eyes open...</p><p style="color:#f3c969">🌙 Total time: ${fmtT(done.t)} · 😱 ${done.scares || 0} jumpscares</p><button class="btn" type="button" onclick="location.href='?'">↻ Back to menu</button>`; e.classList.remove("hidden"); fade(0); }
+
 // ================= start =================
 let CHAP = null, CHN = 1;
 const CH1 = { build() { buildWorld(); buildChars(); setupStory(); }, tick: tick1, async start() { P.p.set(0, 0, -0.9); P.yaw = 0; sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "The doors slam shut behind me. Great. First night."); obj("Look around the entrance", "The shop is on the left"); } };
-async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Chapter 1"; $("go2").disabled = false; $("go3").disabled = false;
+async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Chapter 1"; $("go2").disabled = false; $("go3").disabled = false; $("goL").disabled = false;
+  if (LONG) { const n = +((location.search.match(/ch=(\d)/) || [0, 1])[1]); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${n > 1 ? PARTS[n][0] + " · " + PARTS[n][1] : "PART 1 · THE FACTORY"}</small></h1><p>${n > 1 ? PARTS[n][2] : "Your first night shift. It is going to be a long one."}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t || 0)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnC">▶ Continue</button><button class="btn alt" type="button" onclick="location.href='?'">Menu</button>`; $("lnC").onclick = () => startChapter(n); return; }
   if (/ch=2/.test(location.search)) $("go2").classList.remove("alt"); if (/ch=3/.test(location.search)) $("go3").classList.remove("alt"); }
 async function startChapter(n) { audioInit(); try { if (voicesOn && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) { }
-  CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; $("go").disabled = $("go2").disabled = $("go3").disabled = true; $("go").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
+  CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; for (const id of ["go", "go2", "go3", "goL", "lnC"]) if ($(id)) $(id).disabled = true; if ($("go")) $("go").textContent = "Loading…"; if ($("lnC")) $("lnC").textContent = "Loading…"; await sleep(60); CHAP.build(); prefetchVoices(n); S.ready = true;
   $("start").classList.add("hidden"); S.playing = true; hud(true); $("joyHint").classList.remove("hidden"); await CHAP.start(); }
 $("voices").onclick = () => { voicesOn = !voicesOn; $("voices").textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); };
 $("sndTest").onclick = () => { const out = [], show = () => $("sndRes").textContent = out.join("\n"); audioInit(); out.push("webaudio: " + (AC ? AC.state : "none")); tone("triangle", 660, 660, 0.3, 0.2); show();
   const id = VLIST && VLIST.ch1 && VLIST.ch1[0]; out.push("voices list: " + (VLIST ? (VLIST.all || []).length : "not loaded")); show(); if (!id) return;
   const a = new Audio("voices/" + id + ".mp3"); a.play().then(() => { out.push("voice file: playing ✓"); show(); }).catch(e => { out.push("voice file: " + e.name + " " + e.message); show(); });
   VEL.src = "voices/" + id + ".mp3"; VEL.play().then(() => { out.push("voice element: ✓"); show(); }).catch(e => { out.push("voice element: " + e.name); show(); }); };
-$("go").onclick = () => startChapter(1); $("go2").onclick = () => startChapter(2); $("go3").onclick = () => startChapter(3);
+$("goL").onclick = () => { LONG = true; LNS = { t: 0, scares: 0, part: 1 }; lnSave(LNS); history.replaceState(null, "", "?long=1&ch=1"); startChapter(1); }; $("go").onclick = () => { LONG = false; startChapter(1); }; $("go2").onclick = () => startChapter(2); $("go3").onclick = () => startChapter(3);
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
 window.__g = { get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
+window.__ln = () => ({ runScare, LN, S, P, endScreen, endScreen2, endScreen3, get LNS() { return LNS; } });
 boot();
 </script>
 </body>

@@ -1170,7 +1170,7 @@ const WZ = (() => {
       ? (i, out) => { const x = i % W, y = (i / W) | 0; let n = 0; out[n++] = y * W + (x + W - 1) % W; out[n++] = y * W + (x + 1) % W; if (y > 0) out[n++] = i - W; if (y < H - 1) out[n++] = i + W; return n; }
       : (i, out) => { const x = i % W, y = (i / W) | 0; let n = 0; if (x > 0) out[n++] = i - 1; if (x < W - 1) out[n++] = i + 1; if (y > 0) out[n++] = i - W; if (y < H - 1) out[n++] = i + W; return n; };
     const tmp = new Int32Array(4);
-    const target = grootte === "ultra" ? 11000 : grootte === "giga" ? 3300 : grootte === "mega" ? 2000 : grootte === "groot" ? 560 : 320;
+    const target = grootte === "titan" ? 20000 : grootte === "ultra" ? 11000 : grootte === "giga" ? 3300 : grootte === "mega" ? 2000 : grootte === "groot" ? 560 : 320;
     const PS = Math.max(40, landN / target);
     // heel kleine landen (Vaticaan, Andorra ...) opgaan in hun buurland
     const cnt = new Map(); for (let i = 0; i < N; i++) if (land[i]) cnt.set(ctry[i], (cnt.get(ctry[i]) || 0) + 1);
@@ -1288,7 +1288,7 @@ const WZ = (() => {
   const newNation = (s, id, name, i, cap, extra) => Object.assign({ id, name, col: colorFor(name, i), bot: true, alive: true, pool: 0, capital: cap, tiles: 0, provs: 0, val: 0, allies: [], fac: 0, target: 0, mode: "", nextT: 0, think: Math.random() * 2, traitorUntil: -1, killedBy: 0, made: 0, ideo: null, focus: { done: [], cur: null, left: 0 }, fxs: s.diff ? DIFF[s.diff].fxs : 1, tag: String(name).replace(/\s+(II|III|IV|V|VI|\d+)$/, "") }, extra || {});
   function newGame(w, opts) {
     ensureClaims(w);
-    const g = opts.mode === "spawn" ? newSpawnGame(w, opts) : newCountryGame(w, opts); g.pv = w.pv || 0; return g;
+    const g = opts.mode === "spawn" ? newSpawnGame(w, opts) : newCountryGame(w, opts); g.pv = w.pv || 0; if (opts.px) pxInit(w, g); return g;
   }
   // RoFront-stijl: lege kaart, iedereen kiest een startplek en breidt uit in niemandsland
   function newSpawnGame(w, opts) {
@@ -1466,10 +1466,60 @@ const WZ = (() => {
     const sc = s.scen && SCEN[s.scen.y]; if (!sc || !s.scen.hist) return; const EV = s.scen.list || sc.ev;
     while (s.scen.i < EV.length && EV[s.scen.i][0] * (s.scen.slow || 1) <= s.t) {
       const [, kind, who, what, datum, tekst] = EV[s.scen.i++]; const A = byName(s, who); if (!A) continue;
-      const targets = Array.isArray(what) ? what.map(n => byName(s, n)).filter(Boolean) : [];
-      if (A.id === s.me) { (s.histPend = s.histPend || []).push({ kind, who, what, datum, tekst }); continue; }
+      let targets = Array.isArray(what) ? what.map(n => byName(s, n)).filter(Boolean) : [];
+      const chk = histOk(w, s, A, kind, what, targets, datum, tekst); if (chk.skip) { if (chk.why) s.ev.push({ type: "hist", datum, tekst: "🔀 " + chk.why, id: A.id }); continue; } targets = chk.targets;
+      if (A.id === s.me) { (s.histPend = s.histPend || []).push({ kind, who, what: Array.isArray(what) ? targets.map(x => x.name) : what, datum, tekst }); continue; }
       applyHist(w, s, A, kind, what, targets);
       if (tekst) s.ev.push({ type: "hist", datum, tekst, id: A.id });
+    }
+  }
+
+  // ---------- de geschiedenis past zich aan wat jij hebt gedaan ----------
+  const pw = (s, id) => { const n = s.nations[id]; if (!n || !n.alive) return 0; let p = power(s, id) + n.provs * 40; for (const v of s.nations) if (v && v.alive && v.overlord === id) p += power(s, v.id) + v.provs * 40; return p; };
+  const sidePw = (s, id) => { const n = s.nations[id]; if (!n) return 0; if (!n.fac) return pw(s, id); let p = 0; for (const m of members(s, n.fac)) p += pw(s, m.id); return p; };
+  function histOk(w, s, A, kind, what, targets, datum, tekst) {
+    const me = s.me && s.nations[s.me], meIn = T => T.id === s.me || (me && (allied(s, T.id, s.me) || T.overlord === s.me));
+    if (kind === "war" || kind === "annex") {
+      const gone = Array.isArray(what) ? what.filter(nm => !byName(s, nm)) : [];
+      targets = targets.filter(T => T.overlord !== A.id && !(A.fac && A.fac === T.fac));
+      if (!targets.length) return { skip: true, why: gone.length ? `In het echt: ${tekst || A.name + " valt " + what.join(", ") + " aan"} Maar in jouw geschiedenis bestaat ${gone.join(" en ")} niet meer.` : "" };
+      if (kind === "war" && A.id !== s.me && A.bot) {
+        const mine = pw(s, A.id) + (A.fac ? sidePw(s, A.id) * 0.5 : 0), theirs = targets.reduce((x, T) => x + sidePw(s, T.id), 0);
+        if (targets.some(meIn) && mine < theirs * 0.35) return { skip: true, why: `In het echt: ${tekst || A.name + " valt " + targets.map(x => x.name).join(", ") + " aan."} Maar in jouw geschiedenis durft ${A.name} dat niet: de tegenstander is veel te sterk geworden.` };
+      }
+    }
+    if (kind === "join") {
+      const f = s.factions.find(f => f.naam === what), L = f && s.nations[f.leider];
+      if (!f || !L || !L.alive || !members(s, f.id).length) return { skip: true, why: `In het echt sloot ${A.name} zich nu aan bij de ${what}. Maar die alliantie bestaat in jouw geschiedenis niet meer.` };
+      if (A.id !== s.me && me && !allied(s, s.me, L.id)) { let enemy = 0; for (const m of members(s, f.id)) if (atWar(s, m.id, s.me) || (me.fac && s.nations[m.id].target && allied(s, s.me, s.nations[m.id].target))) { enemy = 1; break; }
+        if (enemy && sidePw(s, L.id) < sidePw(s, s.me) * 0.5) return { skip: true, why: `In het echt sloot ${A.name} zich nu aan bij de ${what}. Maar in jouw geschiedenis blijft ${A.name} neutraal: de ${what} staat er te slecht voor.` }; }
+    }
+    return { skip: false, targets };
+  }
+  function altTick(w, s) {
+    const sc = s.scen; if (!sc || s.watch) return;
+    if (!sc.cap0) { sc.cap0 = {}; sc.prov0 = {}; sc.fall = {}; for (const n of s.nations) if (n && n.alive) { sc.cap0[n.id] = n.capital; sc.prov0[n.id] = n.provs; } return; }
+    const me = s.nations[s.me];
+    // hoofdsteden die vallen, en landen die daarna opgeven
+    for (const id in sc.cap0) { const T = s.nations[id], cp = sc.cap0[id]; if (!T || !T.alive || sc.fall[id]) continue; const C = s.owner[cp]; if (!C || C === +id || allied(s, C, +id)) continue;
+      sc.fall[id] = 1; const B = s.nations[C], cn = "%CAP%";
+      const gives = T.id !== s.me && !T.overlord && T.provs < sc.prov0[id] * 0.55 && B && B.alive && !B.overlord;
+      s.ev.push({ type: "hist", datum: "", tekst: `🏛️ ${cn} is gevallen! ${B ? B.name : "De vijand"} heeft de hoofdstad van ${T.name} ingenomen.${gives ? ` ${T.name} capituleert en wordt een vazal van ${B.name}.` : T.id === s.me ? " Je regering vlucht naar een andere stad." : ""}`, id: C, cap: cp, tn: T.name });
+      if (gives) makeVassal(w, s, C, T.id);
+    }
+    if (!me || !me.alive) return;
+    // de speler wordt te machtig: de anderen gaan samenwerken
+    const sh = me.tiles / w.landN;
+    if (!sc.coal && sh > Math.max(0.2, (sc.prov0[s.me] || 0) / w.P * 2.2)) {
+      const cand = s.nations.filter(n => n && n.alive && n.bot && n.id !== s.me && !n.overlord && !allied(s, n.id, s.me)).sort((a, b) => pw(s, b.id) - pw(s, a.id)).slice(0, 4);
+      if (cand.length >= 2) { sc.coal = 1; const L = cand[0]; if (L.fac) leaveFac(s, L.id); const f = makeFac(s, L.id, "Coalitie tegen " + me.name); for (const n of cand.slice(1)) { if (n.fac) leaveFac(s, n.id); joinFac(s, n.id, f.id); } for (const n of cand) { n.target = s.me; n.lockT = s.me; n.lockUntil = s.t + 200; }
+        s.ev.push({ type: "hist", datum: "", tekst: `🌍 De wereld schrikt van ${me.name}. ${cand.map(n => n.name).join(", ")} vormen de Coalitie tegen ${me.name}!`, id: L.id }); }
+    }
+    // jouw kant wint: neutrale landen kiezen de kant van de winnaar
+    if (me.fac && (sc.wagon || 0) < 6 && Math.random() < 0.06) {
+      const mine = sidePw(s, s.me); let rival = 0; for (const f of s.factions) { if (f.id === me.fac) continue; let p = 0; for (const m of members(s, f.id)) p += pw(s, m.id); rival = Math.max(rival, p); }
+      if (mine > rival * 2) { const opts = s.nations.filter(n => n && n.alive && n.bot && !n.fac && !n.overlord && !atWar(s, n.id, s.me) && n.provs >= 2); const N = opts[(Math.random() * opts.length) | 0];
+        if (N) { joinFac(s, N.id, me.fac); sc.wagon = (sc.wagon || 0) + 1; const f = facOf(s, me.fac); s.ev.push({ type: "hist", datum: "", tekst: `🤝 ${N.name} kiest de kant van de winnaar en sluit zich aan bij ${f ? f.naam : "jouw alliantie"}.`, id: N.id }); } }
     }
   }
   function applyHist(w, s, A, kind, what, targets) {
@@ -1737,9 +1787,24 @@ const WZ = (() => {
   }
   function stopFighting(s, a, b) { for (const x of s.armies) if ((x.o === a && x.fight === b) || (x.o === b && x.fight === a)) { x.path = []; x.prog = 0; x.fight = 0; } }
   function power(s, id) { let p = s.nations[id].pool; for (const a of s.armies) if (a.o === id) p += a.n; return p; }
+
+  // ---------- verdragen verbreken ----------
+  function breakNap(s, a, b) {
+    if (!nap(s, a, b)) return { err: "jullie hebben geen verdrag" };
+    delete s.naps[napKey(a, b)]; const A = s.nations[a], B = s.nations[b];
+    A.trustT = s.t + 240; A.broken = (A.broken || 0) + 1; if (!A.bot) A.stab = Math.max(0, (A.stab ?? 60) - 8);
+    if (B && B.bot) { B.target = a; B.lockT = a; B.lockUntil = s.t + 150; B.refuse = B.refuse || {}; B.refuse["n" + a] = s.t + 300; B.refuse["a" + a] = s.t + 300; }
+    s.ev.push({ type: "napBroken", id: a, vs: b }); return { ok: true };
+  }
+  function declareIndep(w, s, id) {
+    const A = s.nations[id]; if (!A || !A.overlord) return { err: "je bent geen vazal" };
+    const L = s.nations[A.overlord]; A.overlord = 0; if (L) { A.allies = A.allies.filter(x => x !== L.id); L.allies = L.allies.filter(x => x !== id); if (L.bot) { L.target = id; L.lockT = id; L.lockUntil = s.t + 200; } }
+    s.ev.push({ type: "indep", id, vs: L ? L.id : 0 }); return { ok: true };
+  }
   function acceptChance(s, from, to) {
     const A = s.nations[from], B = s.nations[to];
     if (B.traitorUntil > s.t || A.traitorUntil > s.t) return 0;
+    if ((A.trustT || 0) > s.t) return 0.05;
     let p = 0.35 + 0.3 * Math.min(1, power(s, from) / Math.max(1, power(s, to)));
     if (s.armies.some(x => x.o === from && x.fight === to) || s.armies.some(x => x.o === to && x.fight === from)) p -= 0.45;
     if (B.target === from) p -= 0.3;
@@ -1767,6 +1832,7 @@ const WZ = (() => {
   function addArmy(s, o, p, n) { const N0 = s.nations[o], pm = (N0 && N0.pm) || { tank: 0, art: 0, air: 0 }; const a = { id: s.seq++, o, p, n, path: [], prog: 0, sea: false, fight: 0, front: null, mx: Object.assign({}, pm), mor: 1 }; s.armies.push(a); return a; }
   function armiesIn(s, p) { return s.armies.filter(a => a.p === p && a.prog < 0.5); }
   function createArmy(w, s, id, p, amount) {
+    if (s.px) return { err: "in de pixelmodus heb je geen losse legers: tik op een vijand en kies Aanvallen" };
     const n = s.nations[id]; if (s.owner[p] !== id) return { err: "niet jouw provincie" };
     amount = Math.min(n.pool, amount); if (amount < MIN_ARMY) return { err: "te weinig reserve" };
     n.pool -= amount;
@@ -1821,6 +1887,7 @@ const WZ = (() => {
   }
   // Aanvallen met een deel van je reserve: nieuw leger vanaf de beste eigen provincie
   function attackWithPool(w, s, id, goal, frac) {
+    if (s.px) return pxAttack(w, s, id, s.owner[goal], frac, goal);
     const n = s.nations[id], amount = Math.floor(n.pool * frac);
     if (s.owner[goal] === id) return { err: "is al van jou" };
     if (amount < MIN_ARMY) return { err: "te weinig reserve" };
@@ -1936,7 +2003,7 @@ const WZ = (() => {
       if (!s.pendReq && best && bs > 0.9) { const kind = bs > 1.8 && !nap(s, s.me, best.id) ? "ally" : nap(s, s.me, best.id) ? "ally" : "nap"; s.pendReq = { id: best.id, kind }; s.ev.push({ type: "friendReq", id: best.id, kind }); }
       s.nextReq = s.t + 75 + Math.random() * 60;
     }
-    scenTick(w, s);
+    scenTick(w, s); s._alt = (s._alt || 0) + dt; if (s._alt >= 3) { s._alt = 0; altTick(w, s); }
     if (!s._hoi) { s._hoi = 1; hoiInit(w, s); countBld(w, s); }
     if (!(s._regT > s.t)) { s._regT = s.t + 2; assignReg(w, s); }
     // stabiliteit van de speler
@@ -1978,6 +2045,7 @@ const WZ = (() => {
       }
     }
     for (const [q, list] of att) battle(w, s, q, list, dt);
+    if (s.px) pxStep(w, s, dt);
     // verdediging herstelt, maar niet tijdens een aanval
     for (let p = 0; p < w.P; p++) { if (att.has(p)) continue; const m = milMax(w, s, p); if (s.mil[p] < m) s.mil[p] = Math.min(m, s.mil[p] + m * 0.03 * dt); }
     s.armies = s.armies.filter(a => a.n >= 20);
@@ -2022,7 +2090,8 @@ const WZ = (() => {
     let gA = 0, gL = 0, gS = 0, gD = 0; for (const a of attackers) { const g = genOf(s, a); if (g) { gA = Math.max(gA, g.atk || 0); gL = Math.max(gL, g.loss || 0); gS = Math.max(gS, g.sea || 0); } }
     const meA = (attackers[0].o === s.me ? (DIFF[s.diff].meAtk || 1) : 1) * (1 + gA), meL = meA / (1 - gL);
     const seaPen = (attackers.every(a => a.path[0] && a.path[0].sea) ? 0.7 * Math.min(1.3, fa.sea) * (1 + gS) : 1) * fa.atk * meA;
-    const capBonus = (s.nations[o] && s.nations[o].capital === q ? 1.25 : 1) * (1 + 0.25 * bunk(s, q)) * TERR[terOf(w, q)].def;
+    const rivB = w.rivPair && attackers.some(a => w.rivPair.has(a.p < q ? a.p * 100000 + q : q * 100000 + a.p)) ? 1.3 : 1;
+    const capBonus = rivB * (s.nations[o] && s.nations[o].capital === q ? 1.25 : 1) * (1 + 0.25 * bunk(s, q)) * TERR[terOf(w, q)].def;
     const am = attackers.reduce((x, a) => x + a.n * armyMul(w, s, a, true, q), 0) / A;
     for (const a of attackers) a.mor = Math.max(0.3, (a.mor ?? 1) - 0.012 * dt);
     if (defs.length) {
@@ -2105,7 +2174,7 @@ const WZ = (() => {
   }
   // dunne slierten en ingesloten provincies: wie vrijwel omsingeld is door een vijand en geen leger meer heeft, valt na een tijdje vanzelf
   function pockets(w, s) {
-    if (s.t < (s.peaceUntil || 0)) return; let flips = 0; const has = new Set(); for (const a of s.armies) if (a.n > 0) { has.add(a.p + ":" + a.o); }
+    if (s.px || s.t < (s.peaceUntil || 0)) return; let flips = 0; const has = new Set(); for (const a of s.armies) if (a.n > 0) { has.add(a.p + ":" + a.o); }
     for (let p = 0; p < w.P && flips < 6; p++) {
       const o = s.owner[p]; if (!o) continue; const O = s.nations[o]; if (!O || O.capital === p || has.has(p + ":" + o)) continue;
       const adj = w.adj[p]; if (adj.length < 3) continue; let own = 0, tot = 0; const c = new Map();
@@ -2116,6 +2185,97 @@ const WZ = (() => {
       capture(w, s, p, [{ o: e, n: 1, path: [] }]); flips++;
     }
     if (flips) { for (const n of s.nations) if (n && n.alive && n.provs <= 0) recountOne(w, s, n.id); }
+  }
+
+  // ---------- pixeloorlog (zoals RoWorld): aanvallen kruipen pixel voor pixel, provincies blijven voor de politiek ----------
+  const PXH = new WeakMap(), PXR = new WeakMap();
+  function hNew() { return { k: new Float32Array(512), v: new Int32Array(512), n: 0 }; }
+  function hPush(h, key, val) { if (h.n >= h.k.length) { const k2 = new Float32Array(h.k.length * 2); k2.set(h.k); h.k = k2; const v2 = new Int32Array(h.v.length * 2); v2.set(h.v); h.v = v2; } let i = h.n++; while (i > 0) { const p = (i - 1) >> 1; if (h.k[p] <= key) break; h.k[i] = h.k[p]; h.v[i] = h.v[p]; i = p; } h.k[i] = key; h.v[i] = val; }
+  function hPop(h) { const top = h.v[0]; h.n--; if (h.n <= 0) { h.n = 0; return top; } const key = h.k[h.n], val = h.v[h.n]; let i = 0; for (;;) { let c = 2 * i + 1; if (c >= h.n) break; if (c + 1 < h.n && h.k[c + 1] < h.k[c]) c++; if (h.k[c] >= key) break; h.k[i] = h.k[c]; h.v[i] = h.v[c]; i = c; } h.k[i] = key; h.v[i] = val; return top; }
+  function pxRT(w, s) { let R = PXR.get(s); if (R) return R; R = { pPrev: Int16Array.from(s.owner), mix: new Set(), touched: new Set(), ch: [], tmp: new Int32Array(4) };
+    for (let p = 0; p < w.P; p++) { const o = s.owner[p]; for (let k = w.start[p]; k < w.start[p + 1]; k++) if (s.tOwn[w.list[k]] !== o) { R.mix.add(p); break; } }
+    PXR.set(s, R); return R; }
+  function pxInit(w, s) {
+    s.px = 1; s.tOwn = new Int16Array(w.N); s.patk = [];
+    for (let p = 0; p < w.P; p++) { const o = s.owner[p]; for (let k = w.start[p]; k < w.start[p + 1]; k++) s.tOwn[w.list[k]] = o; }
+    for (const a of s.armies) { const n = s.nations[a.o]; if (n) n.pool += a.n; } s.armies = [];
+    PXR.delete(s); pxRT(w, s);
+  }
+  const pxEnc = a => { const out = []; let v = a[0], c = 0; for (let i = 0; i < a.length; i++) { if (a[i] === v) { c++; continue; } out.push(v.toString(36) + ":" + c.toString(36)); v = a[i]; c = 1; } out.push(v.toString(36) + ":" + c.toString(36)); return out.join(";"); };
+  const pxDec = (str, N) => { const a = new Int16Array(N); let i = 0; for (const r of str.split(";")) { const k = r.indexOf(":"); const v = parseInt(r.slice(0, k), 36), c = parseInt(r.slice(k + 1), 36); a.fill(v, i, i + c); i += c; } return a; };
+  function pxKey(w, a, i, nbO) { const W = w.W; let dx = (i % W) - a.ax; if (w.wrap) { if (dx > W / 2) dx -= W; else if (dx < -W / 2) dx += W; } const dy = ((i / W) | 0) - a.ay; return Math.random() * 2.2 - nbO * 0.9 + Math.sqrt(dx * dx + dy * dy) / (Math.sqrt(w.PS) * 3) * 0.7; }
+  function pxBuild(w, s, a) {
+    const R = pxRT(w, s), o = a.o, T = a.t, h = hNew(), tmp = R.tmp, cand = new Set();
+    for (let p = 0; p < w.P; p++) { if (s.owner[p] !== T) continue; for (const q of w.adj[p]) if (s.owner[q] === o) { cand.add(p); break; } }
+    for (const p of R.mix) { cand.add(p); for (const q of w.adj[p]) if (s.owner[q] === T) cand.add(q); }
+    for (const p of cand) for (let k = w.start[p]; k < w.start[p + 1]; k++) { const i = w.list[k]; if (s.tOwn[i] !== T) continue; const m = w.nb(i, tmp); let nb = 0; for (let j = 0; j < m; j++) if (s.tOwn[tmp[j]] === o && w.land[tmp[j]]) nb++; if (nb) hPush(h, pxKey(w, a, i, nb), i); }
+    PXH.set(a, h); return h;
+  }
+  function pxAttack(w, s, o, T, frac, aimP) {
+    const n = s.nations[o]; if (!n || !n.alive) return { err: "geen land" };
+    if (T === o) return { err: "is al van jou" };
+    if (T && (allied(s, o, T) || nap(s, o, T))) return { err: "dat is een bondgenoot of je hebt een niet-aanvalsverdrag" };
+    if (T && (s.t < s.peaceUntil || s.t < (s.nations[T].immuneUntil || 0))) return { err: "de oorlog is nog niet begonnen" };
+    const amount = Math.floor(n.pool * frac); if (amount < MIN_ARMY) return { err: "te weinig reserve" };
+    const old = s.patk.find(a => a.o === o && a.t === T);
+    if (old) { n.pool -= amount; old.n += amount; old.ax = w.cx[aimP]; old.ay = w.cy[aimP]; pxBuild(w, s, old); return { ok: true, troops: amount, a: null, more: true }; }
+    const a = { o, t: T, n: amount, ax: w.cx[aimP], ay: w.cy[aimP], c: 0, id: s.seq++ };
+    const h = pxBuild(w, s, a); if (!h.n) return { err: "geen landgrens · in de pixelmodus val je alleen aan over land" };
+    n.pool -= amount; s.patk.push(a);
+    if (T) { const B = s.nations[T]; if (B.bot && (!B.target || Math.random() < 0.7)) B.target = o; if (n.bot) n.target = T; }
+    return { ok: true, troops: amount, a: null };
+  }
+  function pxSetTile(s, R, i, o) { s.tOwn[i] = o; R.ch.push(i); }
+  function pxStep(w, s, dt) {
+    if (PXR.get(s) && PXR.get(s).pPrev.length !== w.P) PXR.delete(s);
+    const R = pxRT(w, s), tmp = R.tmp;
+    if (s.armies.length) { for (const a of s.armies) { const n = s.nations[a.o]; if (n) n.pool += a.n; } s.armies = []; }
+    // provincies die via de politiek (verdrag, annexatie, opstand) van eigenaar wisselden: alle pixels mee
+    for (let p = 0; p < w.P; p++) if (s.owner[p] !== R.pPrev[p]) { const o = s.owner[p]; for (let k = w.start[p]; k < w.start[p + 1]; k++) { const i = w.list[k]; if (s.tOwn[i] !== o) pxSetTile(s, R, i, o); } R.pPrev[p] = o; R.mix.delete(p); }
+    for (const p of R.mix) { const o = s.owner[p]; for (let k = w.start[p]; k < w.start[p + 1]; k++) { const i = w.list[k], x = s.tOwn[i]; if (x && x !== o && !(s.nations[x] && s.nations[x].alive)) pxSetTile(s, R, i, o); } }
+    const D = DIFF[s.diff];
+    for (const a of s.patk) {
+      const A = s.nations[a.o], T = a.t, B = T ? s.nations[T] : null;
+      if (!A || !A.alive || (T && (!B || !B.alive || !hostile(s, a.o, T)))) { a.done = 1; continue; }
+      let h = PXH.get(a) || pxBuild(w, s, a);
+      const fA = FX(A), avg = TUNE.mil * 1.2, rate = w.PS * 0.13 * (0.5 + Math.min(1.6, a.n / avg)) * fA.speed * (A.id === s.me ? 1 : 0.9);
+      a.c += rate * dt; let guard = 0;
+      while (a.c >= 1 && h.n && guard++ < 4000) {
+        const i = hPop(h); if (s.tOwn[i] !== T) continue;
+        const m = w.nb(i, tmp); let nb = 0; for (let j = 0; j < m; j++) if (s.tOwn[tmp[j]] === a.o) nb++; if (!nb) continue;
+        const p = w.prov[i], tf = TERR[terOf(w, p)] ? TERR[terOf(w, p)].def || 1 : 1;
+        const cost = Math.max(0.4, (s.mil[p] * 0.4 + milMax(w, s, p) * 0.6) / Math.max(1, w.size[p])) * tf * (w.river && w.river[i] ? 2.4 : 1) * (A.id === s.me ? 1 / D.meAtk : 1) / (fA.atk || 1);
+        if (a.n < cost) { a.done = 1; break; }
+        a.n -= cost; a.c -= 1; s.mil[p] = Math.max(0, s.mil[p] - cost * 0.15); if (B) B.pool = Math.max(0, B.pool - cost * 0.12);
+        pxSetTile(s, R, i, a.o); R.touched.add(p); R.mix.add(p);
+        for (let j = 0; j < m; j++) { const q = tmp[j]; if (s.tOwn[q] === T && w.land[q]) { const m2 = w.nb(q, R.tmp2 || (R.tmp2 = new Int32Array(4))); let n2 = 0; for (let k = 0; k < m2; k++) if (s.tOwn[R.tmp2[k]] === a.o) n2++; hPush(h, pxKey(w, a, q, n2), q); } }
+      }
+      if (!h.n || a.n < 1) a.done = 1;
+      if (T) s.battles = s.battles || {};
+    }
+    for (const a of s.patk) if (a.done) { const A = s.nations[a.o]; if (A && A.alive) A.pool += a.n; PXH.delete(a); }
+    s.patk = s.patk.filter(a => !a.done);
+    // provincie omslaan als de meeste pixels van een ander zijn
+    for (const p of R.touched) {
+      const c = new Map(); for (let k = w.start[p]; k < w.start[p + 1]; k++) { const o = s.tOwn[w.list[k]]; c.set(o, (c.get(o) || 0) + 1); }
+      let best = 0, bc = -1; for (const [o, v] of c) if (v > bc) { bc = v; best = o; }
+      if (c.size === 1) R.mix.delete(p);
+      if (best && best !== s.owner[p] && bc > w.size[p] * 0.5) { capture(w, s, p, [{ o: best, n: 1, path: [] }]); }
+      R.pPrev[p] = s.owner[p];
+    }
+    R.touched.clear();
+  }
+  function pxChanges(s) { const R = PXR.get(s); if (!R || !R.ch.length) return null; const c = R.ch; R.ch = []; return c; }
+  function pxBot(w, s, n, D, peace) {
+    const id = n.id, mine = s.patk.filter(a => a.o === id), cap = poolCap(w, s, id);
+    if (mine.length >= 2) return;
+    // niemandsland eerst
+    let free = -1; for (let p = 0; p < w.P && free < 0; p++) if (s.owner[p] === 0 && w.adj[p].some(q => s.owner[q] === id)) free = p;
+    if (free >= 0 && n.pool > cap * 0.2 && !mine.some(a => a.t === 0)) { pxAttack(w, s, id, 0, 0.45, free); return; }
+    if (peace || !n.target || n.pool < cap * (0.3 + Math.random() * 0.2) * (1.2 - D.aggr * 0.4)) return;
+    const T = s.nations[n.target]; if (!T || !T.alive) return;
+    let aim = T.capital; if (Math.random() < 0.6) { let bd = Infinity; for (let p = 0; p < w.P; p++) if (s.owner[p] === n.target && w.adj[p].some(q => s.owner[q] === id)) { const d = Math.random(); if (d < bd) { bd = d; aim = p; } } }
+    const r = pxAttack(w, s, id, n.target, 0.3 + Math.random() * 0.35, aim); if (r.err && r.err.startsWith("geen landgrens")) n.nextT = 0;
   }
   function capture(w, s, q, attackers) {
     // twee landen vallen tegelijk aan en een van hen is de speler: de provincie wordt gedeeld
@@ -2308,6 +2468,7 @@ const WZ = (() => {
     const B = s.nations[o]; if (!B || allied(s, id, o)) return { err: "al bondgenoot" };
     if (nap(s, id, o)) return { err: "jullie hebben al een verdrag" };
     B.refuse = B.refuse || {}; if ((B.refuse["n" + id] || 0) > s.t) return { err: B.name + " wil voorlopig niet" };
+    if ((s.nations[id].trustT || 0) > s.t) { B.refuse["n" + id] = s.t + 45; return { err: B.name + " vertrouwt je niet meer sinds je een verdrag verbrak" }; }
     const ratio = power(s, id) / Math.max(1, power(s, o)), want = Math.max(0.2, Math.min(0.9, 0.35 + ratio * 0.35) - (B.target === id ? 0.15 : 0));
     if (Math.random() > want) { B.refuse["n" + id] = s.t + 45; return { err: B.name + " weigert" }; }
     s.naps = s.naps || {}; s.naps[napKey(id, o)] = s.t + 240; stopFighting(s, id, o); if (B.target === id) B.target = 0;
@@ -2315,7 +2476,7 @@ const WZ = (() => {
     return { ok: true };
   }
   // ---------- oorlog en vrede ----------
-  function atWar(s, a, b) { const A = s.nations[a], B = s.nations[b]; if (!A || !B || !A.alive || !B.alive || a === b) return false; return A.target === b || B.target === a || s.armies.some(x => (x.o === a && x.fight === b) || (x.o === b && x.fight === a)); }
+  function atWar(s, a, b) { const A = s.nations[a], B = s.nations[b]; if (!A || !B || !A.alive || !B.alive || a === b) return false; return A.target === b || B.target === a || s.armies.some(x => (x.o === a && x.fight === b) || (x.o === b && x.fight === a)) || (!!s.patk && s.patk.some(x => (x.o === a && x.t === b) || (x.o === b && x.t === a))); }
   // > 0: a wint de oorlog, < 0: b wint
   function warScore(w, s, a, b) { const wl = s.wl || {}, ca = wl[a + ">" + b] || 0, cb = wl[b + ">" + a] || 0, r = power(s, a) / Math.max(1, power(s, b)); return Math.max(-1, Math.min(1, (ca - cb) * 0.08 + Math.log(r) * 0.45)); }
   function warTime(s, a, b) { const t0 = (s.wt || {})[napKey(a, b)]; return t0 === undefined ? 0 : s.t - t0; }
@@ -2545,7 +2706,7 @@ const WZ = (() => {
     }
     // niemandsland in de buurt? eerst uitbreiden
     const free = []; for (let p = 0; p < w.P; p++) if (s.owner[p] === 0 && w.adj[p].some(q => s.owner[q] === id)) free.push(p);
-    if (free.length && (!n.target || Math.random() < 0.6)) {
+    if (!s.px && free.length && (!n.target || Math.random() < 0.6)) {
       const maxE = Math.max(1, Math.min(6, Math.round(n.provs / 4) + 1));
       if (n.pool > poolCap(w, s, id) * 0.25 && mine.length < maxE) { const g = free[(Math.random() * free.length) | 0]; const r = attackWithPool(w, s, id, g, 0.5); if (r.ok) mine.push(r.a); }
       for (const a of mine) {
@@ -2556,6 +2717,8 @@ const WZ = (() => {
       }
       if (!n.target) return;
     }
+    // sterke computerlanden verbreken soms een verdrag met een zwakke buur
+    if (!peace && s.naps && Math.random() < 0.012 * D.aggr) { for (const [o] of neighbours(w, s, id)) { if (!nap(s, id, o) || allied(s, id, o)) continue; if (power(s, id) > 2.4 * power(s, o) + 500) { breakNap(s, id, o); n.target = o; n.lockT = o; n.lockUntil = s.t + 150; break; } } }
     // doel kiezen
     const lk = n.lockT && s.t < (n.lockUntil || 0) && s.nations[n.lockT] && s.nations[n.lockT].alive && !allied(s, id, n.lockT) && !nap(s, id, n.lockT);
     if (lk) n.target = n.lockT;
@@ -2580,6 +2743,7 @@ const WZ = (() => {
       n.target = bs > 1.25 / (D.aggr / (1 + myS * TUNE.giant)) ? best : 0;
     }
     if (Math.random() < 0.02 * D.aggr && n.pool > poolCap(w, s, id) * 0.5) { const own = []; for (let p = 0; p < w.P; p++) if (s.owner[p] === id) own.push(p); const p = own[(Math.random() * own.length) | 0]; if (p !== undefined) build(w, s, id, p, Math.random() < 0.6 ? "fab" : "bunker"); }
+    if (s.px) { pxBot(w, s, n, D, peace); return; }
     // reserve omzetten in legers
     const maxA = Math.max(2, Math.min(14, Math.round(n.provs / 3) + 1));
     if (n.pool > poolCap(w, s, id) * 0.3 && mine.length < maxA) {
@@ -2615,12 +2779,12 @@ const WZ = (() => {
   }
 
   // ---------- opslaan ----------
-  function serialize(s) { return JSON.stringify(Object.assign({}, s, { owner: Array.from(s.owner), mil: Array.from(s.mil, x => Math.round(x)), ev: [], nations: s.nations.map(n => n && Object.assign({}, n, { fx: undefined })) })); }
-  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.owner.length !== w.P || (o.pv || 0) !== (w.pv || 0)) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
+  function serialize(s) { return JSON.stringify(Object.assign({}, s, { tOwn: s.tOwn ? pxEnc(s.tOwn) : undefined, owner: Array.from(s.owner), mil: Array.from(s.mil, x => Math.round(x)), ev: [], nations: s.nations.map(n => n && Object.assign({}, n, { fx: undefined })) })); }
+  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.tOwn) o.tOwn = pxDec(o.tOwn, w.N); if (o.px && !o.tOwn) { o.px = 0; } o.patk = o.patk || []; if (o.owner.length !== w.P || (o.pv || 0) !== (w.pv || 0)) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { napKey, applyHist, breakAway, setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+  return { breakNap, declareIndep, pxInit, pxAttack, pxChanges, napKey, applyHist, breakAway, setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -2641,7 +2805,9 @@ let settings = { tempo: "lang", chal: "geen", map: "europa", size: "normaal", di
 try { Object.assign(settings, JSON.parse(localStorage.getItem("wwz2set") || "{}")); } catch (e) { }
 if (!settings.v3) { settings.map = "mega"; settings.v3 = 1; }
 if (settings.flag === true) settings.flag = "alle"; if (settings.flag === false) settings.flag = "uit";
-const MAPS = [["europa", "🇪🇺 Europa"], ["wereld", "🌍 Wereld"], ["mega", "🌐 Megawereld XL · 10.800 provincies"], ["megal", "🌐 Megawereld licht · 3.500 provincies"], ["azie", "🌏 Azië"], ["afrika", "🌍 Afrika"], ["noordamerika", "🌎 Noord-Amerika"], ["zuidamerika", "🌎 Zuid-Amerika"], ["oceanie", "🏝️ Oceanië"]];
+const MEGAS = ["titan", "mega", "megal"];
+const megaTxt = m => m === "titan" ? "🌐 De grootste kaart die een telefoon aankan · ~19.000 provincies en 225 landen · eindeloze potjes. Loopt hij vast of herstart de app? Kies Megawereld XL." : m === "megal" ? "🌐 De hele wereld · ~3500 provincies en 225 landen · lichter voor oudere telefoons" : "🌐 De hele wereld zo fijn als alle gigantische continenten samen · ~10.800 provincies en 225 landen · extreem lange potjes. Loopt je telefoon vast? Kies Megawereld licht.";
+const MAPS = [["europa", "🇪🇺 Europa"], ["wereld", "🌍 Wereld"], ["titan", "🌐 Megawereld TITAN · 19.000 provincies"], ["mega", "🌐 Megawereld XL · 10.800 provincies"], ["megal", "🌐 Megawereld licht · 3.500 provincies"], ["azie", "🌏 Azië"], ["afrika", "🌍 Afrika"], ["noordamerika", "🌎 Noord-Amerika"], ["zuidamerika", "🌎 Zuid-Amerika"], ["oceanie", "🏝️ Oceanië"]];
 const fmt = n => n >= 1e6 ? (n / 1e6).toFixed(1) + "M" : n >= 1e4 ? Math.round(n / 1e3) + "K" : n >= 1e3 ? (n / 1e3).toFixed(1) + "K" : String(Math.max(0, Math.round(n)));
 const E = x => String(x).replace(/[<>&"]/g, c => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", '"': "&quot;" }[c]));
 const nm = id => !id ? "Niemandsland" : id === s.me ? "Jij" : (s.nations[id] ? s.nations[id].name : "?");
@@ -2987,11 +3153,11 @@ const SEA = [16, 30, 52], SHALLOW = [28, 52, 82], DEEP = [11, 21, 38];
 function paintTile(i, tmp) {
   const p = i * 4;
   if (!w.land[i]) { const m = w.nb(i, tmp); let near = false; for (let k = 0; k < m; k++) if (w.land[tmp[k]]) { near = true; break; } if (near) { px[p] = SHALLOW[0]; px[p + 1] = SHALLOW[1]; px[p + 2] = SHALLOW[2]; px[p + 3] = 255; return; } const f = vnoise((i % W) / 40, ((i / W) | 0) / 40); px[p] = DEEP[0] + (SEA[0] - DEEP[0]) * f; px[p + 1] = DEEP[1] + (SEA[1] - DEEP[1]) * f; px[p + 2] = DEEP[2] + (SEA[2] - DEEP[2]) * f; px[p + 3] = 255; return; }
-  const pr = w.prov[i], o = s ? s.owner[pr] : 0;
+  const pr = w.prov[i], TO = s && s.tOwn, o = s ? (TO ? TO[i] : s.owner[pr]) : 0;
   if (replay && replay.flat) { // strakke kaart: effen kleuren, wit niemandsland, duidelijke grenzen
     let c = o ? col(o) : [236, 236, 232], ownerEdge = false;
-    if (w.pEdge[i]) { const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (w.land[j] && s.owner[w.prov[j]] !== o) { ownerEdge = true; break; } } }
-    const f = ownerEdge ? 0 : w.pEdge[i] ? 0.82 : 1; if (ownerEdge) c = [20, 22, 28];
+    if (w.pEdge[i]) { const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (w.land[j] && (TO ? TO[j] : s.owner[w.prov[j]]) !== o) { ownerEdge = true; break; } } }
+    const f = ownerEdge ? 0 : w.pEdge[i] ? 0.82 : 1; if (ownerEdge) c = [20, 22, 28]; else if (w.river && w.river[i]) c = [60, 130, 210];
     px[p] = c[0] * (ownerEdge ? 1 : f); px[p + 1] = c[1] * (ownerEdge ? 1 : f); px[p + 2] = c[2] * (ownerEdge ? 1 : f); px[p + 3] = 255; return;
   }
   const sg = s && s.siege && s.siege[pr];
@@ -3001,6 +3167,7 @@ function paintTile(i, tmp) {
   }
   if (!o) {
     const f = w.cEdge[i] ? 0.62 : w.pEdge[i] ? 0.86 : 1;
+    if (w.river && w.river[i]) { px[p] = 46; px[p + 1] = 110; px[p + 2] = 185; px[p + 3] = 255; return; }
     px[p] = T[i * 4] * f; px[p + 1] = T[i * 4 + 1] * f; px[p + 2] = T[i * 4 + 2] * f; px[p + 3] = 255; return;
   }
   const c = o ? (flagOn(o) ? [30, 34, 40] : col(o)) : [120, 130, 120];
@@ -3008,10 +3175,11 @@ function paintTile(i, tmp) {
   let r = c[0] * (1 - a) + T[i * 4] * a, g = c[1] * (1 - a) + T[i * 4 + 1] * a, b = c[2] * (1 - a) + T[i * 4 + 2] * a;
   // grenzen: tussen eigenaren dik zwart, tussen provincies dun
   let ownerEdge = false;
-  if (w.pEdge[i]) { const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (w.land[j] && s && s.owner[w.prov[j]] !== o) { ownerEdge = true; break; } } }
+  if (w.pEdge[i] || TO) { const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const j = tmp[k]; if (w.land[j] && s && (TO ? TO[j] : s.owner[w.prov[j]]) !== o) { ownerEdge = true; break; } } }
   if (ownerEdge) { r = 8; g = 10; b = 14; }
   else if (w.pEdge[i]) { r *= 0.74; g *= 0.74; b *= 0.74; }
   else if (w.coast[i]) { r *= 0.9; g *= 0.9; b *= 0.9; }
+  if (w.river && w.river[i] && !ownerEdge) { r = r * 0.35 + 40; g = g * 0.35 + 110; b = b * 0.35 + 190; }
   px[p] = r; px[p + 1] = g; px[p + 2] = b; px[p + 3] = 255;
 }
 // pixel-voor-pixel uitbreiden: tegels van een belegerde provincie vullen zich vanaf de grens van de aanvaller
@@ -3045,6 +3213,12 @@ function paintSieges() {
   sieged = now; putBox(all);
 }
 function paintAll() { const tmp = new Int32Array(4); for (let i = 0; i < N; i++) paintTile(i, tmp); octx.putImageData(img, 0, 0); }
+function paintTiles(list) {
+  const tmp = new Int32Array(4), ps = new Set();
+  const t2 = new Int32Array(4); for (const i of list) { paintTile(i, tmp); const m = w.nb(i, tmp); for (let k = 0; k < m; k++) paintTile(tmp[k], t2); ps.add(w.prov[i]); }
+  if (ps.size > 120) { octx.putImageData(img, 0, 0); return; }
+  for (const p of ps) { const b = provBox(p); octx.putImageData(img, 0, 0, Math.max(0, b[0] - 1), Math.max(0, b[1] - 1), b[2] - b[0] + 3, b[3] - b[1] + 3); }
+}
 function paintProvs(set) {
   const tmp = new Int32Array(4), all = new Set(set);
   for (const p of set) for (const q of w.adj[p]) all.add(q);
@@ -3468,6 +3642,10 @@ function render() {
   // veldslagen
   if (s.battles) for (const q in s.battles) { if (s.t - s.battles[q] > 0.6) { delete s.battles[q]; continue; } const x = scrX(w.cx[q]), y = scrY(w.cy[q]); ctx.font = `${16 + pulse * 6}px sans-serif`; ctx.fillText("⚔️", x + 14, y - 16); }
   drawBalls();
+  if (s.px && s.patk) { ctx.save(); ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.font = "800 13px -apple-system,sans-serif";
+    for (const a of s.patk) { if (a.o !== s.me && a.t !== s.me) continue; const x = scrX(a.ax), y = scrY(a.ay), mine = a.o === s.me, tx = (mine ? "⚔️ " : "🛡️ ") + fmt(a.n);
+      const tw = ctx.measureText(tx).width + 14; ctx.fillStyle = mine ? "rgba(245,181,49,.92)" : "rgba(220,38,38,.92)"; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(x - tw / 2, y - 11, tw, 22, 8) : ctx.rect(x - tw / 2, y - 11, tw, 22); ctx.fill(); ctx.fillStyle = mine ? "#111" : "#fff"; ctx.fillText(tx, x, y + 1); }
+    ctx.restore(); }
   // legers
   const stack = new Map(), near = new Uint8Array(w.P);
   if (s.me) for (let p = 0; p < w.P; p++) if (s.owner[p] === s.me) { near[p] = 1; for (const q of w.adj[p]) near[q] = 1; }
@@ -3685,7 +3863,7 @@ function provCard(p) {
         `<button type="button" class="atk" data-a="atk">⚔️ Aanvallen · <span data-amt></span></button>${nearest ? `<button type="button" data-a="send">🪖 Stuur leger · ${fmt(nearest.n)}</button>` : `<button type="button" data-a="ally" class="ally">🤝 Alliantie vragen</button>`}`}
         ${!al && nearest ? `<button type="button" class="ally" data-a="ally">🤝 Alliantie vragen</button>` : ""}
         <button type="button" data-a="x">✖️ ${al ? "Sluiten" : "Niet aanvallen"}</button></div>
-      ${n ? `<div class="dip">${WZ.atWar(s, s.me, o) ? `<button type="button" data-a="peace" style="grid-column:1/-1;background:#14532d;border-color:#22c55e">🕊️ Vrede onderhandelen<small style="color:#bbf7d0">${(() => { const sc = WZ.warScore(w, s, s.me, o); return sc > 0.25 ? "jij wint deze oorlog" : sc < -0.25 ? "jij verliest deze oorlog" : "de oorlog staat gelijk"; })()} · geef of eis land en troepen</small></button>` : ""}<button type="button" data-a="buy">💰 Koop<small>${fmt(WZ.provPrice(w, s, p))} troepen</small></button><button type="button" data-a="nap" ${al || WZ.nap(s, s.me, o) ? "disabled" : ""}>🕊️ Verdrag<small>${WZ.nap(s, s.me, o) ? "loopt al" : "niet aanvallen"}</small></button><button type="button" data-a="ult">📜 Ultimatum<small>eis deze provincie</small></button><button type="button" data-a="ulthalf">✂️ Halve provincie<small>eis het deel aan jouw kant · kans ~${Math.round(WZ.halfChance(w, s, s.me, p) * 100)}%</small></button><button type="button" data-a="ultline">✏️ Lijn-ultimatum<small>trek een nieuwe grens</small></button><button type="button" data-a="deal">🤝 Handel<small>kies zelf provincies</small></button><button type="button" data-a="vazal" style="grid-column:1/-1">👑 Eis vazalschap<small>${(() => { if (n.overlord) return "is al vazal van " + E(nm(n.overlord)); const c = WZ.vassalChance(w, s, s.me, o); return c ? E(n.name) + " valt onder jou, maar bestaat door · kans ~" + Math.round(c * 100) + "%" : "je moet minstens 1,8× zo sterk zijn · anders oorlog"; })()}</small></button><button type="button" data-a="unie" style="grid-column:1/-1">🫱🏻‍🫲🏽 Unificatie vragen<small>${(() => { const c = WZ.unionChance(w, s, s.me, o); return n.provs > me.provs * 0.6 ? "kan alleen met een land dat duidelijk kleiner is" : c ? "heel " + E(n.name) + " sluit zich bij je aan · kans ~" + Math.round(c * 100) + "%" : "niet tijdens een oorlog"; })()}</small></button></div>` : ""}`, { p });
+      ${n ? `<div class="dip">${WZ.atWar(s, s.me, o) ? `<button type="button" data-a="peace" style="grid-column:1/-1;background:#14532d;border-color:#22c55e">🕊️ Vrede onderhandelen<small style="color:#bbf7d0">${(() => { const sc = WZ.warScore(w, s, s.me, o); return sc > 0.25 ? "jij wint deze oorlog" : sc < -0.25 ? "jij verliest deze oorlog" : "de oorlog staat gelijk"; })()} · geef of eis land en troepen</small></button>` : ""}<button type="button" data-a="buy">💰 Koop<small>${fmt(WZ.provPrice(w, s, p))} troepen</small></button>${WZ.nap(s, s.me, o) ? `<button type="button" data-a="breaknap" style="border-color:#ef4444">💔 Verdrag verbreken<small>daarna oorlog · anderen vertrouwen je 4 min niet</small></button>` : `<button type="button" data-a="nap" ${al ? "disabled" : ""}>🕊️ Verdrag<small>niet aanvallen</small></button>`}${me.overlord === o ? `<button type="button" data-a="indep" style="grid-column:1/-1;border-color:#f5b531">🗽 Onafhankelijkheid uitroepen<small>los van ${E(n.name)} · ${E(n.name)} valt je aan</small></button>` : ""}${n.overlord === s.me ? `<button type="button" data-a="release" style="grid-column:1/-1">🔓 Vazal vrijlaten<small>${E(n.name)} wordt weer een vrij land</small></button>` : ""}<button type="button" data-a="ult">📜 Ultimatum<small>eis deze provincie</small></button><button type="button" data-a="ulthalf">✂️ Halve provincie<small>eis het deel aan jouw kant · kans ~${Math.round(WZ.halfChance(w, s, s.me, p) * 100)}%</small></button><button type="button" data-a="ultline">✏️ Lijn-ultimatum<small>trek een nieuwe grens</small></button><button type="button" data-a="deal">🤝 Handel<small>kies zelf provincies</small></button><button type="button" data-a="vazal" style="grid-column:1/-1">👑 Eis vazalschap<small>${(() => { if (n.overlord) return "is al vazal van " + E(nm(n.overlord)); const c = WZ.vassalChance(w, s, s.me, o); return c ? E(n.name) + " valt onder jou, maar bestaat door · kans ~" + Math.round(c * 100) + "%" : "je moet minstens 1,8× zo sterk zijn · anders oorlog"; })()}</small></button><button type="button" data-a="unie" style="grid-column:1/-1">🫱🏻‍🫲🏽 Unificatie vragen<small>${(() => { const c = WZ.unionChance(w, s, s.me, o); return n.provs > me.provs * 0.6 ? "kan alleen met een land dat duidelijk kleiner is" : c ? "heel " + E(n.name) + " sluit zich bij je aan · kans ~" + Math.round(c * 100) + "%" : "niet tijdens een oorlog"; })()}</small></button></div>` : ""}`, { p });
   }
   card.upd = () => {
     const n2 = amt(), pool = s.nations[s.me].pool, need = s.mil[p] + (o && o !== s.me ? defs() : 0);
@@ -3768,6 +3946,9 @@ $("card").addEventListener("click", e => {
   if (act === "int") { intPanel(); return; }
   if (act === "buy") { const r = WZ.buyProv(w, s, s.me, p); toast(r.ok ? `💰 Gekocht voor ${fmt(r.price)} troepen!` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
   if (act === "sell") { const r = WZ.sellProv(w, s, s.me, p); toast(r.ok ? `💰 Verkocht aan ${nm(r.to)} voor ${fmt(r.price)} troepen` : "❌ " + r.err); if (r.ok) { hideCard(); onEvents(s.ev.splice(0)); } return; }
+  if (act === "breaknap") { if (!b.dataset.sure) { b.dataset.sure = 1; b.innerHTML = "💔 Zeker? Tik nog een keer"; return; } const r = WZ.breakNap(s, s.me, o); onEvents(s.ev.splice(0)); toast(r.ok ? `💔 Je verbreekt het verdrag met ${nm(o)}. Je kunt nu aanvallen.` : "❌ " + r.err); provCard(p); return; }
+  if (act === "indep") { if (!b.dataset.sure) { b.dataset.sure = 1; b.innerHTML = "🗽 Zeker? Tik nog een keer"; return; } const r = WZ.declareIndep(w, s, s.me); s.ev = []; toast(r.ok ? `🗽 Je bent vrij! ${nm(o)} is woedend.` : "❌ " + r.err); provCard(p); return; }
+  if (act === "release") { const r = WZ.releaseVassal(w, s, s.me, o); toast(r.ok ? `🔓 ${nm(o)} is weer vrij` : "❌ " + r.err); provCard(p); return; }
   if (act === "nap") { const r = WZ.offerNap(w, s, s.me, o); toast(r.ok ? `🕊️ Niet-aanvalsverdrag met ${nm(o)} (4 minuten)` : "❌ " + r.err); if (r.ok) provCard(p); return; }
   if (act === "vazal") { const r = WZ.demandVassal(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); provCard(p); } else toast("❌ " + r.err); return; }
   if (act === "vannex") { const r = WZ.annexVassal(w, s, s.me, o); if (r.ok) { onEvents(s.ev.splice(0)); hideCard(); } else toast("❌ " + r.err); return; }
@@ -3829,8 +4010,10 @@ function onEvents(evs) {
     else if (e.type === "join" && e.id !== s.me && s.nations[s.me].fac && e.fac === s.nations[s.me].fac) toast(`🤝 ${nm(e.id)} sluit zich aan bij je alliantie`);
     else if (e.type === "leave" && e.id !== s.me && e.fac === s.nations[s.me].fac) toast(`🚪 ${nm(e.id)} verlaat je alliantie`);
     else if (e.type === "traitor" && e.vs === s.me) toast(`🗡️ ${nm(e.id)} verraadt jou!`);
+    else if (e.type === "napBroken") { if (e.vs === s.me) toast(`💔 ${nm(e.id)} verbreekt het verdrag met jou! Oorlog dreigt.`); else if (e.id !== s.me) toast(`💔 ${nm(e.id)} verbreekt het verdrag met ${nm(e.vs)}`); }
+    else if (e.type === "indep") { if (e.vs === s.me) toast(`🗽 ${nm(e.id)} roept de onafhankelijkheid uit en keert zich tegen jou!`); else if (e.id !== s.me) toast(`🗽 ${nm(e.id)} maakt zich los van ${nm(e.vs)}`); }
     else if (e.type === "revolt") { dirty.add(e.q); labelT = -9; if (e.id === s.me) toast("🔥 Opstand! Een provincie scheurt zich af. Verhoog je stabiliteit via 🏛️"); }
-    else if (e.type === "hist") { labelT = -9; const dd = e.datum || scenDate(); toast(`📰 ${dd ? dd + " · " : ""}${e.tekst}`); }
+    else if (e.type === "hist") { labelT = -9; const dd = e.datum || scenDate(); if (e.cap !== undefined && e.tekst.includes("%CAP%")) { let c = provCities(e.cap).find(c => c.f.includes("H")) || provCities(e.cap)[0]; if (!c) { let bd = 1e18; for (const x of mapCities()) { const d = (x.x - w.cx[e.cap]) ** 2 + (x.y - w.cy[e.cap]) ** 2; if (d < bd && d < w.PS * 9) { bd = d; c = x; } } } e.tekst = e.tekst.replace("%CAP%", c ? c.n : "De hoofdstad van " + e.tn); } toast(`📰 ${dd ? dd + " · " : ""}${e.tekst}`); }
     else if (e.type === "vassal") { labelT = -9; toast(e.id === s.me ? `👑 ${nm(e.t)} is nu jouw vazal!` : `📢 ${nm(e.t)} wordt vazal van ${nm(e.id)}`); }
     else if (e.type === "split") {
       for (const k of [e.p, e.q]) { pBox.delete(k); sOrd.delete(k); dirty.add(k); for (const r of w.adj[k]) dirty.add(r); } labelT = -9;
@@ -3866,6 +4049,7 @@ function loop(ts) {
     if (s.over) end();
     if (ts - lastSave > 20000) { lastSave = ts; save(); }
   }
+  if (s && s.px) { const ch = WZ.pxChanges(s); if (ch) paintTiles(ch); }
   if (dirty.size) { paintProvs(dirty); dirty.clear(); }
   if (s && ts - siegeT > 120) { siegeT = ts; paintSieges(); }
   if (replay) rpStep(dt);
@@ -3892,8 +4076,9 @@ function menu(resumeData) {
     <div id="histBox" class="${settings.mode !== "spawn" && (settings.year === "1914" || settings.year === "1936") ? "" : "hidden"}"><div class="lab">Verloop van de oorlog</div>${opts("oHist", [["hist", "📜 Historisch"], ["rand", "🎲 Willekeurig"]], settings.hist)}<div style="font-size:12.5px;color:var(--muted);margin-top:6px">📜 Echte gebeurtenissen op hun moment: Anschluss, Polen 1939, Barbarossa, Pearl Harbor, D-Day … · 🎲 Zelfde allianties, maar alles kan anders lopen.</div></div>
     <div id="botsBox" class="${settings.mode === "spawn" ? "" : "hidden"}"><div class="lab">Tegenstanders</div>${opts("oBots", [["10", "10"], ["20", "20"], ["40", "40"], ["70", "70"], ["120", "120"]], settings.bots)}</div>
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
-    <div id="sizeBox" class="${settings.map === "mega" || settings.map === "megal" ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${settings.map === "mega" || settings.map === "megal" ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">${settings.map === "megal" ? "🌐 De hele wereld · ~3500 provincies en 225 landen · lichter voor oudere telefoons" : "🌐 De hele wereld zo fijn als alle gigantische continenten samen · ~10.800 provincies en 225 landen · extreem lange potjes. Loopt je telefoon vast? Kies Megawereld licht."}</div>
+    <div id="sizeBox" class="${MEGAS.includes(settings.map) ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${MEGAS.includes(settings.map) ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">${megaTxt(settings.map)}</div>
     <div class="lab">Spelduur</div>${opts("oTempo", [["kort", "⏩ Kort"], ["lang", "⏳ Lang"], ["episch", "🏰 Episch"]], settings.tempo || "lang")}
+    <div class="lab">Aanvallen</div>${opts("oAtk", [["prov", "🗺️ Per provincie"], ["px", "🟥 Pixel voor pixel (zoals RoWorld)"]], settings.atk || "prov")}
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
     <button class="big ${resumeData ? "" : "red"}" id="mGo" type="button">${settings.mode === "spawn" ? "🌱 Kies je startplek" : "🌍 Kies je land"}</button>
@@ -3910,7 +4095,7 @@ function menu(resumeData) {
   bindOpts("oYear", v => { settings.year = v; keepSet(); histVis(); });
   bindOpts("oHist", v => { settings.hist = v; keepSet(); });
   bindOpts("oTempo", v => { settings.tempo = v; keepSet(); });
-  bindOpts("oMap", v => { settings.map = v; keepSet(); const mg = v === "mega" || v === "megal"; $("sizeBox").classList.toggle("hidden", mg); $("megaNote").classList.toggle("hidden", !mg); $("megaNote").textContent = v === "megal" ? "🌐 De hele wereld · ~3500 provincies en 225 landen · lichter voor oudere telefoons" : "🌐 De hele wereld zo fijn als alle gigantische continenten samen · ~10.800 provincies en 225 landen · extreem lange potjes. Loopt je telefoon vast? Kies Megawereld licht."; }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); });
+  bindOpts("oMap", v => { settings.map = v; keepSet(); const mg = MEGAS.includes(v); $("sizeBox").classList.toggle("hidden", mg); $("megaNote").classList.toggle("hidden", !mg); $("megaNote").textContent = megaTxt(v); }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); }); bindOpts("oAtk", v => { settings.atk = v; keepSet(); toast(v === "px" ? "🟥 Pixeloorlog: je aanval kruipt pixel voor pixel door het land. Provincies blijven bestaan voor verdragen, gebouwen en politiek." : "🗺️ Je verovert per provincie met legers."); });
   $("mGo").onclick = () => { clearSave(); startPick(); };
   $("mHelp").onclick = () => help(() => menu(resumeData));
   if (resumeData) $("mRes").onclick = () => resume(resumeData);
@@ -3946,7 +4131,7 @@ const HELP = `<div class="help">
 function help(back) { ov(`<h2>❔ Hoe speel je?</h2>${HELP}<button class="big red" id="hB" type="button">Snap ik</button>`); $("hB").onclick = back; }
 async function startPick() {
   closeOv(); await loadMap(mapKey());
-  s = WZ.newGame(w, { mode: settings.mode, bots: +settings.bots, diff: settings.diff, map: mapId, size: settings.size, year: settings.year, hist: settings.hist }); s.me = 0;
+  s = WZ.newGame(w, { mode: settings.mode, bots: +settings.bots, diff: settings.diff, map: mapId, size: settings.size, year: settings.year, hist: settings.hist, px: settings.atk === "px" }); s.me = 0;
   $("pickHint").textContent = s.mode === "spawn" ? "🌱 Tik op een plek in niemandsland om te beginnen" : "👆 Tik op het land waarmee je wilt spelen";
   fullPaint = true; paintAll(); labelT = -9;
   picking = true; $("pickHint").classList.remove("hidden"); $("hud").classList.add("hidden"); $("bottom").classList.remove("hidden"); $("bar").classList.add("hidden"); $("pctLbl").classList.add("hidden");
@@ -4432,14 +4617,41 @@ function focusPanel() {
 
 // ---------- kaart laden ----------
 const mapCache = {}, mapG = {};
-const mapKey = () => (settings.map === "mega" ? "wereld-ultra" : settings.map === "megal" ? "wereld-giga" : settings.map + "-" + (settings.map.startsWith("eigen_") ? "normaal" : settings.size)) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
+const mapKey = () => (settings.map === "titan" ? "wereld-titan" : settings.map === "mega" ? "wereld-ultra" : settings.map === "megal" ? "wereld-giga" : settings.map + "-" + (settings.map.startsWith("eigen_") ? "normaal" : settings.size)) + (settings.mode !== "spawn" && WZ.HB[settings.year] ? "@" + settings.year : "");
+function sOrdClearMem() { try { sOrd.clear(); pBox.clear(); } catch (e) { } }
+
+// ---------- rivieren (Natural Earth): blauw op de kaart, en verdedigen achter een rivier is makkelijker ----------
+let RIV = null;
+async function makeRivers(id) {
+  if (w.river !== undefined) return; w.river = null; const base = id.split("@")[0].split("-")[0], D = MAPDEF[base]; if (!D) return;
+  if (!RIV) RIV = await (await fetch("maps/rivers.json")).json();
+  const [L0, L1, T, B] = D, r = new Uint8Array(N), sx = W / (L1 - L0), sy = H / (T - B), pxDeg = sx;
+  const plot = (x, y, rad) => { for (let dy = -rad + 1; dy < rad; dy++) for (let dx = -rad + 1; dx < rad; dx++) { let X = Math.round(x) + dx; const Y = Math.round(y) + dy; if (w.wrap) X = ((X % W) + W) % W; if (X < 0 || X >= W || Y < 0 || Y >= H) continue; const i = Y * W + X; if (w.land[i]) r[i] = 1; } };
+  for (const [rank, , pts] of RIV) {
+    if (rank > (pxDeg > 14 ? 9 : pxDeg > 8 ? 7 : 5)) continue;
+    const rad = rank <= 3 && pxDeg > 10 ? 2 : 1;
+    for (let k = 0; k + 3 < pts.length; k += 2) {
+      let x0 = (pts[k] - L0) * sx, y0 = (T - pts[k + 1]) * sy, x1 = (pts[k + 2] - L0) * sx, y1 = (T - pts[k + 3]) * sy;
+      if ((x0 < -W * 0.1 && x1 < -W * 0.1) || (x0 > W * 1.1 && x1 > W * 1.1) || (y0 < -5 && y1 < -5) || (y0 > H + 5 && y1 > H + 5)) continue;
+      if (Math.abs(x1 - x0) > W / 2) continue;
+      const n = Math.max(1, Math.ceil(Math.hypot(x1 - x0, y1 - y0) * 1.5)); for (let j = 0; j <= n; j++) plot(x0 + (x1 - x0) * j / n, y0 + (y1 - y0) * j / n, rad);
+    }
+  }
+  // provincieparen waartussen een rivier loopt
+  const pair = new Set(), tmp = new Int32Array(4);
+  for (let i = 0; i < N; i++) { if (!r[i]) continue; const p = w.prov[i]; if (p < 0) continue; const m = w.nb(i, tmp); for (let k = 0; k < m; k++) { const q = w.prov[tmp[k]]; if (q >= 0 && q !== p) pair.add(p < q ? p * 100000 + q : q * 100000 + p); } }
+  w.river = r; w.rivPair = pair;
+}
 async function loadMap(id) {
-  $("loading").classList.remove("hidden");
+  $("loading").classList.remove("hidden"); try { localStorage.setItem("wwzLoad", id); } catch (e) { }
   { const bid0 = id.split("@")[0]; if (bid0.startsWith("eigen_") && !mapG[bid0]) { loadWorlds(); const wd = worlds.find(x => "eigen_" + x.id + "-normaal" === bid0); if (wd) mapG[bid0] = buildG(wd).G; } }
+  for (const k in mapCache) if (k !== id) delete mapCache[k]; for (const k in mapG) if (k !== id.split("@")[0]) delete mapG[k]; sOrdClearMem();
   if (!mapCache[id] || mapCache[id]._mut) { const [bid, yr] = id.split("@"); let G = mapG[bid] || (mapG[bid] = await (await fetch("maps/" + bid + ".json")).json()); if (yr) G = WZ.histG(G, yr); mapCache[id] = WZ.makeWorld(G, bid.split("-")[1]); }
   w = mapCache[id]; mapId = id; W = w.W; H = w.H; N = w.N; pBox.clear(); sOrd.clear(); sieged = new Set();
+  if (off) { off.width = 0; off.height = 0; } img = null; px = null;
   off = document.createElement("canvas"); off.width = W; off.height = H; octx = off.getContext("2d"); img = octx.createImageData(W, H); px = img.data;
-  await loadKlimaat(); makeTerrain(); $("loading").classList.add("hidden");
+  await loadKlimaat(); makeTerrain(); try { await makeRivers(id); } catch (e) { } $("loading").classList.add("hidden");
+  setTimeout(() => { try { if (localStorage.getItem("wwzLoad") === id) localStorage.removeItem("wwzLoad"); } catch (e) { } }, 8000);
 }
 
 // ---------- diepte: grondstoffen, leger, bevolking, onderzoek ----------
@@ -5021,7 +5233,7 @@ function scenDate() { if (s && s.chap) { const C = s.chap, f = Math.max(0, Math.
   const dt = new Date(ms); return dt.getUTCDate() + " " + MAANDEN[dt.getUTCMonth()] + " " + dt.getUTCFullYear(); }
 async function startScenario(sc) { closeOv(); clearSave(); const war = WAR[sc.war]; settings.mode = "landen"; settings.year = war.jaar; settings.hist = "hist"; settings.map = "europa"; settings.size = "groot"; keepSet();
   await loadMap("europa-groot@" + war.jaar);
-  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "groot", year: war.jaar, hist: "hist" }); s.me = 0;
+  s = WZ.newGame(w, { mode: "landen", diff: settings.diff, map: "europa", size: "groot", year: war.jaar, hist: "hist", px: settings.atk === "px" }); s.me = 0;
   // geschiedenis aanpassen
   const evs = WZ.SCEN[war.jaar].ev.map((e, i) => [e, i]); let list = evs.filter(([e, i]) => !sc.off.includes(i)).map(([e]) => e.slice());
   // allianties bestaan nog niet: eerst moet er één ontstaan, daarna richten de anderen er iets tegen op
@@ -5251,8 +5463,11 @@ resize(); requestAnimationFrame(loop);
     if (db && uid) try { loadWorlds(); if (!worlds.length) { const ws = await db.doc("data/users/" + uid + "/wwz2worlds").get(); if (ws.exists) { const d = ws.data(); worlds = JSON.parse(d.list || "[]"); try { localStorage.setItem("wwz2worlds", d.list); } catch (e) { } } } } catch (e) { }
     if (db && uid) { const snap = await db.doc("data/users/" + uid + "/wwz2").get(); if (snap.exists) { const d = snap.data(); if (!saved || String(d.at) > String(saved.at)) saved = d; } }
   } catch (e) { db = null; }
-  // achtergrondkaart voor het menu
-  try { await loadMap(mapKey()); s = null; paintAll(); scale = minScale(); if (w.wrap) ox = VW / 2 - W * 0.53 * scale; clampView(); } catch (e) { $("loading").textContent = "Kaart laden mislukt. Probeer het opnieuw."; return; }
+  // vorige keer vastgelopen op een te grote kaart? dan een stap kleiner kiezen
+  let crashed = null; try { crashed = localStorage.getItem("wwzLoad"); localStorage.removeItem("wwzLoad"); } catch (e) { }
+  if (crashed && /titan|ultra|giga/.test(crashed)) { const down = { titan: "mega", mega: "megal" }; const from = settings.map; if (down[from]) { settings.map = down[from]; keepSet(); } if (saved && saved.map && saved.map.split("@")[0] === crashed.split("@")[0]) saved = null; setTimeout(() => toast(`⚠️ De vorige kaart was te zwaar voor dit toestel. Ik heb ${MAPS.find(m => m[0] === settings.map)?.[1] || "een kleinere kaart"} gekozen.`), 1500); }
+  // achtergrondkaart voor het menu (altijd een lichte kaart, zodat het menu altijd opent)
+  try { await loadMap("wereld-normaal"); s = null; paintAll(); scale = minScale(); if (w.wrap) ox = VW / 2 - W * 0.53 * scale; clampView(); } catch (e) { $("loading").textContent = "Kaart laden mislukt. Probeer het opnieuw."; return; }
   menu(saved && saved.json ? saved : null);
 })();
 })();
