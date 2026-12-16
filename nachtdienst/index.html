@@ -82,10 +82,11 @@ h1 small{display:block;font-size:13px;letter-spacing:6px;color:#d7263d;text-shad
 <div id="start" class="scr">
   <h1>TOY FACTORY<br>NIGHT SHIFT<small>TOYLIFE.CO · CHAPTER 1</small></h1>
   <p>Your first night shift at Toylife.CO. The building has been closed for years. Yet the lights are still on.</p>
-  <button class="btn" id="go" type="button" disabled>Loading…</button>
-  <button class="btn" id="goL" type="button" disabled style="background:#5a0610;border-color:#d7263d">🌙 THE LONG NIGHT<br><small style="font-weight:600">chapter 1, 2 &amp; 3 as one big chapter · extra jumpscares</small></button>
-  <button class="btn alt" id="go2" type="button" disabled>▶ Chapter 2: Teeth &amp; Ashes</button>
-  <button class="btn alt" id="go3" type="button" disabled>▶ Chapter 3: The Basement</button>
+  <button class="btn" id="goL" type="button" disabled style="background:#5a0610;border-color:#d7263d">▶ CHAPTER 1: THE LONG NIGHT<br><small style="font-weight:600">one long night · 3 parts · jumpscares</small></button>
+  <p style="margin:10px 0 2px;font-size:13px;opacity:.7">Play one part on its own:</p>
+  <button class="btn alt" id="go" type="button" disabled>Loading…</button>
+  <button class="btn alt" id="go2" type="button" disabled>▶ Part 2: Teeth &amp; Ashes</button>
+  <button class="btn alt" id="go3" type="button" disabled>▶ Part 3: The Basement</button>
   <button class="btn alt" id="sndTest" type="button">🔊 Sound test</button><div id="sndRes" style="font:12px monospace;color:#9cf;max-width:330px;white-space:pre-wrap"></div>
   <button class="btn alt" id="voices" type="button">🔊 Voices: on</button>
   <a class="btn alt" href="klassiek.html" style="text-decoration:none;display:inline-block">Play old version</a>
@@ -1304,11 +1305,11 @@ function longTick(dt) {
 const PARTS = { 2: ["PART 2", "TEETH & ASHES", "The lift drops. Somewhere below, something is counting teeth..."], 3: ["PART 3", "THE BASEMENT", "The lift falls even deeper. Nobody comes back from the basement."] };
 const fmtT = s => Math.floor(s / 60) + ":" + String(Math.floor(s % 60)).padStart(2, "0");
 async function longNext(n) { S.playing = false; chaseOn = false; try { musicBox(false); buzzLevel(0); } catch (e) { } hud(false); LNS.part = n; lnSave(LNS);
-  fade(1); await sleep(1200); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${PARTS[n][0]} · ${PARTS[n][1]}</small></h1><p>${PARTS[n][2]}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnGo">▶ Keep going</button>`; e.classList.remove("hidden"); fade(0); $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; };
+  fade(1); await sleep(1200); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">CHAPTER 1: THE LONG NIGHT<small>${PARTS[n][0]} · ${PARTS[n][1]}</small></h1><p>${PARTS[n][2]}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnGo">▶ Keep going</button>`; e.classList.remove("hidden"); fade(0); $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; };
   await sleep(900); audioInit(); say("muis", "The night shift... never ends."); await sleep(2600); await faceLunge();
   $("lnGo").onclick = () => { location.href = "?long=1&ch=" + n; }; }
 async function longEnd() { S.playing = false; chaseOn = false; hud(false); fade(1); await sleep(1200); say("muis", "See you... at the delivery."); await sleep(2800); await faceLunge(); LNS.part = 1; const done = { ...LNS }; lnSave({ t: 0, scares: 0, part: 1 });
-  const e = $("start"); e.innerHTML = `<h1>THE LONG NIGHT<br>SURVIVED<small>TOYLIFE.CO</small></h1><p>Chapter 1, 2 and 3 in one night. The sun comes up over the factory. But in the back of the delivery truck, two black eyes open...</p><p style="color:#f3c969">🌙 Total time: ${fmtT(done.t)} · 😱 ${done.scares || 0} jumpscares</p><button class="btn" type="button" onclick="location.href='?'">↻ Back to menu</button>`; e.classList.remove("hidden"); fade(0); }
+  const e = $("start"); e.innerHTML = `<h1>CHAPTER 1 COMPLETE<br>THE LONG NIGHT<small>TOYLIFE.CO</small></h1><p>You survived the whole night. The sun comes up over the factory. But in the back of the delivery truck, two black eyes open...</p><p style="color:#f3c969">🌙 Total time: ${fmtT(done.t)} · 😱 ${done.scares || 0} jumpscares</p><button class="btn" type="button" onclick="location.href='?'">↻ Back to menu</button>`; e.classList.remove("hidden"); fade(0); }
 
 // ================= aankleding: kisten, dozen, vaten, posters, rommel en contactschaduwen in alle kamers =================
 const GAPS = [];
@@ -1389,8 +1390,8 @@ function perfGuard(dt) { if (!LAMPSH) return; if (dt > 1 / 26) slowT += dt; else
 // ================= start =================
 let CHAP = null, CHN = 1;
 const CH1 = { build() { buildWorld(); buildChars(); setupStory(); }, tick: tick1, async start() { P.p.set(0, 0, -0.9); P.yaw = 0; sfx("slam"); P.shake = 0.5; await sleep(700); await say("jij", "The doors slam shut behind me. Great. First night."); obj("Look around the entrance", "The shop is on the left"); } };
-async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Chapter 1"; $("go2").disabled = false; $("go3").disabled = false; $("goL").disabled = false;
-  if (LONG) { const n = +((location.search.match(/ch=(\d)/) || [0, 1])[1]); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">THE LONG NIGHT<small>${n > 1 ? PARTS[n][0] + " · " + PARTS[n][1] : "PART 1 · THE FACTORY"}</small></h1><p>${n > 1 ? PARTS[n][2] : "Your first night shift. It is going to be a long one."}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t || 0)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnC">▶ Continue</button><button class="btn alt" type="button" onclick="location.href='?'">Menu</button>`; $("lnC").onclick = () => startChapter(n); return; }
+async function boot() { requestAnimationFrame(frame); $("go").disabled = false; $("go").textContent = "▶ Part 1: The Factory"; $("goL").innerHTML = "▶ CHAPTER 1: THE LONG NIGHT<br><small style=\"font-weight:600\">one long night · 3 parts · jumpscares</small>"; $("go2").disabled = false; $("go3").disabled = false; $("goL").disabled = false;
+  if (LONG) { const n = +((location.search.match(/ch=(\d)/) || [0, 1])[1]); const e = $("start"); e.innerHTML = `<h1 style="color:#d7263d">CHAPTER 1: THE LONG NIGHT<small>${n > 1 ? PARTS[n][0] + " · " + PARTS[n][1] : "PART 1 · THE FACTORY"}</small></h1><p>${n > 1 ? PARTS[n][2] : "Your first night shift. It is going to be a long one."}</p><p style="color:#f3c969">🌙 ${fmtT(LNS.t || 0)} survived · 😱 ${LNS.scares || 0} scares</p><button class="btn" type="button" id="lnC">▶ Continue</button><button class="btn alt" type="button" onclick="location.href='?'">Menu</button>`; $("lnC").onclick = () => startChapter(n); return; }
   if (/ch=2/.test(location.search)) $("go2").classList.remove("alt"); if (/ch=3/.test(location.search)) $("go3").classList.remove("alt"); }
 async function startChapter(n) { audioInit(); try { if (voicesOn && window.speechSynthesis) speechSynthesis.speak(new SpeechSynthesisUtterance(" ")); } catch (e) { }
   CHN = n; CHAP = n === 3 ? CH3 : n === 2 ? CH2 : CH1; for (const id of ["go", "go2", "go3", "goL", "lnC"]) if ($(id)) $(id).disabled = true; if ($("go")) $("go").textContent = "Loading…"; if ($("lnC")) $("lnC").textContent = "Loading…"; await sleep(60); CHAP.build(); try { dressRooms(); } catch (e) { console.warn(e); } prefetchVoices(n); S.ready = true;
