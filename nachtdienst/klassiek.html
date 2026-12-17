@@ -1,6 +1,13 @@
 <!DOCTYPE html>
 <html lang="nl">
 <head>
+<script>/* stil op de achtergrond: app weg of iPad op slot = alle geluid uit, pas weer aan als je tikt */
+(()=>{const ACs=[];for(const k of["AudioContext","webkitAudioContext"]){const O=window[k];if(!O)continue;const W=function(...a){const c=new O(...a);ACs.push(c);return c;};W.prototype=O.prototype;try{Object.setPrototypeOf(W,O);}catch(e){}window[k]=W;}
+const hush=()=>{for(const c of ACs)try{if(c.state==="running")c.suspend();}catch(e){}document.querySelectorAll("audio,video").forEach(m=>{try{m.pause();}catch(e){}});try{speechSynthesis.cancel();}catch(e){}try{if(navigator.audioSession)navigator.audioSession.type="ambient";}catch(e){}window.dispatchEvent(new Event("app-hidden"));};
+document.addEventListener("visibilitychange",()=>{if(document.hidden)hush();});addEventListener("pagehide",hush);addEventListener("pageshow",e=>{if(e.persisted)hush();});
+const wake=()=>{if(document.hidden)return;for(const c of ACs)try{if(c.state==="suspended")c.resume();}catch(e){}};addEventListener("pointerdown",wake,true);addEventListener("keydown",wake,true);})();
+</script>
+
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>Speelgoedfabriek Nachtdienst</title>
