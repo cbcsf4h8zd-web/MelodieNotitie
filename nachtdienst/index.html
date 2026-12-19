@@ -405,7 +405,7 @@ function buildWorld() {
   for (const s of [-1, 1]) for (let i = 0; i < 3; i++) toy(s * rnd(5, 7.5), 0, rnd(-22, -10));
   table(-6.5, -10, 1, 0.6); table(6.5, -22, 1, 0.6);
   // ---- elektrakamer ----
-  room("Elektra", 8, 15, -20, -12, 3.2, { floor: M(concD), wall: M(conc), doors: { w: [{ at: -16, w: 1.6 }] } });
+  room("Elektra", 8, 15, -20, -12, 3.2, { floor: M(concD), wall: M(conc), doors: { w: [{ at: -16, w: 1.6 }], e: [{ at: -18.5, w: 1.4 }] } });
   W.elekLamp = lamp(11.5, 3.2, -16, "#d8f0ff", 7); lamp(14.6, 2.6, -13, "#ff2010", 3, 6, { red: true, circuit: "nood" });
   const pnl = std("pnl", { color: "#5a6066", roughness: 0.5, metalness: 0.7 }); box(0.3, 1.6, 1.4, pnl, 14.8, 1.4, -16); addSolid(14.55, 15, -16.7, -15.3);
   for (let i = 0; i < 6; i++) box(0.08, 0.08, 7.6, std("pipe", { color: "#3d3a33", roughness: 0.5, metalness: 0.7 }), 14.85, 2.4 + i * 0.12, -16);
@@ -564,7 +564,7 @@ function setupStory() {
   pickup("kBolt", -11.5, 1.3, -50, () => S.stage >= 8, () => gotToyKey("kBolt", "Bolt"), "Take the Bolt key");
   pickup("kDolly", 4.5, 0.73, -55.5, () => S.stage >= 8, () => gotToyKey("kDolly", "Dolly"), "Take the Dolly key");
   pickup("kMuis", 0, 0.8, -46.6, () => S.stage >= 8, () => gotToyKey("kMuis", "Muizel"), "Take the Muizel key");
-  pickup("kWalkie", 11.5, 0.72, -62.5, () => S.stage >= 8, () => gotToyKey("kWalkie", "walkietalkie"), "Take the walkie key");
+  pickup("kWalkie", 26, 0.52, -42, () => S.stage >= 8, () => gotToyKey("kWalkie", "walkietalkie"), "Take the walkie key");
   act(0, 1.5, -65.6, 2.8, "Big door", "🚪", () => S.stage === 8 || S.stage === 9 || S.stage === 10, () => bigDoor());
   act(9.5, 1.5, -40.5, 2.4, "Fuse box", "⚡", () => S.stage === 9, () => fusePuzzle());
   // pilaren
@@ -652,7 +652,7 @@ function endScreen() { if (LONG) return longNext(2); S.playing = false; chaseOn 
 const LORE = [
   ["Testkamer 1", ["Toylife.CO started in 1962 as an ordinary toy factory. Trains, dolls, spinning tops. Until the Living Toys project.", "Toys that play with you. That know you. That never leave. Sounds sweet, right?"]],
   ["Testkamer 2", ["Mr. Muizel was the mascot. The first toy that really moved. After the fire in the workshop he was... different.", "He and Burnerd fought that night. Burnerd survived, if you can call it that. He's still crawling around somewhere.", "And Bolt? Bolt is a helper bot from the shop. He's the only one who never changed. Take good care of him."]],
-  ["Productie", ["This is the production hall. This is where they were made. I locked the big door at the back with four keys.", "Each key looks like one of us: Bolt, Dolly, Muizel... and my walkie-talkie. Look for them among the toys.", "Oh, and the last night shift? They never went home."]],
+  ["Productie", ["This is the production hall. This is where they were made. I locked the big door at the back with four keys.", "Each key looks like one of us: Bolt, Dolly, Muizel... and my walkie-talkie. Look for them among the toys. And the walkie key... Ellien kept it in the old toy museum, behind the electrical room.", "Oh, and the last night shift? They never went home."]],
 ];
 function roomAt(x, z) { return rooms.find(r => x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1); }
 async function loreFor(nm) { const L = LORE.find(l => l[0] === nm); if (!L || S["lore" + nm] || !S.walkie) return; S["lore" + nm] = 1; if (nm === "Productie") { S.stage = Math.max(S.stage, 8); obj("Find the 4 toy keys (0/4)", "They're hidden among the toys"); } for (const t of L[1]) await say("ell", t); }
@@ -712,7 +712,7 @@ function buildWorld2() {
   sign(textTex([{ t: "⚠ FIRE DAMAGE ⚠", c: "#111", f: "bold 80px sans-serif" }, { t: "no entry · 1986", f: "bold 50px sans-serif", c: "#111" }], { bg: "#e0b020" }), 1, 0.3, 1.45, 1.6, -27, -Math.PI / 2);
   box(0.12, 0.6, 0.45, std("fbox", { color: "#5a6066", roughness: 0.5, metalness: 0.7 }), -1.43, 1.4, -28.4); W2.fuseLed = box(0.03, 0.05, 0.05, std("fled", { color: "#300", emissive: "#f00", emissiveIntensity: 2 }), -1.36, 1.62, -28.4);
   // ---- personeelsruimte met kluisjes ----
-  room("Lockers", 1.5, 9, -19, -9, 2.9, { floor: M(tiles("#7d8a86", "#73807c", 10, "#333"), 0.4), wall: M(tiles("#a8b2ad", "#9ea8a3", 10, "#556"), 0.45), surf: "tile", doors: { w: [{ at: -14, w: 1.4 }] } });
+  room("Lockers", 1.5, 9, -19, -9, 2.9, { floor: M(tiles("#7d8a86", "#73807c", 10, "#333"), 0.4), wall: M(tiles("#a8b2ad", "#9ea8a3", 10, "#556"), 0.45), surf: "tile", doors: { w: [{ at: -14, w: 1.4 }], e: [{ at: -14, w: 1.4 }] } });
   W2.L.lk = lamp(5.2, 2.9, -14, "#d8ffe8", 5, 8, { flick: 1 });
   W2.lockers = [...lockerRow(2.6, -18.6, 10, 1), ...lockerRow(2.6, -9.4, 10, -1)];
   box(2, 0.45, 0.4, std("bench", { color: "#6b4b2c", roughness: 0.7 }), 5.2, 0.23, -14); addSolid(4.2, 6.2, -14.2, -13.8);
@@ -979,7 +979,7 @@ function buildWorld3() {
   W3.L.f1 = lamp(0, 3, -10, "#ffd0a0", 4, 7, { flick: 1 }); W3.L.f2 = lamp(0, 3, -19, "#ffd0a0", 4, 7, { flick: 1 }); lamp(0, 2.6, -14.5, "#ff2010", 2, 5, { red: true, circuit: "nood" }); pipes(-24, -6, -1.25, 2.7, 3, true); pipes(-24, -6, 1.0, 2.8, 2, true); wires(1.1, -12, 3, 1.2);
   addSolid(0.5, 1.5, -15.65, -14.75);
   // ---- ketelruimte ----
-  room("Boiler", -12, 12, -44, -24, 6, { floor: M(slimy), wall: M(brick), surf: "water", beams: 3, doors: { s: [{ at: 0, w: 1.6 }], w: [{ at: -34, w: 1.6 }] } }); water(-12, 12, -44, -24);
+  room("Boiler", -12, 12, -44, -24, 6, { floor: M(slimy), wall: M(brick), surf: "water", beams: 3, doors: { s: [{ at: 0, w: 1.6 }], w: [{ at: -34, w: 1.6 }], e: [{ at: -34, w: 1.6 }] } }); water(-12, 12, -44, -24);
   W3.boilLamps = [lamp(-6, 6, -32, "#ffc890", 10, 14), lamp(6, 6, -32, "#ffc890", 10, 14), lamp(0, 6, -40, "#ffc890", 10, 14)]; lamp(-11.5, 3, -26, "#ff2010", 3, 7, { red: true, circuit: "nood" }); lamp(11.5, 3, -42, "#ff2010", 3, 7, { red: true, circuit: "nood" });
   const bm = std("boiler", { color: "#5c4a36", roughness: 0.55, metalness: 0.7 }); W3.valves = [];
   for (const [x, z] of [[-7, -31], [7, -31], [0, -40.5]]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.4, 4.2, 24), bm); b.position.set(x, 2.1, z); b.castShadow = b.receiveShadow = true; scene.add(b); addSolid(x - 1.3, x + 1.3, z - 1.3, z + 1.3);
@@ -1182,7 +1182,7 @@ function frame(ts) { requestAnimationFrame(frame); const dt = Math.min(0.05, ((t
     collide(P.p, 0.32); }
   if (lookTarget) { const dx = lookTarget.x - P.p.x, dz = lookTarget.z - P.p.z, wy = Math.atan2(-dx, -dz), wp = Math.atan2(lookTarget.y - 1.6, Math.hypot(dx, dz)); let d = wy - P.yaw; d = Math.atan2(Math.sin(d), Math.cos(d)); P.yaw += d * Math.min(1, dt * 3); P.pitch += (wp - P.pitch) * Math.min(1, dt * 3); if (Math.abs(d) < 0.02 && !S.lock) lookTarget = null; }
   P.shake = Math.max(0, P.shake - dt * 0.9); const sh = P.shake * P.shake;
-  cam.position.set(P.p.x + (Math.random() - 0.5) * sh * 0.08, P.eye + Math.sin(P.bob * 2) * 0.035 + (Math.random() - 0.5) * sh * 0.08, P.p.z); cam.rotation.set(P.pitch + Math.sin(tt * 0.9) * 0.004, P.yaw + Math.sin(P.bob) * 0.006, 0);
+  cam.position.set(P.p.x + (Math.random() - 0.5) * sh * 0.08, P.eye + Math.sin(P.bob * 2) * 0.035 + (Math.random() - 0.5) * sh * 0.08, P.p.z); cam.rotation.set(P.pitch + Math.sin(tt * 0.9) * 0.004 + Math.sin(tt * 0.35) * 0.003, P.yaw + Math.sin(P.bob) * 0.006, Math.sin(P.bob) * 0.008 * (S.moving || 0)); cam.position.x += Math.cos(P.yaw) * Math.sin(P.bob) * 0.018 * (S.moving || 0); cam.position.z -= Math.sin(P.yaw) * Math.sin(P.bob) * 0.018 * (S.moving || 0); cam.position.y += Math.sin(tt * 1.6) * 0.006; if (CINE) cineStep(dt);
   // ---- lampen (pool met de dichtstbijzijnde) ----
   const flk = S.flickerAll > 0; if (flk) S.flickerAll -= dt;
   const cand = lamps.map(L => { let on = L.circuit === "nood" ? (S.power ? 0.4 : 1) : L.circuit === "sun" ? (S.dawn ? 1 : 0) : S.power ? 1 : 0; if (S.ending || L.dead || S.blackout) on = 0; if (on && (L.flick || flk)) on *= (Math.random() < (flk ? 0.35 : 0.04)) ? 0.1 : 1; L.fx.material = L.dead ? fixtureDead : L.red ? fixtureRed : fixtureOn; L.fx.visible = true; L.cur = on; return [L, L.p.distanceToSquared(P.p)]; }).sort((a, b) => a[1] - b[1]);
@@ -1411,6 +1411,183 @@ addEventListener("pagehide", hush); addEventListener("blur", () => { if (documen
 addEventListener("pageshow", e => { if (e.persisted) hush(); });
 $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class="btn" type="button" data-c>▶ Continue</button><br><br><button class="btn alt" type="button" data-v>🔊 Voices: ${voicesOn ? "on" : "off"}</button><br><br><button class="btn alt" type="button" data-r>↻ Restart</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
+
+// ================= UPDATE: tussenfilmpjes, lore-tapes, nieuwe vleugels, extra monsters, betere camera, filmkorrel =================
+NAMES.nar = ["Narrator", "ell"]; NAMES.tape = ["📼 Tape", "ell"];
+const XT = { tapes: new Set(JSON.parse(localStorage.getItem("tlTapes") || "[]")), stalkers: [], cineOn: false };
+function tapeSave() { try { localStorage.setItem("tlTapes", JSON.stringify([...XT.tapes])); } catch (e) { } }
+const ease2 = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+
+// ---------- tussenfilmpjes ----------
+let CINE = null;
+const cineCSS = document.createElement("style"); cineCSS.textContent = `
+.cbar{position:fixed;left:0;right:0;height:0;background:#000;z-index:8;transition:height .8s ease;pointer-events:none}.cbar.t{top:0}.cbar.b{bottom:0}.cine .cbar{height:12vh}
+#cSkip{position:fixed;right:14px;bottom:calc(13vh + 10px);z-index:41;background:rgba(0,0,0,.55);color:#fff;border:1px solid rgba(255,255,255,.4);border-radius:10px;padding:8px 14px;font:700 14px system-ui;display:none}.cine #cSkip{display:block}
+#cTitle{position:fixed;left:0;right:0;top:16vh;text-align:center;z-index:41;color:#e8dcc2;font:900 clamp(26px,7vw,54px) Georgia,serif;letter-spacing:3px;text-shadow:0 4px 20px #000;opacity:0;transition:opacity 1.2s;pointer-events:none}#cTitle small{display:block;font:600 clamp(12px,3vw,18px) system-ui;letter-spacing:6px;color:#d7263d;margin-top:8px}
+#grain{position:fixed;inset:0;pointer-events:none;z-index:30;opacity:.07;mix-blend-mode:overlay;background-size:160px 160px}
+#vign{position:fixed;inset:0;pointer-events:none;z-index:29;background:radial-gradient(ellipse at center,transparent 55%,rgba(0,0,0,.55) 100%)}
+.tapeP{max-height:52vh;overflow:auto;text-align:left;font-family:'Courier New',monospace;font-size:15px;line-height:1.5;background:#14110d;border:1px solid #3a3226;border-radius:10px;padding:12px;color:#e8dcc2}
+.tlist button{display:block;width:100%;text-align:left;margin:6px 0}`;
+document.head.appendChild(cineCSS);
+for (const c of ["t", "b"]) { const d = document.createElement("div"); d.className = "cbar " + c; document.body.appendChild(d); }
+const cSkip = document.createElement("button"); cSkip.id = "cSkip"; cSkip.type = "button"; cSkip.textContent = "Skip ⏭"; document.body.appendChild(cSkip);
+const cTitle = document.createElement("div"); cTitle.id = "cTitle"; document.body.appendChild(cTitle);
+cSkip.onclick = () => { if (CINE) { CINE.skip = true; try { speechSynthesis.cancel(); } catch (e) { } } };
+function cine(shots, title) { return new Promise(res => { const wasLock = S.lock; S.lock = true; S.cine = true; hud(false); document.body.classList.add("cine"); fade(0);
+  if (title) { cTitle.innerHTML = title; cTitle.style.opacity = 1; setTimeout(() => cTitle.style.opacity = 0, 3200); }
+  const save = P.p.clone(), sy = P.yaw, sp = P.pitch;
+  CINE = { shots: shots.map(s => ({ ...s, a: new V3(...s.from), b: new V3(...(s.to || s.from)), la: new V3(...s.look), lb: new V3(...(s.look2 || s.look)) })), i: -1, t: 0, skip: false,
+    done() { CINE = null; S.cine = false; document.body.classList.remove("cine"); cTitle.style.opacity = 0; P.p.copy(save); P.yaw = sy; P.pitch = sp; S.lock = wasLock; hud(true); res(); } };
+  nextShot(); }); }
+function nextShot() { const C = CINE; C.i++; C.t = 0; const s = C.shots[C.i]; if (!s || C.skip) { if (C.skip) { fade(1); setTimeout(() => { C.done(); fade(0); }, 350); C.shots = []; return; } C.done(); return; }
+  if (s.fn) try { s.fn(); } catch (e) { } if (s.say) for (const l of [].concat(s.say.length && Array.isArray(s.say[0]) ? s.say : [s.say])) say(l[0], l[1]); }
+const _lk = new V3();
+function cineStep(dt) { const C = CINE; if (!C) return; const s = C.shots[C.i]; if (!s) return; C.t += dt; const u = ease2(Math.min(1, C.t / s.dur));
+  cam.position.lerpVectors(s.a, s.b, u); _lk.lerpVectors(s.la, s.lb, u); cam.lookAt(_lk); P.p.set(cam.position.x, 0, cam.position.z);
+  if (C.t >= s.dur || C.skip) nextShot(); }
+
+const INTRO = {
+  1: { title: "TOYLIFE.CO<small>CHAPTER 1 · THE FACTORY</small>", shots: [
+    { from: [0, 2.6, -1], to: [0, 2.2, -6.5], look: [0, 1.6, -9], dur: 6, say: ["nar", "Toylife dot co. Nineteen sixty-one. A factory where every toy was given a heart."] },
+    { from: [6, 3.8, -10], to: [-6, 3.4, -22], look: [0, 1, -16], dur: 6.5, say: ["nar", "Children all over the world loved them. Mr. Muizel. Dolly. Bolt. Tikkie the tin soldier."] },
+    { from: [-12, 5.2, -42], to: [12, 4.6, -63], look: [0, 1, -53], look2: [0, 1, -50], dur: 7, say: ["nar", "Then, one night in nineteen ninety-nine, the night shift never clocked out."] },
+    { from: [0, 4, -68], to: [0, 2, -88], look: [0, 1.5, -100], dur: 6.5, say: ["nar", "Tonight is your first night shift. Find out what happened. And survive until morning."] }] },
+  2: { title: "PART 2<small>TEETH & ASHES</small>", shots: [
+    { from: [0, 2.2, -1], to: [0, 2, -6], look: [0, 1.4, -10], dur: 5.5, say: ["nar", "Under the factory lies the repair department. Broken toys came here to be fixed."] },
+    { from: [-10, 4.2, -32], to: [10, 3.8, -52], look: [0, 0.8, -42], dur: 7, say: ["nar", "In nineteen ninety-four there was a fire in the workshop. One toy kept burning... and kept walking."] },
+    { from: [-12, 5.5, -77], to: [12, 4.5, -100], look: [0, 1, -90], dur: 7, say: ["nar", "And deeper down, somebody started collecting teeth."] }] },
+  3: { title: "PART 3<small>THE BASEMENT</small>", shots: [
+    { from: [0, 1.9, -3], to: [0, 1.9, -20], look: [0, 1, -30], dur: 6, say: ["nar", "The basement flooded years ago. Nobody was supposed to come down here again."] },
+    { from: [10, 4.5, -26], to: [-10, 4, -42], look: [0, 1, -34], dur: 6.5, say: ["nar", "Behind the boilers lies the archive. Every secret of Toylife dot co is kept there."] },
+    { from: [-25, 7, -92], to: [-25, 4, -116], look: [-25, 2.5, -122], dur: 7.5, say: ["nar", "And in the old theatre, the puppet master is still waiting for his last show."] }] }
+};
+const OUTRO = {
+  1: ["Mr. Muizel lies buried under the toys. But the lift is still humming. Something below is calling the toys.", "Part one survived. The night is not over yet."],
+  2: ["Burnerd's fire is out, and the teeth are back where they belong. But the radio crackles again: someone in the basement knows your name.", "The lift goes down. Deeper than the plans show."],
+  3: ["The strings are cut. Every toy in the factory falls silent. Except one, in the back of a delivery truck.", "Toylife dot co. Every toy has a heart. Some hearts never stop."]
+};
+function outroCine(n) { const y = P.eye, x = P.p.x, z = P.p.z, fw = new V3(-Math.sin(P.yaw), 0, -Math.cos(P.yaw)); const L = OUTRO[n];
+  return cine([{ from: [x, y, z], to: [x - fw.x * 1.5, y + 2.2, z - fw.z * 1.5], look: [x + fw.x * 3, 1, z + fw.z * 3], dur: 6, say: ["nar", L[0]] },
+    { from: [x - fw.x * 1.5, y + 2.2, z - fw.z * 1.5], to: [x - fw.x * 4, y + 4.5, z - fw.z * 4], look: [x, 0.5, z], dur: 6, say: ["nar", L[1]] }]); }
+for (const [n, C] of [[1, CH1], [2, CH2], [3, CH3]]) {
+  const st = C.start.bind(C); C.start = async () => { if (!sessionStorage.getItem("tlIntro" + n) || !LONG) { sessionStorage.setItem("tlIntro" + n, "1"); await cine(INTRO[n].shots, INTRO[n].title); } return st(); };
+  const bd = C.build.bind(C); C.build = () => { bd(); try { buildExtra(n); } catch (e) { console.warn("extra", e); } };
+  const tk = C.tick.bind(C); C.tick = dt => { if (S.cine) { XT.stalkers.forEach(s => s.c.update(tt, dt)); return; } tk(dt); tickExtra(dt); };
+}
+{ const e1 = endScreen, e2 = endScreen2, e3 = endScreen3; let busy = 0;
+  endScreen = async () => { if (busy) return; busy = 1; await outroCine(1); busy = 0; return e1(); };
+  endScreen2 = async () => { if (busy) return; busy = 1; await outroCine(2); busy = 0; return e2(); };
+  endScreen3 = async () => { if (busy) return; busy = 1; await outroCine(3); busy = 0; return e3(); }; }
+
+// ---------- lore-tapes ----------
+const TAPES = [
+  [1, "t1", -8.5, -3.5, "Welcome tape, 1987", ["Hello, and welcome to Toylife dot co! My name is Harold Vink, founder of this factory.", "Here we don't just make toys. We give every toy a little heart. Project Heartbeat. You'll see what I mean.", "Remember: never leave a toy alone in the dark. They don't like it."]],
+  [1, "t2", 11.8, -14.2, "Memo: Project Heartbeat", ["Internal memo. Confidential.", "The Heartbeat module works. Prototype toys respond to voices and remember faces.", "Side effect: some prototypes keep moving after the power is cut. Engineering says this is 'within limits'. I disagree. E. Brandt."]],
+  [1, "t3", -14.5, -20.5, "Night guard log, week 12", ["Night guard log. Three a.m. Footsteps in the dollhouse hall again.", "Dolly's head was turned towards the door. I turned it back. When I came back, it was turned again.", "I asked for a transfer to the day shift. Request denied."]],
+  [1, "t4", 6.5, -80, "Mr. Muizel commercial, 1989", ["Script, television commercial: 'Mr. Muizel always comes to play! Squeak, squeak, hooray!'", "Note from legal: campaign stopped. Three reports of Mr. Muizel toys found in children's rooms they were never bought for.", "All units recalled. Where they were stored is not recorded."]],
+  [1, "t5", 31, -23.5, "Museum plaque: Tikkie", ["Tikkie the tin soldier, nineteen sixty-one. The very first toy with a Heartbeat.", "Tikkie winds himself up. Nobody knows how.", "Museum staff: if you hear drumming after closing time, do not walk into the hall. Wait until it stops."]],
+  [2, "t6", 5, -11, "Repair log, 1994", ["Repair log. After the workshop fire, forty-two toys were brought in.", "Forty-one could not be saved. Number forty-two is still warm. It has been warm for three weeks.", "We call him Burnerd. He listens. Every step. Every breath."]],
+  [2, "t7", 15.5, -35.5, "Ellien's tape #1", ["This is Ellien Brandt, head engineer. If you find this, I'm sorry.", "I built Bolt to look after the night staff. He's the only toy whose heart I wrote myself.", "Trust Bolt. Not the others. Never the others."]],
+  [2, "t8", 7, -45, "Dentist's note", ["Note found in the tooth lab: 'Payment in gold. Only gold.'", "The tooth fairy prototype collects every tooth it can find. When it runs out of teeth...", "...it looks at yours."]],
+  [2, "t9", -8, -97, "Accident report, 31 October 1999", ["Accident report. Night shift, thirty-one October nineteen ninety-nine.", "Six employees clocked in. Zero clocked out. The doors were locked from the inside.", "Investigation closed. Factory sold. Production continues under new management."]],
+  [2, "t10", 16.5, -9, "Laundry tag", ["Laundry tag, costume room: Moeder Mot nests in the old mascot costumes.", "She is drawn to light. If she comes for you, switch off your flashlight and stay still.", "She cannot see in the dark. Neither can you. That is the trade."]],
+  [3, "t11", -0.8, -15, "Flooded memo", ["Water-damaged memo: 'Master channel installed in the theatre. All Heartbeat toys now respond to one controller.'", "'The controller is the puppet mascot. Meester Draad.'", "'He was not built to give orders. He learned.'"]],
+  [3, "t12", -20, -40, "Archive file 0001", ["Archive file zero zero zero one. Harold Vink's last letter.", "I gave them hearts. I didn't think to give them a choice. Draad gave them one: obey him, or be thrown away.", "Forgive me. The factory belongs to them now."]],
+  [3, "t13", -26, -60, "Ellien's last tape", ["Ellien again. I'm going down to the theatre to cut the master channel.", "Bolt, if you hear this: keep them safe. Keep the new ones safe.", "If I don't come back... cut his strings. All three."]],
+  [3, "t14", 22, -30, "Balloon storage warning", ["Warning sign, balloon storage: do NOT pop the balloon dog.", "It always comes back. Bigger. Angrier.", "If it follows you, walk. Don't run. Running makes it giggle."]],
+  [3, "t15", -36, -110, "Delivery manifest", ["Delivery manifest. Shipment: Heartbeat series two. Destination: toy shops, everywhere.", "Driver's note: something in the back keeps squeaking.", "Departure: dawn. Status: on its way."]]
+];
+function vhsMesh() { const g = new THREE.Group(); const b = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.026, 0.104), std("vhs", { color: "#121214", roughness: 0.5 })); g.add(b);
+  const l = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.05), std("vhsl", { color: "#e8dcc2", emissive: "#a08050", emissiveIntensity: 0.9 })); l.rotation.x = -Math.PI / 2; l.position.y = 0.014; g.add(l);
+  const d = new THREE.Mesh(new THREE.SphereGeometry(0.008), std("vhsd", { color: "#f00", emissive: "#f00", emissiveIntensity: 3 })); d.position.set(0.08, 0.015, 0.04); g.add(d); return g; }
+function placeTapes(n) { for (const [ch, id, x, z, title, lines] of TAPES) { if (ch !== n) continue; const m = vhsMesh(); m.position.set(x, 0.02, z); m.rotation.y = rnd(0, 6); scene.add(m);
+  const a = act(x, 0.9, z, 2.2, "Take tape: " + title, "📼", () => true, async (a) => { a.done = true; scene.remove(m); sfx("pick"); XT.tapes.add(id); tapeSave(); showTape(id, true); }); if (XT.tapes.has(id)) { a.label = "Replay tape: " + title; } } }
+async function showTape(id, fresh) { const T = TAPES.find(t => t[1] === id); if (!T) return; const n = XT.tapes.size;
+  ovl(`<h2>📼 ${T[4]}</h2><div class="tapeP">${T[5].map(l => "<p>" + l + "</p>").join("")}</div><p style="color:#f3c969">${fresh ? "Tape " + n + " of " + TAPES.length + " found" : ""}${n === TAPES.length ? " · ALL TAPES FOUND! You know the truth about Toylife.co." : ""}</p><button class="btn" type="button" data-x>▶ Continue</button>`);
+  $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { closeOvl(); try { speechSynthesis.cancel(); } catch (er) { } } };
+  for (const l of T[5]) say("ellT", l); }
+function tapeList() { const rows = TAPES.map(t => XT.tapes.has(t[1]) ? `<button class="btn alt" type="button" data-t="${t[1]}">📼 ${t[4]}</button>` : `<button class="btn alt" type="button" disabled>🔒 Part ${t[0]} · ???</button>`).join("");
+  ovl(`<h2>📼 Tapes ${XT.tapes.size}/${TAPES.length}</h2><p>Tapes are hidden in every part. They stay found, even after you restart.</p><div class="tlist">${rows}</div><br><button class="btn" type="button" data-c>▶ Continue</button>`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-t]"); if (b) showTape(b.dataset.t, false); if (e.target.closest("[data-c]")) closeOvl(); }; }
+{ const om = $("menuB").onclick; $("menuB").onclick = () => { om(); const b = document.createElement("button"); b.className = "btn alt"; b.type = "button"; b.textContent = "📼 Tapes " + XT.tapes.size + "/" + TAPES.length;
+  b.onclick = ev => { ev.stopPropagation(); tapeList(); }; const g = document.createElement("button"); g.className = "btn alt"; g.type = "button"; g.textContent = "🎞️ Film grain: " + (XT.grain ? "on" : "off");
+  g.onclick = ev => { ev.stopPropagation(); XT.grain = !XT.grain; localStorage.setItem("tlGrain", XT.grain ? "1" : "0"); grainEl.style.display = vigEl.style.display = XT.grain ? "" : "none"; g.textContent = "🎞️ Film grain: " + (XT.grain ? "on" : "off"); };
+  $("ovc").append(document.createElement("br"), document.createElement("br"), b, document.createElement("br"), document.createElement("br"), g); }; }
+
+// ---------- filmkorrel en vignet ----------
+const grainEl = document.createElement("div"); grainEl.id = "grain"; const vigEl = document.createElement("div"); vigEl.id = "vign"; document.body.append(vigEl, grainEl);
+XT.grain = localStorage.getItem("tlGrain") !== "0"; if (!XT.grain) grainEl.style.display = vigEl.style.display = "none";
+{ const gc = document.createElement("canvas"); gc.width = gc.height = 160; const gx = gc.getContext("2d"), frames = [];
+  for (let f = 0; f < 4; f++) { const id = gx.createImageData(160, 160); for (let i = 0; i < id.data.length; i += 4) { const v = Math.random() * 255; id.data[i] = id.data[i + 1] = id.data[i + 2] = v; id.data[i + 3] = 255; } gx.putImageData(id, 0, 0); frames.push(gc.toDataURL()); }
+  let fi = 0; setInterval(() => { if (XT.grain && !document.hidden) grainEl.style.backgroundImage = `url(${frames[fi++ % 4]})`; }, 90); }
+
+// ---------- nieuwe vleugels ----------
+const XM = (t, r = 0.85) => new THREE.MeshStandardMaterial({ map: t, roughness: r });
+const glassM = new THREE.MeshPhysicalMaterial({ color: "#cfe6ee", roughness: 0.05, transmission: 0.0, transparent: true, opacity: 0.18, metalness: 0, clearcoat: 1 });
+function vitrine(x, z, toy) { const g = new THREE.Group(); g.position.set(x, 0, z); scene.add(g);
+  box(1.3, 0.9, 1.3, std("ped", { color: "#2a1d16", roughness: 0.6 }), 0, 0.45, 0, g); box(1.2, 1.1, 1.2, glassM, 0, 1.45, 0, g, false); addSolid(x - 0.7, x + 0.7, z - 0.7, z + 0.7);
+  const t = toy(); t.position.y = 0.92; g.add(t); return g; }
+const toyBits = {
+  bear: () => { const g = new THREE.Group(), m = std("tbear", { color: "#7a5230", roughness: 1 }); for (const [r, y, x] of [[0.18, 0.2, 0], [0.13, 0.48, 0], [0.05, 0.6, 0.09], [0.05, 0.6, -0.09]]) { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 20, 14), m); s.position.set(x, y, 0); g.add(s); } return g; },
+  drum: () => { const g = new THREE.Group(); const c = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.22, 24), std("tdrum", { color: "#b3121a", roughness: 0.5 })); c.position.y = 0.11; g.add(c); const t = new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.205, 0.02, 24), std("tdrt", { color: "#f1ede6" })); t.position.y = 0.23; g.add(t); return g; },
+  robot: () => { const g = new THREE.Group(), m = std("trob", { color: "#8e9aaf", metalness: 0.8, roughness: 0.35 }); const b = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.16), m); b.position.y = 0.2; g.add(b); const h = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 0.14), m); h.position.y = 0.42; g.add(h); const e = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.02, 0.01), std("treye", { color: "#f00", emissive: "#f00", emissiveIntensity: 2 })); e.position.set(0, 0.43, 0.075); g.add(e); return g; },
+  doll: () => { const g = new THREE.Group(); const d = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.34, 20), std("tdoll", { color: "#b77c93", roughness: 0.8 })); d.position.y = 0.17; g.add(d); const h = new THREE.Mesh(new THREE.SphereGeometry(0.09, 20, 14), std("tdollh", { color: "#f2d7c4", roughness: 0.4 })); h.position.y = 0.42; g.add(h); return g; }
+};
+function plaque(x, z, title, lines) { act(x, 1.1, z, 1.8, "Read: " + title, "🪧", () => true, async a => { a.done = false; ovl(`<h2>🪧 ${title}</h2><div class="tapeP">${lines.map(l => "<p>" + l + "</p>").join("")}</div><button class="btn" type="button" data-x>▶ Continue</button>`); $("ovc").onclick = e => { if (e.target.closest("[data-x]")) closeOvl(); }; }); }
+function buildExtra(n) {
+  if (n === 1) {
+    room("Gang Oost", 15, 30, -20.5, -16.5, 3, { floor: XM(concrete("#34332f")), wall: XM(concrete("#4a4844")), surf: "concrete", doors: { w: [{ at: -18.5, w: 1.4 }], n: [{ at: 24, w: 1.8 }] } });
+    room("Museum", 16, 36, -44.5, -20.5, 5.5, { floor: XM(planks(), 0.6), wall: XM(wallpaper("#2b2a1f", "#33321f", "#1a1810", "♜"), 0.8), surf: "wood", beams: 4, doors: { s: [{ at: 24, w: 1.8 }] } });
+    lamp(22, 2.9, -18.5, "#ffe2b0", 6, 9, { flick: 1 }); lamp(21, 5.2, -26.5, "#ffd89a", 8, 12); lamp(31, 5.2, -26.5, "#ffd89a", 8, 12); lamp(21, 5.2, -38.5, "#ffd89a", 8, 12, { flick: 1 }); lamp(31, 5.2, -38.5, "#ffd89a", 8, 12);
+    const toys = ["bear", "drum", "robot", "doll", "drum", "bear"]; [[20, -25.5], [32, -25.5], [20, -32.5], [32, -32.5], [20, -39.5], [32, -39.5]].forEach(([x, z], i) => vitrine(x, z, toyBits[toys[i]]));
+    box(2.4, 0.5, 2.4, std("ped2", { color: "#3a2a1e", roughness: 0.6 }), 26, 0.25, -42); addSolid(24.8, 27.2, -43.2, -40.8);
+    plaque(19, -27.5, "Toylife.co 1961-1999", ["Founded by Harold Vink in 1961 in an old weaving mill.", "1975: the first talking doll, Dolly. 1983: Bolt, the friendly robot. 1989: Mr. Muizel, the mascot.", "1999: the factory closes after 'an incident'. The museum was never emptied."]);
+    plaque(33, -34.5, "The Heartbeat module", ["A small brass heart, placed in every Toylife toy.", "It made toys respond to children's voices.", "Visitors are asked not to whisper near the display cases."]);
+    W.extraKeyAt = [26, -42];
+    monster({ k: "tin", scale: 1.05, zone: [16, 36, -44.5, -20.5], patrol: [[18.5, -22.5], [33.5, -22.5], [33.5, -36], [26, -36], [18.5, -36], [18.5, -43], [33.5, -43]], speed: 1.0, chase: 2.5, see: 7, hear: 9, name: "Tikkie", reset: [22.5, -18.5, Math.PI / 2], lines: ["Tikkie marches back to his post. He only guards the hall. Sneak behind him!", "He hears you when you run. Walk, and stay behind his back."], sound: "drum" });
+    S.museumTold = 0;
+  }
+  if (n === 2) {
+    room("Wasruimte", 9, 19, -22, -6, 2.9, { floor: XM(tiles("#6a7470", "#606a66", 10, "#333"), 0.4), wall: XM(tiles("#8e9a95", "#86928d", 10, "#445"), 0.5), surf: "tile", doors: { w: [{ at: -14, w: 1.4 }] } });
+    lamp(14, 2.7, -10, "#d8f0ff", 5, 8, { flick: 1 }); lamp(14, 2.7, -18, "#d8f0ff", 5, 8, { flick: 1 });
+    for (const [x, z] of [[18, -8], [18, -11], [18, -14], [18, -17], [18, -20]]) { box(0.9, 1, 0.9, std("wash", { color: "#d8d8d2", roughness: 0.35, metalness: 0.2 }), x, 0.5, z); addSolid(x - 0.45, x + 0.45, z - 0.45, z + 0.45); const dr = new THREE.Mesh(new THREE.CircleGeometry(0.3, 24), std("washd", { color: "#22282a", roughness: 0.1, metalness: 0.5 })); dr.position.set(x - 0.46, 0.55, z); dr.rotation.y = -Math.PI / 2; scene.add(dr); }
+    for (let i = 0; i < 6; i++) { const c = box(0.5, 1.2, 0.08, std("cost" + (i % 3), { color: ["#5a2a6e", "#2a4a6e", "#6e4a2a"][i % 3], roughness: 1 }), 11 + i * 1.2, 1.4, -21.6, scene, true); c.rotation.z = rnd(-0.05, 0.05); }
+    plaque(10, -7.5, "Costume room", ["The old mascot costumes are kept here.", "Something has been nesting in the fabric.", "Moths love light. Remember that."]);
+    monster({ k: "mot", scale: 1, y: 0.4, zone: [9, 19, -22, -6], patrol: [[11, -8], [16, -8], [16, -20], [11, -20]], speed: 0.8, chase: 2.2, see: 8, hear: 0, needLight: true, name: "Moeder Mot", reset: [5, -14, -Math.PI / 2], lines: ["Moeder Mot flew at your flashlight! Switch the light off when she's close.", "Light off, walk slowly, and she loses you."], sound: "buzzby" });
+  }
+  if (n === 3) {
+    room("Ballonzaal", 12, 26, -42, -26, 5, { floor: XM(concrete("#3b4038")), wall: XM(wallpaper("#3a2a30", "#432f37", "#1c1418", "○"), 0.8), surf: "concrete", beams: 3, doors: { w: [{ at: -34, w: 1.6 }] } });
+    lamp(19, 4.7, -30, "#ffb8d0", 6, 11, { flick: 1 }); lamp(19, 4.7, -38, "#ffb8d0", 6, 11);
+    const cols = ["#d9424b", "#2f5bea", "#ffc83d", "#1f9d62", "#7a4fd0"]; for (let i = 0; i < 26; i++) { const b = new THREE.Mesh(new THREE.SphereGeometry(rnd(0.22, 0.35), 18, 14), new THREE.MeshPhysicalMaterial({ color: cols[i % 5], roughness: 0.25, clearcoat: 1 })); b.scale.y = 1.2; b.position.set(rnd(13, 25), rnd(2.8, 4.6), rnd(-41, -27)); scene.add(b); }
+    plaque(13, -27.5, "Balloon storage", ["Balloons for the factory's birthday parties.", "One of them is not a balloon.", "Don't run in here. Please."]);
+    monster({ k: "ballon", scale: 1, y: 0.2, zone: [12, 26, -42, -26], patrol: [[14, -28], [24, -28], [24, -40], [14, -40]], speed: 0.7, chase: 2.0, see: 6, hear: 10, name: "Ballonhond", reset: [6, -34, Math.PI / 2], lines: ["The balloon dog got you! It hears you running. Walk!", "Walk slowly around it. It only giggles when you run."], sound: "squeak" });
+  }
+  placeTapes(n);
+}
+
+// ---------- extra monsters (generiek) ----------
+function inZone(p, z) { return p.x > z[0] && p.x < z[1] && p.z > z[2] && p.z < z[3]; }
+function monster(o) { const c = wrapC(makeChar(o.k)); c.h.scale.setScalar(o.scale || 1); c.h.position.set(o.patrol[0][0], o.y || 0, o.patrol[0][1]); c.state = "walk";
+  const s = { ...o, c, i: 1, mode: "patrol", snd: 0, cool: 0 }; XT.stalkers.push(s); return s; }
+async function stalkerCatch(s) { s.mode = "catch"; S.lock = true; const p = s.c.h.position; lookAt(new V3(p.x, 1.6, p.z)); s.c.state = "attack"; sfx("roar"); P.shake = 1; $("red").style.opacity = 1; await sleep(1100); fade(1); await sleep(900);
+  P.p.set(s.reset[0], 0, s.reset[1]); P.yaw = s.reset[2]; P.pitch = 0; p.set(s.patrol[0][0], s.y || 0, s.patrol[0][1]); s.i = 1; s.mode = "patrol"; s.cool = 4; lookTarget = null; $("red").style.opacity = 0; await sleep(400); fade(0); S.lock = false;
+  say("bolt", s.lines[(s.caught = (s.caught || 0) + 1) % s.lines.length]); }
+function tickExtra(dt) {
+  if (CHN === 1 && W.extraKeyAt && !S.museumTold && inZone(P.p, [16, 36, -44.5, -20.5])) { S.museumTold = 1; say("bolt", "The old museum... Look! The tin soldier is moving. That's Tikkie. Don't let him see you. The walkie key is on the stage at the back."); }
+  for (const s of XT.stalkers) { const c = s.c, p = c.h.position; c.update(tt, dt); s.cool = Math.max(0, s.cool - dt); if (s.mode === "catch") continue;
+    const can = S.playing && !S.lock && !S.ui && !S.ending && s.cool <= 0, inside = inZone(P.p, s.zone);
+    const dx = P.p.x - p.x, dz = P.p.z - p.z, d = Math.hypot(dx, dz) || 1, fwd = Math.atan2(dx, dz) - c.h.rotation.y, ang = Math.abs(Math.atan2(Math.sin(fwd), Math.cos(fwd)));
+    let sees = inside && can && ((d < s.see && ang < 0.95) || (s.hear && S.moving === 2 && d < s.hear) || d < 1.6);
+    if (s.needLight) sees = inside && can && ((S.flashOn && d < s.see) || d < 1.3);
+    if (sees && s.mode !== "chase") { s.mode = "chase"; sfx("sting"); } else if (s.mode === "chase" && (!inside || !can || (s.needLight ? !S.flashOn && d > 2.5 : d > s.see * 1.6))) s.mode = "patrol";
+    let goal, sp; if (s.mode === "chase") { goal = P.p; sp = s.chase; c.state = "run"; } else { const w = s.patrol[s.i]; goal = new V3(w[0], 0, w[1]); sp = s.speed; c.state = "walk"; if (Math.hypot(goal.x - p.x, goal.z - p.z) < 0.4) s.i = (s.i + 1) % s.patrol.length; }
+    const gx = goal.x - p.x, gz = goal.z - p.z, gd = Math.hypot(gx, gz) || 1; p.x += gx / gd * sp * dt; p.z += gz / gd * sp * dt; let want = Math.atan2(gx, gz), dr = want - c.h.rotation.y; dr = Math.atan2(Math.sin(dr), Math.cos(dr)); c.h.rotation.y += dr * Math.min(1, dt * 5);
+    const v = new V3(p.x, 0, p.z); collide(v, 0.35); p.x = Math.min(s.zone[1] - 0.5, Math.max(s.zone[0] + 0.5, v.x)); p.z = Math.min(s.zone[3] - 0.5, Math.max(s.zone[2] + 0.5, v.z)); p.y = (s.y || 0) + (s.y ? Math.sin(tt * 1.5) * 0.15 : 0);
+    s.snd -= dt; if (s.snd <= 0 && d < 16) { s.snd = s.mode === "chase" ? 0.35 : 0.7; sfxAt(s.sound === "drum" ? "thump" : s.sound, p, 14); }
+    if (s.mode === "chase" && d < 0.95 && can) stalkerCatch(s); }
+}
+
+window.__x = { XT, cine, showTape, tapeList, TAPES };
 window.__g = { rooms, get W3() { return W3; }, vhash, playVoice, get AC() { return AC; }, get VLIST() { return VLIST; }, THREE, scene, cam, S, P, CH, W, W2, acts, startChapter, doAct, get curAct() { return curAct; }, inv, findAct };
 window.__ln = () => ({ runScare, LN, S, P, endScreen, endScreen2, endScreen3, get LNS() { return LNS; } });
 boot();
