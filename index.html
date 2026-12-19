@@ -1859,12 +1859,23 @@ var MLIB = (function () {
     { id: "minuet", title: "Menuet in G", by: "Christian Petzold", level: 3, beats: 3, bpm: 108, note: "begeleiding vereenvoudigd",
       rh: "D5 G4:.5 A4:.5 B4:.5 C5:.5 | D5 G4 G4 | E5 C5:.5 D5:.5 E5:.5 F#5:.5 | G5 G4 G4 | C5 D5:.5 C5:.5 B4:.5 A4:.5 | B4 C5:.5 B4:.5 A4:.5 G4:.5 | F#4 G4:.5 A4:.5 B4:.5 G4:.5 | A4:3 | D5 G4:.5 A4:.5 B4:.5 C5:.5 | D5 G4 G4 | E5 C5:.5 D5:.5 E5:.5 F#5:.5 | G5 G4 G4 | C5 D5:.5 C5:.5 B4:.5 A4:.5 | B4 C5:.5 B4:.5 A4:.5 G4:.5 | A4 B4:.5 A4:.5 G4:.5 F#4:.5 | G4:3",
       lh: "G3+B3:2 A3 | B3:3 | C4:3 | B3:3 | A3:3 | G3:3 | D4 B3 G3 | D4 D3 C4 | G3+B3:2 A3 | B3:3 | C4:3 | B3:3 | A3:3 | G3:3 | C4 D4 D3 | G3:2 G2" },
-    { id: "prelude", title: "Prelude in C (begin)", by: "Johann Sebastian Bach", level: 3, beats: 4, bpm: 66, build: "prelude" }
+    { id: "prelude", title: "Prelude in C (begin)", by: "Johann Sebastian Bach", level: 3, beats: 4, bpm: 66, build: "prelude" },
+    { id: "elise", title: "Für Elise (A-deel)", by: "Ludwig van Beethoven", level: 4, beats: 3, bpm: 150, note: "1 tel = achtste noot",
+      rh: "r:2 E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4 r:.5 C4:.5 E4:.5 A4:.5 | B4 r:.5 E4:.5 G#4:.5 B4:.5 | C5 r:.5 E4:.5 E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4 r:.5 C4:.5 E4:.5 A4:.5 | B4 r:.5 E4:.5 C5:.5 B4:.5 | A4 r E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4 r:.5 C4:.5 E4:.5 A4:.5 | B4 r:.5 E4:.5 G#4:.5 B4:.5 | C5 r:.5 E4:.5 E5:.5 D#5:.5 | E5:.5 D#5:.5 E5:.5 B4:.5 D5:.5 C5:.5 | A4 r:.5 C4:.5 E4:.5 A4:.5 | B4 r:.5 E4:.5 C5:.5 B4:.5 | A4:3",
+      lh: "r:3 | r:3 | A2:.5 E3:.5 A3:.5 r:1.5 | E2:.5 E3:.5 G#3:.5 r:1.5 | A2:.5 E3:.5 A3:.5 r:1.5 | r:3 | A2:.5 E3:.5 A3:.5 r:1.5 | E2:.5 E3:.5 G#3:.5 r:1.5 | A2:.5 E3:.5 A3:.5 r:1.5 | r:3 | A2:.5 E3:.5 A3:.5 r:1.5 | E2:.5 E3:.5 G#3:.5 r:1.5 | A2:.5 E3:.5 A3:.5 r:1.5 | r:3 | A2:.5 E3:.5 A3:.5 r:1.5 | E2:.5 E3:.5 G#3:.5 r:1.5 | A2+E3+A3:3" },
+    { id: "berg", title: "In de hal van de bergkoning", by: "Edvard Grieg", level: 4, beats: 4, bpm: 112, note: "begeleiding vereenvoudigd",
+      rh: "B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4 | F4:.5 C#4:.5 F4 E4:.5 C4:.5 E4 | B3:.5 C#4:.5 D4:.5 E4:.5 F#4:.5 D4:.5 F#4:.5 B4:.5 | A4:.5 F#4:.5 D4:.5 F#4:.5 A4:2 | B4:.5 C#5:.5 D5:.5 E5:.5 F#5:.5 D5:.5 F#5 | F5:.5 C#5:.5 F5 E5:.5 C5:.5 E5 | B4:.5 C#5:.5 D5:.5 E5:.5 F#5:.5 D5:.5 F#5:.5 B5:.5 | A5:.5 F#5:.5 D5:.5 F#5:.5 A5:2",
+      lh: "B2 r B2 r | C#3 r C3 r | B2 r B2 r | F#2 r B2:2 | B2 r B2 r | C#3 r C3 r | B2 r B2 r | F#2 r B2:2" },
+    { id: "turca", title: "Rondo alla Turca (begin)", by: "Wolfgang Amadeus Mozart", level: 5, beats: 2, bpm: 116, note: "versieringen weggelaten",
+      rh: "r B4:.25 A4:.25 G#4:.25 A4:.25 | C5 D5:.25 C5:.25 B4:.25 C5:.25 | E5 F5:.25 E5:.25 D#5:.25 E5:.25 | B5:.25 A5:.25 G#5:.25 A5:.25 B5:.25 A5:.25 G#5:.25 A5:.25 | C6 A5:.5 C6:.5 | B5:.5 A5:.5 G5:.5 A5:.5 | B5:.5 A5:.5 G5:.5 A5:.5 | B5:.5 A5:.5 G5:.5 F#5:.5 | E5:2",
+      lh: "r:2 | A3:.5 C4+E4:.5 C4+E4:.5 C4+E4:.5 | A3:.5 C4+E4:.5 C4+E4:.5 C4+E4:.5 | A3:.5 C4+E4:.5 A3:.5 C4+E4:.5 | A3:.5 C4+E4:.5 C4+E4:.5 C4+E4:.5 | E3:.5 B3+E4:.5 B3+E4:.5 B3+E4:.5 | E3:.5 B3+E4:.5 B3+E4:.5 B3+E4:.5 | E3:.5 B3+E4:.5 B3+E4:.5 B3+E4:.5 | E3 E2" },
+    { id: "prelude2", title: "Prelude in C (11 maten)", by: "Johann Sebastian Bach", level: 5, beats: 4, bpm: 72, build: "prelude2" }
   ];
   // Bach: per halve maat de vijf tonen van het akkoord in het vaste patroon 1 2 3 4 5 3 4 5 (zestienden);
   // de eerste twee worden aangehouden (linkerhand), de rest speelt de rechterhand
-  function prelude() {
-    const chords = [["C4", "E4", "G4", "C5", "E5"], ["C4", "D4", "A4", "D5", "F5"], ["B3", "D4", "G4", "D5", "F5"], ["C4", "E4", "G4", "C5", "E5"]];
+  const PRE_LONG = [["C4", "E4", "G4", "C5", "E5"], ["C4", "D4", "A4", "D5", "F5"], ["B3", "D4", "G4", "D5", "F5"], ["C4", "E4", "G4", "C5", "E5"], ["C4", "E4", "A4", "E5", "A5"], ["C4", "D4", "F#4", "A4", "D5"], ["B3", "D4", "G4", "D5", "G5"], ["B3", "C4", "E4", "G4", "C5"], ["A3", "C4", "E4", "G4", "C5"], ["D3", "A3", "D4", "F#4", "C5"], ["G3", "B3", "D4", "G4", "B4"]];
+  function prelude(long) {
+    const chords = long ? PRE_LONG : PRE_LONG.slice(0, 4);
     const out = [];
     chords.forEach((c, bi) => { for (let half = 0; half < 2; half++) {
       const s0 = bi * 16 + half * 8, m = c.map(midi);
@@ -1876,7 +1887,7 @@ var MLIB = (function () {
   }
   function piece(id) {
     const d = P.find(x => x.id === id); if (!d) return null;
-    const notes = d.build === "prelude" ? prelude() : parse(d.rh, "R", d.beats).concat(parse(d.lh, "L", d.beats));
+    const notes = d.build === "prelude" ? prelude() : d.build === "prelude2" ? prelude(true) : parse(d.rh, "R", d.beats).concat(parse(d.lh, "L", d.beats));
     return { title: d.title, bpm: d.bpm, beats: d.beats, grid: 1, split: 0, key: "auto", pickup: 0, pickupMode: "0", transpose: 0, notes, raw: null, edited: true, lib: id };
   }
   return { list: P.map(({ id, title, by, level, note }) => ({ id, title, by, level, note })), piece, midi };
@@ -2769,6 +2780,100 @@ lastW = window.innerWidth;
 render();
 boot();
 if (STANDALONE && "serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js").catch(() => {});
+})();
+</script>
+
+<script>
+/* ===== Muziekschool met Maestro Mol: noten lezen, op gehoor, ritme, toonladders ===== */
+(() => {
+const host = document.getElementById("tutor"); if (!host) return;
+const NL = ["C", "Cis", "D", "Es", "E", "F", "Fis", "G", "As", "A", "Bes", "B"], LET = ["C", "D", "E", "F", "G", "A", "B"], WHITE = [0, 2, 4, 5, 7, 9, 11];
+const LS = "melodienotitie.school"; let ST = {}; try { ST = JSON.parse(localStorage.getItem(LS) || "{}") || {}; } catch (e) { }
+const saveST = () => { try { localStorage.setItem(LS, JSON.stringify(ST)); } catch (e) { } };
+let AC = null; const ac = () => { try { AC = AC || new (window.AudioContext || window.webkitAudioContext)(); if (AC.state === "suspended") AC.resume(); } catch (e) { } return AC; };
+function note(p, t0 = 0, d = 0.6, v = 0.25) { const a = ac(); if (!a) return; const f = 440 * Math.pow(2, (p - 69) / 12), s = a.currentTime + t0;
+  for (const [mul, g0] of [[1, 1], [2, 0.35], [3, 0.12]]) { const o = a.createOscillator(), g = a.createGain(); o.type = mul === 1 ? "triangle" : "sine"; o.frequency.value = f * mul; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(v * g0, s + 0.01); g.gain.exponentialRampToValueAtTime(0.0005, s + d + 0.4); o.start(s); o.stop(s + d + 0.5); } }
+function click(t0, hi) { const a = ac(); if (!a) return; const o = a.createOscillator(), g = a.createGain(), s = a.currentTime + t0; o.frequency.value = hi ? 1500 : 1000; o.connect(g); g.connect(a.destination); g.gain.setValueAtTime(0.25, s); g.gain.exponentialRampToValueAtTime(0.001, s + 0.05); o.start(s); o.stop(s + 0.06); }
+function talk(t) { const sub = box.querySelector(".mm-say"); if (sub) sub.textContent = t; const av = box.querySelector(".mm-av"); if (av) av.classList.add("talk");
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = "nl-NL"; u.rate = 1; u.pitch = 0.9; u.onend = () => av && av.classList.remove("talk"); speechSynthesis.cancel(); speechSynthesis.speak(u); } catch (e) { } setTimeout(() => av && av.classList.remove("talk"), 4000); }
+const MOL = `<svg class="mm-av" viewBox="0 0 100 100" width="84" height="84" aria-hidden="true"><circle cx="50" cy="50" r="50" fill="#E9DDF7"/><path d="M14 100 Q16 72 50 70 Q84 72 86 100Z" fill="#2B2D42"/><path d="M42 70 L50 82 L58 70Z" fill="#fff"/><path d="M46 74 L50 79 L54 74 L50 72Z" fill="#C0392B"/>
+<ellipse cx="50" cy="46" rx="26" ry="24" fill="#6B5B53"/><ellipse cx="50" cy="56" rx="14" ry="10" fill="#8C7B72"/><ellipse cx="50" cy="52" rx="5" ry="4" fill="#F28CA0"/>
+<g class="mm-eye"><circle cx="40" cy="42" r="3" fill="#16213D"/><circle cx="60" cy="42" r="3" fill="#16213D"/></g><circle cx="40" cy="42" r="7" fill="none" stroke="#C9A227" stroke-width="2"/><circle cx="60" cy="42" r="7" fill="none" stroke="#C9A227" stroke-width="2"/><path d="M47 42 h6" stroke="#C9A227" stroke-width="2"/>
+<g class="mm-mouth"><path d="M44 61 Q50 66 56 61" stroke="#3a2a24" stroke-width="2.4" fill="none" stroke-linecap="round"/></g><path d="M30 26 Q50 12 70 26 Q60 22 50 22 Q40 22 30 26Z" fill="#1d1d1d"/><circle cx="68" cy="20" r="3" fill="#1d1d1d"/></svg>`;
+const css = document.createElement("style"); css.textContent = `
+.mm-head{display:flex;gap:12px;align-items:center}.mm-say{flex:1;background:var(--paper,#fff8e8);border:1px solid rgba(0,0,0,.12);border-radius:14px;padding:10px 12px;font-weight:600;min-height:44px}
+.mm-av.talk .mm-mouth{animation:mmt .17s infinite alternate;transform-box:fill-box;transform-origin:center}@keyframes mmt{to{transform:scaleY(1.8)}}
+.mm-eye{animation:mmb 4s infinite;transform-box:fill-box;transform-origin:center}@keyframes mmb{0%,95%,100%{transform:scaleY(1)}97%{transform:scaleY(.1)}}
+.mm-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:12px}.mm-grid button{display:block!important;text-align:left;padding:12px;border-radius:14px;width:100%;min-width:0;white-space:normal}.mm-grid small{display:block;opacity:.7;font-weight:500}
+.mm-opts{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0}.mm-opts button{min-width:58px;font-size:1.1rem;padding:12px}
+.mm-opts button.ok{background:#1F9D62;color:#fff}.mm-opts button.no{background:#D9424B;color:#fff}
+.mm-big{font-size:1.25rem;text-align:center;font-weight:800;margin:8px 0}.mm-staff{display:block;margin:8px auto;max-width:100%}
+.mm-tap{width:100%;height:110px;font-size:1.6rem;border-radius:20px}.mm-bar{height:10px;border-radius:9px;background:rgba(0,0,0,.1);overflow:hidden;margin:8px 0}.mm-bar i{display:block;height:100%;background:#7A4FD0}`;
+document.head.appendChild(css);
+const box = document.createElement("section"); box.className = "panel"; box.id = "school"; host.after(box);
+const stars = n => "★".repeat(n) + "☆".repeat(3 - n);
+const LESSONS = [
+  ["noten", "🎼 Noten lezen", "Welke noot staat er op de balk?"], ["bas", "🎻 Bassleutel", "Noten lezen in de bassleutel"],
+  ["gehoor", "👂 Op gehoor", "Hoger, lager of hetzelfde?"], ["interval", "🎶 Intervallen", "Hoe ver liggen twee noten uit elkaar?"],
+  ["ritme", "🥁 Ritme", "Tik mee op de maat"], ["ladder", "🪜 Toonladders", "Welke noot komt hierna?"]];
+let L = null;
+function home(msg) { L = null; box.innerHTML = `<p class="label">Muziekschool</p><div class="mm-head">${MOL}<div class="mm-say"></div></div>
+  <div class="mm-grid">${LESSONS.map(([id, t, s]) => `<button type="button" data-l="${id}">${t}<small>${s}</small><small>${stars(ST[id] || 0)}</small></button>`).join("")}</div>
+  <p class="note" style="margin-top:10px">Maestro Mol leert je de basis: noten lezen, luisteren en ritme. Zo leer je de stukken hierboven sneller.</p>`;
+  const sy = box.querySelector(".mm-say"); sy.textContent = msg || "Hallo! Ik ben Maestro Mol. Kies een les, dan gaan we oefenen!"; }
+box.addEventListener("click", e => { const b = e.target.closest("[data-l]"); if (b) { start(b.dataset.l); return; } const h = e.target.closest("[data-home]"); if (h) home(); });
+function frame(title, inner) { box.innerHTML = `<p class="label">Muziekschool · ${title}</p><div class="mm-head">${MOL}<div class="mm-say"></div></div><div class="mm-bar"><i style="width:${L ? L.i / L.n * 100 : 0}%"></i></div>${inner}<button type="button" data-home style="margin-top:10px">← Terug naar de lessen</button>`; }
+function finish(id) { const n = L.ok >= L.n ? 3 : L.ok >= L.n * 0.7 ? 2 : L.ok >= L.n * 0.4 ? 1 : 0; ST[id] = Math.max(ST[id] || 0, n); saveST();
+  [0, 4, 7, 12].forEach((k, i) => note(60 + k, i * 0.12, 0.3)); home(n === 3 ? `Fantastisch! ${L.ok} van ${L.n} goed. Drie sterren!` : `${L.ok} van ${L.n} goed. ${n >= 2 ? "Goed bezig!" : "Nog een keer? Oefening baart kunst."}`); talk(box.querySelector(".mm-say").textContent); }
+// ----- notenbalk tekenen -----
+function staff(p, bass) { // p = midi, alleen witte toetsen
+  const step = (m) => { const o = Math.floor(m / 12) - 1, w = WHITE.indexOf(((m % 12) + 12) % 12); return o * 7 + w; };
+  const ref = bass ? step(43) : step(64), pos = step(p) - ref, y0 = 100, gap = 10; // E4 onderste lijn (sol), G2 onderste lijn (fa)
+  const y = y0 - pos * gap / 2; let s = `<svg class="mm-staff" viewBox="0 0 220 150" width="260"><rect width="220" height="150" fill="#fffdf6" rx="10"/>`;
+  for (let i = 0; i < 5; i++) s += `<line x1="15" x2="205" y1="${y0 - i * gap}" y2="${y0 - i * gap}" stroke="#222" stroke-width="1.4"/>`;
+  s += bass ? `<text x="20" y="${y0 - 18}" font-size="44" font-family="serif">𝄢</text>` : `<text x="16" y="${y0 + 8}" font-size="66" font-family="serif">𝄞</text>`;
+  for (let k = pos <= -2 ? -2 : 10; pos <= -2 ? k >= pos : k <= pos; k += pos <= -2 ? -2 : 2) if (k <= -2 || k >= 10) { const ly = y0 - k * gap / 2; s += `<line x1="110" x2="146" y1="${ly}" y2="${ly}" stroke="#222" stroke-width="1.4"/>`; }
+  s += `<ellipse cx="128" cy="${y}" rx="8" ry="6" transform="rotate(-20 128 ${y})" fill="#111"/><line x1="${pos >= 4 ? 120.5 : 135.5}" x2="${pos >= 4 ? 120.5 : 135.5}" y1="${y}" y2="${pos >= 4 ? y + 32 : y - 32}" stroke="#111" stroke-width="1.6"/></svg>`; return s; }
+const whites = (lo, hi) => { const o = []; for (let m = lo; m <= hi; m++) if (WHITE.includes(m % 12)) o.push(m); return o; };
+function start(id) { ac(); L = { id, i: 0, ok: 0, n: id === "ritme" ? 4 : 10 }; ({ noten: q => qNote(false), bas: q => qNote(true), gehoor: qEar, interval: qInt, ritme: qRhythm, ladder: qScale })[id](); }
+function next(ok, say) { if (ok) L.ok++; L.i++; if (say) talk(say); setTimeout(() => { if (L.i >= L.n) finish(L.id); else start2(); }, ok ? 700 : 1500); }
+function start2() { ({ noten: () => qNote(false), bas: () => qNote(true), gehoor: qEar, interval: qInt, ritme: qRhythm, ladder: qScale })[L.id](); }
+const TIPS = { noten: ["Tip: de onderste lijn is de E, daarna gaan de lijnen E, G, B, D, F.", "Tip: de tussenruimtes vormen samen het woord F A C E.", "Tip: de C met een eigen streepje onder de balk is de middelste C."],
+  bas: ["Tip: in de bassleutel is de onderste lijn een G.", "Tip: de lijnen van onder naar boven zijn G, B, D, F, A.", "Tip: de vierde lijn ligt tussen de twee stippen van de sleutel. Dat is de F."] };
+function qNote(bass) { const pool = bass ? whites(40, 60) : whites(60, 81), p = pool[(Math.random() * pool.length) | 0], ans = LET[WHITE.indexOf(p % 12)];
+  frame(bass ? "Bassleutel" : "Noten lezen", `<div class="mm-big">Vraag ${L.i + 1} van ${L.n}</div>${staff(p, bass)}<div class="mm-opts">${LET.map(l => `<button type="button" data-a="${l}">${l}</button>`).join("")}</div><p class="note" style="text-align:center">Do = C, Re = D, Mi = E, Fa = F, Sol = G, La = A, Si = B</p>`);
+  box.querySelector(".mm-say").textContent = L.i === 0 ? TIPS[bass ? "bas" : "noten"][(Math.random() * 3) | 0] : "Welke noot is dit?";
+  box.querySelector(".mm-opts").onclick = e => { const b = e.target.closest("[data-a]"); if (!b || L.lock) return; L.lock = 1; setTimeout(() => L.lock = 0, 700); note(p); const ok = b.dataset.a === ans; b.classList.add(ok ? "ok" : "no"); if (!ok) box.querySelector(`[data-a="${ans}"]`).classList.add("ok"); next(ok, ok ? ["Goed zo!", "Precies!", "Top!"][(Math.random() * 3) | 0] : `Bijna, het was een ${ans}.`); }; }
+function qEar() { const a = 55 + ((Math.random() * 20) | 0), d = [-7, -5, -3, -2, 0, 2, 3, 5, 7, -12, 12][(Math.random() * 11) | 0], b = a + d, ans = d > 0 ? "hoger" : d < 0 ? "lager" : "hetzelfde";
+  frame("Op gehoor", `<div class="mm-big">Is de tweede noot hoger, lager of hetzelfde?</div><div class="mm-opts"><button type="button" data-p>🔊 Speel af</button></div><div class="mm-opts">${["lager", "hetzelfde", "hoger"].map(x => `<button type="button" data-a="${x}">${x}</button>`).join("")}</div>`);
+  const play = () => { note(a, 0, 0.6); note(b, 0.75, 0.6); }; play(); box.querySelector(".mm-say").textContent = "Luister goed. Je mag het zo vaak afspelen als je wilt.";
+  box.querySelector("[data-p]").onclick = play;
+  box.querySelectorAll("[data-a]").forEach(btn => btn.onclick = () => { if (L.lock) return; L.lock = 1; setTimeout(() => L.lock = 0, 700); const ok = btn.dataset.a === ans; btn.classList.add(ok ? "ok" : "no"); next(ok, ok ? "Goed gehoord!" : `Het was ${ans}.`); }); }
+const INTS = [[2, "grote secunde", "Vader Jacob: Va-der"], [4, "grote terts", "Oh when the saints"], [5, "kwart", "Wien Neêrlands bloed"], [7, "kwint", "Twinkle Twinkle: Twin-kle"], [12, "octaaf", "Somewhere over the rainbow"]];
+function qInt() { const k = INTS[(Math.random() * INTS.length) | 0], a = 57 + ((Math.random() * 10) | 0);
+  frame("Intervallen", `<div class="mm-big">Welk interval hoor je?</div><div class="mm-opts"><button type="button" data-p>🔊 Speel af</button></div><div class="mm-opts">${INTS.map(x => `<button type="button" data-a="${x[0]}">${x[1]}</button>`).join("")}</div>`);
+  const play = () => { note(a, 0, 0.5); note(a + k[0], 0.6, 0.5); note(a, 1.4, 0.8, 0.15); note(a + k[0], 1.4, 0.8, 0.15); }; play();
+  box.querySelector(".mm-say").textContent = "Tip: denk aan het begin van een bekend liedje. " + INTS.map(x => x[1] + " = " + x[2]).slice(0, 2).join(", ") + ".";
+  box.querySelector("[data-p]").onclick = play;
+  box.querySelectorAll("[data-a]").forEach(btn => btn.onclick = () => { if (L.lock) return; L.lock = 1; setTimeout(() => L.lock = 0, 700); const ok = +btn.dataset.a === k[0]; btn.classList.add(ok ? "ok" : "no"); next(ok, ok ? "Knap! Dat was een " + k[1] + "." : `Het was een ${k[1]}, zoals in ${k[2]}.`); }); }
+const RHY = [[1, 1, 1, 1], [2, 1, 1], [1, 1, 2], [0.5, 0.5, 1, 1, 1], [1, 0.5, 0.5, 2], [1.5, 0.5, 1, 1], [0.5, 0.5, 0.5, 0.5, 2]];
+function qRhythm() { const r = RHY[Math.min(RHY.length - 1, L.i + ((Math.random() * 3) | 0))], bpm = 80, beat = 60 / bpm, sym = { 2: "𝅗𝅥", 1: "♩", 0.5: "♪", 1.5: "♩." };
+  frame("Ritme", `<div class="mm-big" style="font-size:2.2rem;letter-spacing:8px">${r.map(x => sym[x]).join(" ")}</div><p class="note" style="text-align:center">Eerst 4 tikken voor, daarna tik jij het ritme. ♩ = 1 tel, ♪ = halve tel, 𝅗𝅥 = 2 tellen.</p><div class="mm-opts"><button type="button" data-go class="primary">▶ Start</button></div><button type="button" class="mm-tap" data-tap disabled>TIK</button><div class="mm-big" data-res></div>`);
+  box.querySelector(".mm-say").textContent = "Luister naar de tikken en tik dan precies op de noten.";
+  const tap = box.querySelector("[data-tap]"), res = box.querySelector("[data-res]");
+  box.querySelector("[data-go]").onclick = () => { const a = ac(); for (let i = 0; i < 4; i++) click(i * beat, i === 0); const t0 = a.currentTime + 4 * beat, exp = []; let acc = 0; for (const x of r) { exp.push(t0 + acc * beat); acc += x; }
+    exp.forEach(t => note(72, t - a.currentTime, 0.12, 0.08)); const taps = []; tap.disabled = false; tap.focus();
+    tap.onpointerdown = () => { taps.push(a.currentTime); tap.style.transform = "scale(.97)"; setTimeout(() => tap.style.transform = "", 80); };
+    setTimeout(() => { tap.disabled = true; let good = 0; for (const t of exp) if (taps.some(x => Math.abs(x - t) < 0.16)) good++; const ok = good >= exp.length && taps.length <= exp.length + 1; res.textContent = `${good} van ${exp.length} op tijd`; next(ok, ok ? "Strak in de maat!" : "Bijna! Let goed op de lange noten."); }, (4 + acc + 1) * beat * 1000); }; }
+const SCALES = [["C-groot", 60, [0, 2, 4, 5, 7, 9, 11, 12]], ["G-groot", 55, [0, 2, 4, 5, 7, 9, 11, 12]], ["F-groot", 53, [0, 2, 4, 5, 7, 9, 11, 12]], ["D-groot", 62, [0, 2, 4, 5, 7, 9, 11, 12]], ["A-klein", 57, [0, 2, 3, 5, 7, 8, 10, 12]], ["E-klein", 52, [0, 2, 3, 5, 7, 8, 10, 12]]];
+const nm = p => NL[((p % 12) + 12) % 12];
+function qScale() { const sc = SCALES[(Math.random() * SCALES.length) | 0], ps = sc[2].map(x => sc[1] + x), k = 2 + ((Math.random() * 5) | 0), ans = nm(ps[k]);
+  const opts = [...new Set([ans, nm(ps[k] - 1), nm(ps[k] + 1), nm(ps[k] + 2)])].sort(() => Math.random() - 0.5);
+  frame("Toonladders", `<div class="mm-big">${sc[0]}: ${ps.slice(0, k).map(nm).join(" – ")} – ?</div><div class="mm-opts"><button type="button" data-p>🔊 Speel de ladder</button></div><div class="mm-opts">${opts.map(x => `<button type="button" data-a="${x}">${x}</button>`).join("")}</div>`);
+  box.querySelector(".mm-say").textContent = sc[0].includes("groot") ? "Een grote toonladder gaat: heel, heel, half, heel, heel, heel, half." : "Een kleine toonladder klinkt verdrietiger: heel, half, heel, heel, half, heel, heel.";
+  const play = () => ps.slice(0, k).forEach((p, i) => note(p, i * 0.35, 0.3)); play(); box.querySelector("[data-p]").onclick = play;
+  box.querySelectorAll("[data-a]").forEach(btn => btn.onclick = () => { if (L.lock) return; L.lock = 1; setTimeout(() => L.lock = 0, 700); const ok = btn.dataset.a === ans; btn.classList.add(ok ? "ok" : "no"); ps.forEach((p, i) => note(p, i * 0.22, 0.2, 0.18)); next(ok, ok ? "Juist!" : `Het was een ${ans}.`); }); }
+home();
 })();
 </script>
 
