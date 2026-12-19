@@ -2780,11 +2780,38 @@ const WZ = (() => {
 
   // ---------- opslaan ----------
   function serialize(s) { return JSON.stringify(Object.assign({}, s, { tOwn: s.tOwn ? pxEnc(s.tOwn) : undefined, owner: Array.from(s.owner), mil: Array.from(s.mil, x => Math.round(x)), ev: [], nations: s.nations.map(n => n && Object.assign({}, n, { fx: undefined })) })); }
-  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.tOwn) o.tOwn = pxDec(o.tOwn, w.N); if (o.px && !o.tOwn) { o.px = 0; } o.patk = o.patk || []; if (o.owner.length !== w.P || (o.pv || 0) !== (w.pv || 0)) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
+  function deserialize(w, str) { ensureClaims(w); const o = JSON.parse(str); if (o.v !== 2) return null; if (o.splits) for (const sp of o.splits) splitWorld(w, sp.p, sp.t); if (o.sea && o.sea.length) seaWorld(w, o.sea); o.owner = Int16Array.from(o.owner); o.mil = Float32Array.from(o.mil); o.ev = []; if (o.tOwn) o.tOwn = pxDec(o.tOwn, w.N); if (o.px && !o.tOwn) { o.px = 0; } o.patk = o.patk || []; if (o.owner.length !== w.P || (o.pv || 0) !== (w.pv || 0)) return null; for (const n of o.nations) if (n) { n.focus = n.focus || { done: [], cur: null, left: 0 }; n.tag = n.tag || tagOf(n); n.fxs = n.bot ? DIFF[o.diff].fxs : 1; calcFx(n); } recount(w, o); return o; }
   const realTiles = (s, id) => { const n = s.nations[id]; if (!n) return 0; let t = n.tiles; for (const v of s.nations) if (v && v.alive && v.overlord === id) t += v.tiles; return t; };
   const share = (w, s, id) => s.nations[id] ? realTiles(s, id) / w.landN : 0;
 
-  return { breakNap, declareIndep, pxInit, pxAttack, pxChanges, napKey, applyHist, breakAway, setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
+
+  // ---------- de aarde verandert: land wordt zee (overstroming, breuklijn) ----------
+  function seaWorld(w, tiles) {
+    const tmp = new Int32Array(4), done = [], cnt = new Map();
+    for (const t of tiles) { if (t < 0 || t >= w.N || !w.land[t]) continue; const p = w.prov[t]; if (w.size[p] - (cnt.get(p) || 0) <= 2) continue; cnt.set(p, (cnt.get(p) || 0) + 1); w.land[t] = 0; w.prov[t] = -1; done.push(t); }
+    if (!done.length) return done;
+    for (const [p, c] of cnt) { const o = w.size[p]; w.size[p] -= c; w.val[p] *= w.size[p] / o; }
+    w.landN -= done.length; const P = w.P, start = new Int32Array(P + 1);
+    for (let i = 0; i < w.N; i++) { const pr = w.prov[i]; if (pr >= 0) start[pr + 1]++; } for (let i = 0; i < P; i++) start[i + 1] += start[i];
+    const fill = start.slice(0, P), list = new Int32Array(start[P]); for (let i = 0; i < w.N; i++) { const pr = w.prov[i]; if (pr >= 0) list[fill[pr]++] = i; } w.start = start; w.list = list;
+    const touched = new Set(cnt.keys()); for (const p of cnt.keys()) for (const r of w.adj[p]) touched.add(r);
+    const before = new Map(); for (const p of touched) before.set(p, new Set(w.adj[p]));
+    const now = new Map();
+    for (const p of touched) { const S2 = new Set(); let cp = 0; for (let k = w.start[p]; k < w.start[p + 1]; k++) { const i = w.list[k], m = w.nb(i, tmp); let e = 0; for (let j = 0; j < m; j++) { const u = tmp[j]; if (!w.land[u]) { cp = 1; if (w.coast) w.coast[i] = 1; continue; } const b = w.prov[u]; if (b !== p) { S2.add(b); e = 1; } } w.pEdge[i] = e; } now.set(p, S2); w.coastP[p] = cp; }
+    for (const p of touched) w.adj[p] = [...now.get(p)];
+    for (const p of touched) for (const r of before.get(p)) if (touched.has(r) && !now.get(p).has(r)) { if (!w.seaAdj[p].some(x => x.q === r)) w.seaAdj[p].push({ q: r, d: 2 }); if (!w.seaAdj[r].some(x => x.q === p)) w.seaAdj[r].push({ q: p, d: 2 }); }
+    for (const p of cnt.keys()) centerOf(w, p);
+    if (w.river) for (const t of done) w.river[t] = 0;
+    w._mut = true; return done;
+  }
+  // een volk wordt (weer) onafhankelijk: alle provincies van het oude land ctry die 'from' bezit
+  function revive(w, s, from, ctry, lord) { const B = s.nations[from]; if (!B) return null; const take = []; for (let p = 0; p < w.P; p++) if (s.owner[p] === from && w.pCtry[p] === ctry && p !== B.capital) take.push(p);
+    if (!take.length) return null; let cap = take[0], bv = -1; for (const p of take) if (w.val[p] > bv) { bv = w.val[p]; cap = p; }
+    const id = s.nations.length, nn = newNation(s, id, (w.names && w.names[ctry]) || "Vrije staat", id, cap, {}); s.nations.push(nn);
+    for (const p of take) { s.owner[p] = id; if (s.core) s.core[p] = id; s.mil[p] = milMax(w, s, p); for (const a of s.armies) if (a.p === p && a.o === from) a.o = id; if (s.tOwn) for (let k = w.start[p]; k < w.start[p + 1]; k++) s.tOwn[w.list[k]] = id; }
+    nn.pool = B.pool * take.length / Math.max(1, B.provs) * 0.8; nn.stab = 70; if (lord) { nn.overlord = lord; nn.allies = [lord]; const L = s.nations[lord]; if (L && !L.allies.includes(id)) L.allies.push(id); }
+    hoiInit(w, s); recount(w, s); s.ev.push({ type: "indepX", id, from, ps: take }); return nn; }
+  return { seaWorld, revive, breakNap, declareIndep, pxInit, pxAttack, pxChanges, napKey, applyHist, breakAway, setIdeo, ownRevolution, spyAct, SPY, IDEO, IDEO_N, cleanCorruption, moveCapital, acceptChance, neighbours, TERR, RES, UNITS, TECH, TECHERAS, STEEL, PRICE, era, techOk, startTech, setMix, provRes, resCap, market, suppress, elChance, setTerrain, terOf, lvl, mixOf, rSpeed, hasT, armyMul, atWar, warScore, peaceChance, makePeace, routeFar, routeDeep, dealCheck, dealChance, tradeDeal, halfChance, ultimatumHalf, lineClaim, ultimatumLine, regOf, REGNAAM, assignReg, LEADERS, ADVISORS, GTRAITS, BLD, GEN_COST, leaderOptions, setLeader, hireAdvisor, fireAdvisor, hireGeneral, assignGeneral, genOf, build, countBld, hoiInit, SCEN, answerHist, histG, HB, provLL, inPoly, geoFit, vassalChance, demandVassal, annexVassal, releaseVassal, realTiles, unionChance, askUnion, answerReq, canQueue, queueFocus, unqueueFocus, DECIS, decide, applyChoice, revolt, provPrice, buyProv, sellProv, offerNap, ultimatum, nap, ERAS, BRANCH, NAT_TAGS, natTag, tagOf, RANK, FORMS, formsFor, formProgress, formNation, FOCUS, IDEO, FX, focusOk, startFocus, spawnPlayer, TUNE, WIN, DIFF, PEACE, MIN_ARMY, makeWorld, newGame, choose, tick, createArmy, order, attackWithPool, front, split, splitOff, askAlliance, leaveFac, betray, allied, hostile, facOf, members, power, poolCap, share, serialize, deserialize, pdist, armiesIn, recount };
 })();
 if (typeof module !== "undefined") module.exports = WZ;
 
@@ -4078,6 +4105,7 @@ function menu(resumeData) {
     <div class="lab">Kaart</div>${opts("oMap", MAPS, settings.map)}
     <div id="sizeBox" class="${MEGAS.includes(settings.map) ? "hidden" : ""}"><div class="lab">Grootte</div>${opts("oSize", [["normaal", "Normaal · ~320 provincies"], ["groot", "Groot · ~560 provincies"], ["mega", "Gigantisch · ~2000 provincies"]], settings.size)}</div><div id="megaNote" class="${MEGAS.includes(settings.map) ? "" : "hidden"}" style="font-size:12.5px;color:var(--muted);margin-top:6px">${megaTxt(settings.map)}</div>
     <div class="lab">Spelduur</div>${opts("oTempo", [["kort", "⏩ Kort"], ["lang", "⏳ Lang"], ["episch", "🏰 Episch"]], settings.tempo || "lang")}
+    <div class="lab">Natuurkrachten</div>${opts("oEarth", [["uit", "🚫 Uit"], ["normaal", "🌍 Af en toe"], ["veel", "🌋 Veel"]], settings.earth || "normaal")}
     <div class="lab">Aanvallen</div>${opts("oAtk", [["prov", "🗺️ Per provincie"], ["px", "🟥 Pixel voor pixel (zoals RoWorld)"]], settings.atk || "prov")}
     <div class="lab">Moeilijkheid</div>${opts("oDiff", [["relaxed", "😌 Relaxed"], ["standaard", "⚔️ Standaard"], ["brutaal", "💀 Brutaal"]], settings.diff)}
     <div class="lab">Uitdaging</div>${opts("oChal", Object.entries(CHAL).map(([k, c]) => [k, c.icon + " " + c.naam]), settings.chal || "geen")}<div id="chalInfo" style="font-size:12.5px;color:var(--muted);margin-top:6px">${CHAL[settings.chal || "geen"].info}</div>
@@ -4095,7 +4123,7 @@ function menu(resumeData) {
   bindOpts("oYear", v => { settings.year = v; keepSet(); histVis(); });
   bindOpts("oHist", v => { settings.hist = v; keepSet(); });
   bindOpts("oTempo", v => { settings.tempo = v; keepSet(); });
-  bindOpts("oMap", v => { settings.map = v; keepSet(); const mg = MEGAS.includes(v); $("sizeBox").classList.toggle("hidden", mg); $("megaNote").classList.toggle("hidden", !mg); $("megaNote").textContent = megaTxt(v); }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); }); bindOpts("oAtk", v => { settings.atk = v; keepSet(); toast(v === "px" ? "🟥 Pixeloorlog: je aanval kruipt pixel voor pixel door het land. Provincies blijven bestaan voor verdragen, gebouwen en politiek." : "🗺️ Je verovert per provincie met legers."); });
+  bindOpts("oMap", v => { settings.map = v; keepSet(); const mg = MEGAS.includes(v); $("sizeBox").classList.toggle("hidden", mg); $("megaNote").classList.toggle("hidden", !mg); $("megaNote").textContent = megaTxt(v); }); bindOpts("oSize", v => { settings.size = v; keepSet(); }); bindOpts("oEarth", v => { settings.earth = v; keepSet(); }); bindOpts("oDiff", v => { settings.diff = v; keepSet(); }); bindOpts("oAtk", v => { settings.atk = v; keepSet(); toast(v === "px" ? "🟥 Pixeloorlog: je aanval kruipt pixel voor pixel door het land. Provincies blijven bestaan voor verdragen, gebouwen en politiek." : "🗺️ Je verovert per provincie met legers."); });
   $("mGo").onclick = () => { clearSave(); startPick(); };
   $("mHelp").onclick = () => help(() => menu(resumeData));
   if (resumeData) $("mRes").onclick = () => resume(resumeData);
@@ -5470,8 +5498,122 @@ resize(); requestAnimationFrame(loop);
   try { await loadMap("wereld-normaal"); s = null; paintAll(); scale = minScale(); if (w.wrap) ox = VW / 2 - W * 0.53 * scale; clampView(); } catch (e) { $("loading").textContent = "Kaart laden mislukt. Probeer het opnieuw."; return; }
   menu(saved && saved.json ? saved : null);
 })();
+
+/* ===== Aarde & politiek: overstromingen, breuklijnen, aardbevingen, pandemie, onafhankelijkheid, Wereldraad ===== */
+(() => {
+const XE = { log: [], nextQuake: 0, nextFlood: 0, nextRift: 0, nextIndep: 0, nextUN: 0, nextPlague: 0, climate: 0, riftsDone: new Set() };
+const RIFTS = [
+  ["De Oost-Afrikaanse Slenk", "Afrika scheurt open! De Hoorn van Afrika drijft weg.", [[39.5, 15], [41, 11], [38.5, 7], [37, 3], [36, -2], [34.5, -7], [35, -12], [35.5, -16]]],
+  ["De San Andreas-breuk", "Californië breekt los van Amerika!", [[-124.2, 40.3], [-122.4, 37.6], [-120.5, 35.6], [-118, 34.3], [-115.6, 32.6]]],
+  ["De Rijnslenk", "Europa splijt langs de Rijn!", [[7.6, 47.3], [8.2, 48.6], [8.4, 49.6], [7.6, 50.4], [6.8, 51.3], [6.1, 52.2], [5.9, 53.3]]],
+  ["De Baikal-rift", "Siberië scheurt bij het Baikalmeer!", [[103.8, 51.4], [106.5, 52.5], [108.5, 54], [110, 55.8], [112, 57]]],
+  ["Het Kanaal van Panama", "Noord- en Zuid-Amerika laten elkaar los!", [[-81.5, 8.6], [-80.5, 9.0], [-79.5, 9.4], [-78.5, 9.0]]],
+  ["De Dode Zee-breuk", "Het Midden-Oosten splijt van Aqaba tot Libanon!", [[35, 29.5], [35.4, 31], [35.6, 32.5], [35.9, 34]]],
+  ["De IJslandse rug", "IJsland breekt in tweeën!", [[-22.5, 66.4], [-20, 65], [-18, 64], [-17, 63.3]]],
+  ["De Alpenbreuk", "Nieuw-Zeeland scheurt doormidden!", [[166.5, -46.2], [168.5, -44.5], [170.5, -43.2], [172.5, -42], [174, -41.3]]]
+];
+const tmp = new Int32Array(4);
+const lvl = () => settings.earth || "normaal";
+const mul = () => lvl() === "veel" ? 0.35 : lvl() === "uit" ? 1e9 : 1;
+function logE(t) { XE.log.unshift((typeof scenDate === "function" ? "" : "") + t); XE.log.length = Math.min(XE.log.length, 30); toast(t); }
+function ll2t(lon, lat) { const base = mapId.split("@")[0].split("-")[0], D = MAPDEF[base]; if (!D) return null; const [L0, L1, T, B] = D; const x = (lon - L0) * W / (L1 - L0), y = (T - lat) * H / (T - B); if (x < 0 || x >= W || y < 0 || y >= H) return null; return [x, y]; }
+function carve(pts, rad) { const out = new Set(); let seed = Math.random() * 99;
+  for (let k = 0; k + 1 < pts.length; k++) { const [x0, y0] = pts[k], [x1, y1] = pts[k + 1], L = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(L * 2)), nx = -(y1 - y0) / (L || 1), ny = (x1 - x0) / (L || 1);
+    for (let j = 0; j <= n; j++) { const u = j / n, wob = Math.sin((k + u) * 5 + seed) * rad * 0.8, cx = x0 + (x1 - x0) * u + nx * wob, cy = y0 + (y1 - y0) * u + ny * wob;
+      for (let dy = -rad; dy <= rad; dy++) for (let dx = -rad; dx <= rad; dx++) { if (dx * dx + dy * dy > rad * rad + 0.5) continue; let X = Math.round(cx + dx); const Y = Math.round(cy + dy); if (w.wrap) X = ((X % W) + W) % W; if (X < 0 || X >= W || Y < 0 || Y >= H) continue; const i = Y * W + X; if (w.land[i]) out.add(i); } } }
+  return [...out]; }
+function applySea(tiles, txt) { if (!tiles.length) return 0; const done = WZ.seaWorld(w, tiles); if (!done.length) return 0; s.sea = s.sea || []; for (const t of done) s.sea.push(t);
+  const rp = new Set(); for (const t of done) { rp.add(t); const m = w.nb(t, tmp); for (let j = 0; j < m; j++) rp.add(tmp[j]); }
+  const t2 = new Int32Array(4); for (const i of rp) paintTile(i, t2); octx.putImageData(img, 0, 0); try { sOrdClearMem(); } catch (e) { } labelT = -9; labelCache = null; fullPaint = true;
+  if (txt) logE(txt); return done.length; }
+const radNow = () => Math.max(1, Math.round(W / 650));
+function rift(forceRandom) {
+  const pre = RIFTS.filter(r => !XE.riftsDone.has(r[0]));
+  if (!forceRandom) for (const r of shuffleA(pre)) { const pts = r[2].map(([a, b]) => ll2t(a, b)); if (pts.some(p => !p)) continue; const tiles = carve(pts, radNow()); if (tiles.length < 8) continue; XE.riftsDone.add(r[0]); return applySea(tiles, "🌋 " + r[0] + ": " + r[1]); }
+  for (let tries = 0; tries < 30; tries++) { const t0 = (Math.random() * w.N) | 0; if (!w.land[t0]) continue; const a = Math.random() * Math.PI, L = W * (0.05 + Math.random() * 0.07), x = t0 % W, y = (t0 / W) | 0;
+    const pts = []; for (let k = -2; k <= 2; k++) pts.push([x + Math.cos(a) * L * k / 4 + (Math.random() - 0.5) * L * 0.12, y + Math.sin(a) * L * k / 4 + (Math.random() - 0.5) * L * 0.12]);
+    let landS = 0; for (const [px2, py2] of pts) { const i = Math.round(py2) * W + Math.round(px2); if (i >= 0 && i < w.N && w.land[i]) landS++; } if (landS < 4) continue;
+    const tiles = carve(pts, radNow()); if (tiles.length < 10) continue; const pr = w.prov[t0], who = s.owner[pr]; return applySea(tiles, `🌋 Tektonische breuk! ${regionName(pr) || "Een continent"}${who ? " (" + nm(who) + ")" : ""} scheurt in tweeën. Er ontstaat een nieuwe zee-engte.`); }
+  return 0; }
+function shuffleA(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = (Math.random() * (i + 1)) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function seaRise() { const tiles = []; for (let i = 0; i < w.N; i++) { if (!w.land[i]) continue; const m = w.nb(i, tmp); let c = 0; for (let j = 0; j < m; j++) if (!w.land[tmp[j]]) c++; if (c && Math.random() < 0.08 * c) tiles.push(i); }
+  return applySea(tiles, "🌊 De zeespiegel stijgt! Lage kusten lopen onder water. Een klimaatakkoord in de Wereldraad kan het afremmen."); }
+function flood() { const coast = []; for (let p = 0; p < w.P; p++) if (w.coastP[p] && w.size[p] > 6) coast.push(p); if (!coast.length) return 0; const p = coast[(Math.random() * coast.length) | 0];
+  const seeds = []; for (let k = w.start[p]; k < w.start[p + 1]; k++) { const i = w.list[k], m = w.nb(i, tmp); for (let j = 0; j < m; j++) if (!w.land[tmp[j]]) { seeds.push(i); break; } }
+  const R = Math.max(2, Math.round(W / 300)), dist = new Map(); const q = seeds.slice(); seeds.forEach(i => dist.set(i, 0));
+  for (let h = 0; h < q.length; h++) { const i = q[h], d = dist.get(i); if (d >= R) continue; const m = w.nb(i, tmp); for (let j = 0; j < m; j++) { const u = tmp[j]; if (w.land[u] && !dist.has(u) && Math.random() < 0.85) { dist.set(u, d + 1); q.push(u); } } }
+  const o = s.owner[p]; return applySea([...dist.keys()], `🌊 Overstroming in ${regionName(p) || "een kustgebied"}${o ? " (" + nm(o) + ")" : ""}! Het land verdwijnt onder water.`); }
+function quake() { const p = (Math.random() * w.P) | 0; if (!w.size[p]) return; const hit = [p, ...w.adj[p]]; for (const q of hit) s.mil[q] *= 0.55; const o = s.owner[p]; if (o === s.me) { const me = s.nations[s.me]; me.stab = Math.max(0, (me.stab ?? 60) - 6); }
+  for (const q of hit) dirty.add(q); logE(`🫨 Aardbeving bij ${regionName(p) || "een provincie"}${o ? " (" + nm(o) + ")" : ""}! De verdediging daar is zwaar beschadigd.`); }
+function plague() { const al = s.nations.filter(n => n && n.alive && n.provs > 0); if (!al.length) return; const n = al[(Math.random() * al.length) | 0]; s.sick = s.sick || {}; s.sick[n.id] = s.t + 120; logE(`🦠 Een pandemie breekt uit in ${n.id === s.me ? "jouw land" : n.name}! Het verspreidt zich naar de buren.`); }
+function plagueTick(dt) { if (!s.sick) return; for (const k of Object.keys(s.sick)) { const id = +k, n = s.nations[id]; if (!n || !n.alive || s.sick[k] < s.t) { delete s.sick[k]; if (n) (s.immune = s.immune || {})[id] = s.t + 300; if (id === s.me) toast("💉 De pandemie is voorbij in jouw land."); continue; }
+    n.pool *= 1 - 0.006 * dt; if (id === s.me) n.stab = Math.max(0, (n.stab ?? 60) - 0.05 * dt);
+    if (Math.random() < 0.02 * dt) { const nb = WZ.neighbours ? WZ.neighbours(w, s, id) : []; const cand = (nb instanceof Map ? [...nb.keys()] : [...nb]).filter(x => x && !s.sick[x] && !((s.immune || {})[x] > s.t)); if (cand.length) { const t = cand[(Math.random() * cand.length) | 0]; s.sick[t] = s.t + 120; if (t === s.me) toast("🦠 De pandemie heeft jouw land bereikt! Je reserve en stabiliteit dalen."); } } } }
+// ---------- onafhankelijkheid ----------
+function groups(id) { const n = s.nations[id], g = new Map(); if (!n || !n.alive) return g; const cc = w.pCtry[n.capital]; for (let p = 0; p < w.P; p++) if (s.owner[p] === id && w.pCtry[p] !== cc && p !== n.capital) g.set(w.pCtry[p], (g.get(w.pCtry[p]) || 0) + 1); return g; }
+const ctryName = c => (w.names && w.names[c]) || "?";
+const existsName = nmx => s.nations.some(n => n && n.alive && n.name === nmx);
+function afterRevive(nn, txt) { if (!nn) return; const set = new Set(); for (let p = 0; p < w.P; p++) if (s.owner[p] === nn.id) set.add(p); paintProvs(set); labelT = -9; labelCache = null; try { updFlags(true); } catch (e) { } logE(txt); }
+function indepTick() { const al = s.nations.filter(n => n && n.alive && n.provs > 3); for (const n of shuffleA(al)) { const g = groups(n.id); for (const [c, k] of g) { if (k < 2 || existsName(ctryName(c))) continue;
+  let ch = 0.05 + ((n.stab ?? 60) < 40 ? 0.12 : 0) + (n.provs > 40 ? 0.06 : 0) + Math.min(0.15, k / 60); if (n.bot) ch *= 0.8;
+  if (Math.random() > ch) continue;
+  if (n.id === s.me && (n.stab ?? 60) >= 45) { n.stab = Math.max(0, (n.stab ?? 60) - 4); toast(`✊ In ${ctryName(c)} groeit de roep om onafhankelijkheid. Houd je stabiliteit hoog, anders scheuren ze zich af!`); return; }
+  const nn = WZ.revive(w, s, n.id, c, 0); afterRevive(nn, n.id === s.me ? `✊ ${ctryName(c)} verklaart zich onafhankelijk van jouw rijk!` : `✊ ${ctryName(c)} verklaart zich onafhankelijk van ${n.name}!`); XE.lastNew = nn && nn.id; return; } } }
+// ---------- Wereldraad ----------
+function unVote() { const al = s.nations.filter(n => n && n.alive && n.provs > 0); if (al.length < 3) return; const others = al.filter(n => n.id !== s.me);
+  const big = others.slice().sort((a, b) => b.provs - a.provs)[0], small = al.slice().sort((a, b) => a.provs - b.provs)[0];
+  const R = shuffleA([
+    { t: `Sancties tegen ${big.name}`, d: `${big.name} wordt te machtig. Sancties kosten hun 30% van hun reserve en 10 stabiliteit.`, tg: big.id, run: () => { big.pool *= 0.7; big.stab = Math.max(0, (big.stab ?? 60) - 10); } },
+    { t: "Klimaatakkoord", d: "Alle landen beloven minder uitstoot. Overstromingen en zeespiegelstijging komen 10 minuten niet voor. Kost iedereen 5% reserve.", run: () => { XE.climate = s.t + 600; for (const n of al) n.pool *= 0.95; } },
+    { t: `Noodhulp voor ${small.id === s.me ? "jouw land" : small.name}`, d: "Het kleinste land krijgt hulp: +40% reserve en +15 stabiliteit.", tg: small.id, help: true, run: () => { small.pool *= 1.4; small.stab = Math.min(100, (small.stab ?? 60) + 15); } },
+    { t: "Wereldwijde gezondheidszorg", d: "Elke pandemie stopt direct en iedereen is 10 minuten immuun.", run: () => { s.sick = {}; s.immune = {}; for (const n of al) s.immune[n.id] = s.t + 600; } },
+    ...(XE.lastNew && s.nations[XE.lastNew] && s.nations[XE.lastNew].alive ? [{ t: `Erken ${s.nations[XE.lastNew].name}`, d: "Het nieuwste onafhankelijke land wordt erkend: +25 stabiliteit en extra reserve.", tg: XE.lastNew, help: true, run: () => { const n = s.nations[XE.lastNew]; n.stab = Math.min(100, (n.stab ?? 60) + 25); n.pool *= 1.3; } }] : [])
+  ])[0];
+  ov(`<h2>🇺🇳 De Wereldraad stemt</h2><p style="font-size:1.15rem"><b>${R.t}</b></p><p>${R.d}</p><p class="note">Elk land stemt. Jouw stem telt drie keer.</p><div class="btns" style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><button type="button" class="go" data-v="1">👍 Voor</button><button type="button" data-v="0">👎 Tegen</button></div>`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-v]"); if (!b) return; let yes = b.dataset.v === "1" ? 3 : 0, no = b.dataset.v === "1" ? 0 : 3;
+    for (const n of others) { let pv = 0.55; if (R.tg === n.id) pv = R.help ? 0.98 : 0.02; else if (R.tg && s.nations[R.tg] && (s.nations[R.tg].allies || []).includes(n.id)) pv = R.help ? 0.9 : 0.1; if (Math.random() < pv) yes++; else no++; }
+    const ok = yes > no; if (ok) R.run(); closeOv(); logE(`🇺🇳 Wereldraad: "${R.t}" is ${ok ? "AANGENOMEN" : "VERWORPEN"} (${yes} voor, ${no} tegen).`); }; }
+// ---------- in de spelklok ----------
+const _tick = WZ.tick;
+WZ.tick = function (w2, s2, dt) { const ev = _tick(w2, s2, dt); try { earthTick(dt); } catch (e) { console.warn(e); } return ev; };
+function earthTick(dt) { if (!s || s.over || picking || replay) return; const t = s.t; if (t < 90) { XE.nextQuake = XE.nextFlood = XE.nextRift = XE.nextPlague = 0; }
+  const M = mul(); if (!XE.nextQuake) { XE.nextQuake = t + 150 * M; XE.nextFlood = t + 260 * M; XE.nextRift = t + 420 * M; XE.nextPlague = t + 520 * M; XE.nextIndep = t + 45; XE.nextUN = t + 300; }
+  plagueTick(dt);
+  if (lvl() !== "uit") {
+    if (t > XE.nextQuake) { XE.nextQuake = t + (120 + Math.random() * 120) * M; quake(); }
+    if (t > XE.nextFlood) { XE.nextFlood = t + (200 + Math.random() * 160) * M; if (XE.climate < t) (Math.random() < 0.4 ? seaRise() : flood()); }
+    if (t > XE.nextRift) { XE.nextRift = t + (360 + Math.random() * 240) * M; rift(); }
+    if (t > XE.nextPlague) { XE.nextPlague = t + (420 + Math.random() * 300) * M; plague(); } }
+  if (t > XE.nextIndep) { XE.nextIndep = t + 40 + Math.random() * 30; indepTick(); }
+  if (t > XE.nextUN) { XE.nextUN = t + 280 + Math.random() * 80; unVote(); } }
+// ---------- knoppen op de provinciekaart ----------
+const _pc = provCard;
+provCard = function (p) { _pc(p); const o = s.owner[p], me = s.nations[s.me], c = w.pCtry[p], cn = ctryName(c), box = $("card").querySelector(".btns") || $("card");
+  const add = (html) => { const d = document.createElement("div"); d.className = "btns"; d.style.marginTop = "8px"; d.innerHTML = html; box.after(d); };
+  if (o === s.me && me && c !== w.pCtry[me.capital] && p !== me.capital && !existsName(cn)) add(`<button type="button" class="wide" data-xe="free" data-p="${p}">🕊️ Geef ${E(cn)} onafhankelijkheid<small style="display:block;opacity:.8">wordt jouw vazal · +15 stabiliteit</small></button>`);
+  else if (o && o !== s.me && s.nations[o] && c !== w.pCtry[s.nations[o].capital] && !existsName(cn)) add(`<button type="button" class="wide" data-xe="rebel" data-p="${p}">✊ Steun onafhankelijkheid van ${E(cn)}<small style="display:block;opacity:.8">kost 80 politieke macht · lukt beter als ${E(s.nations[o].name)} instabiel is</small></button>`); };
+$("card").addEventListener("click", e => { const b = e.target.closest("[data-xe]"); if (!b) return; e.stopPropagation(); const p = +b.dataset.p, me = s.nations[s.me], c = w.pCtry[p];
+  if (b.dataset.xe === "free") { const nn = WZ.revive(w, s, s.me, c, s.me); if (nn) { me.stab = Math.min(100, (me.stab ?? 60) + 15); afterRevive(nn, `🕊️ Je geeft ${nn.name} de vrijheid. Ze worden jouw vazal en bondgenoot.`); hideCard(); } return; }
+  if (b.dataset.xe === "rebel") { const o = s.owner[p], B = s.nations[o]; if ((me.pp || 0) < 80) { toast("Je hebt 80 politieke macht nodig (🏛️)"); return; } me.pp -= 80;
+    const ch = 0.3 + ((B.stab ?? 60) < 40 ? 0.35 : 0) + (WZ.atWar(s, s.me, o) ? 0.1 : 0);
+    if (Math.random() < ch) { const nn = WZ.revive(w, s, o, c, 0); if (nn) { nn.allies = [s.me]; afterRevive(nn, `✊ Met jouw steun verklaart ${nn.name} zich onafhankelijk van ${B.name}!`); hideCard(); } }
+    else { if (B.bot) B.target = s.me; toast(`🕵️ ${B.name} heeft je steun ontdekt en is woedend!`); } } }, true);
+// ---------- aarde-knop met logboek en eigen rampen ----------
+const btn = document.createElement("button"); btn.type = "button"; btn.textContent = "🌍"; btn.setAttribute("aria-label", "Aarde en wereldnieuws");
+btn.style.cssText = "position:fixed;left:10px;bottom:calc(150px + env(safe-area-inset-bottom));z-index:30;width:44px;height:44px;border-radius:50%;border:2px solid rgba(255,255,255,.35);background:rgba(15,23,42,.85);font-size:22px;display:none";
+document.body.appendChild(btn); setInterval(() => { btn.style.display = s && !picking && !s.over && !replay && $("hud") && !$("hud").classList.contains("hidden") ? "block" : "none"; }, 700);
+btn.onclick = () => { const sick = s.sick ? Object.keys(s.sick).map(k => s.nations[k] && s.nations[k].name).filter(Boolean) : [];
+  ov(`<h2>🌍 De aarde</h2><p class="note">Natuurkrachten: <b>${lvl()}</b>${XE.climate > s.t ? " · 🌱 klimaatakkoord actief" : ""}${sick.length ? " · 🦠 ziek: " + sick.slice(0, 5).join(", ") : ""}</p>
+  <div class="btns" style="display:grid;grid-template-columns:1fr 1fr;gap:8px"><button type="button" data-g="rift">🌋 Laat een continent scheuren</button><button type="button" data-g="sea">🌊 Zeespiegel omhoog</button><button type="button" data-g="flood">💧 Overstroming</button><button type="button" data-g="quake">🫨 Aardbeving</button><button type="button" data-g="plague">🦠 Pandemie</button><button type="button" data-g="un">🇺🇳 Wereldraad nu</button></div>
+  <h3 style="margin-top:14px">📰 Wereldnieuws</h3><div style="max-height:34vh;overflow:auto;font-size:.92rem">${XE.log.length ? XE.log.map(l => "<p style='margin:6px 0'>" + E(l) + "</p>").join("") : "<p class='note'>Nog niets gebeurd.</p>"}</div><button type="button" class="go" data-g="x" style="margin-top:10px">Sluiten</button>`);
+  $("ovc").onclick = e => { const b = e.target.closest("[data-g]"); if (!b) return; const g = b.dataset.g; closeOv(); if (g === "rift") { if (!rift(Math.random() < 0.4)) toast("Hier kon geen breuk ontstaan."); } if (g === "sea") seaRise(); if (g === "flood") flood(); if (g === "quake") quake(); if (g === "plague") plague(); if (g === "un") unVote(); }; };
+window.__earth = { XE, rift, seaRise, flood, quake, plague, unVote, indepTick };
+})();
+
 })();
 </script>
+
+
 <script id="ck-lamp">(()=>{const APP="WorldWarZones",CK="https://claude.ai/artifact/11Ee75p46HvgU8HBMRxspa#controle";let db=null,errs=0,opens=0,n=0;const pend=[];
 const day=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const b=document.createElement("button");b.type="button";b.setAttribute("aria-label","Controlekamer: status van deze app");
