@@ -490,7 +490,17 @@ function buildWorld() {
 const CH = {};
 function stoneify(c) { const stone = new THREE.MeshStandardMaterial({ color: "#77736b", roughness: 0.9, metalness: 0 }); c.orig = []; c.root.traverse(o => { if (o.isMesh) { c.orig.push([o, o.material]); o.material = stone; } }); }
 function unstone(c) { for (const [o, m] of c.orig || []) o.material = m; c.orig = null; }
-function wrapC(c) { const h = new THREE.Group(); h.add(c.root); scene.add(h); c.h = h; return c; }
+function wrapC(c) { const h = new THREE.Group(), mid = new THREE.Group(); mid.add(c.root); h.add(mid); scene.add(h); c.h = h;
+  // extra beweging bovenop elke animatie: voorover leunen bij snelheid, overhellen in bochten, ademen in rust, schok bij stoppen
+  const up = c.update, M = { px: null, pz: null, yaw: 0, sp: 0, lean: 0, bank: 0, jolt: 0, ph: Math.random() * 6 };
+  c.update = (t, dt) => { up(t, dt); if (!dt) return; const p = h.position; if (M.px === null) { M.px = p.x; M.pz = p.z; M.yaw = h.rotation.y; }
+    let d = Math.hypot(p.x - M.px, p.z - M.pz) / dt; if (d > 12) d = 0; M.px = p.x; M.pz = p.z; const prev = M.sp; M.sp += (Math.min(6, d) - M.sp) * Math.min(1, dt * 6);
+    if (prev - M.sp > 0.08 && prev > 1.5) M.jolt = Math.min(0.12, M.jolt + (prev - M.sp) * 0.6);
+    let dy = h.rotation.y - M.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); M.yaw = h.rotation.y; const turn = dy / dt;
+    M.lean += (Math.min(0.16, M.sp * 0.032) - M.lean) * Math.min(1, dt * 5); M.bank += (Math.max(-0.13, Math.min(0.13, -turn * M.sp * 0.014)) - M.bank) * Math.min(1, dt * 4); M.jolt *= Math.max(0, 1 - dt * 5);
+    const idle = Math.max(0, 1 - M.sp / 1.2), br = Math.sin(t * 1.5 + M.ph) * 0.014 * idle;
+    mid.rotation.set(M.lean - M.jolt, 0, M.bank); mid.scale.set(1 - br * 0.5, 1 + br, 1 - br * 0.5); };
+  return c; }
 function buildChars() {
   CH.bolt = wrapC(makeChar("bolt")); CH.bolt.h.scale.setScalar(1.25);
   { const c = document.createElement("canvas"); c.width = 512; c.height = 320; const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; boltScr = { c, tex };
@@ -1413,7 +1423,8 @@ $("menuB").onclick = () => { ovl(`<h2>☰ Paused</h2><p>${objT}</p><button class
   $("ovc").onclick = e => { if (e.target.closest("[data-c]")) closeOvl(); if (e.target.closest("[data-v]")) { voicesOn = !voicesOn; e.target.textContent = "🔊 Voices: " + (voicesOn ? "on" : "off"); } if (e.target.closest("[data-r]")) location.reload(); }; };
 
 // ================= UPDATE: tussenfilmpjes, lore-tapes, nieuwe vleugels, extra monsters, betere camera, filmkorrel =================
-NAMES.nar = ["Narrator", "ell"]; NAMES.tape = ["📼 Tape", "ell"];
+NAMES.nar = ["Narrator", "ell"]; NAMES.tape = ["📼 Tape", "ell"]; NAMES.tapeM = ["📼 Tape", "ell"]; NAMES.tapeF = ["📼 Tape", "ell"];
+const TAPE_F = new Set(["t2", "t7", "t10", "t13"]);
 const XT = { tapes: new Set(JSON.parse(localStorage.getItem("tlTapes") || "[]")), stalkers: [], cineOn: false };
 function tapeSave() { try { localStorage.setItem("tlTapes", JSON.stringify([...XT.tapes])); } catch (e) { } }
 const ease2 = u => u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
@@ -1505,7 +1516,7 @@ function placeTapes(n) { for (const [ch, id, x, z, title, lines] of TAPES) { if 
 async function showTape(id, fresh) { const T = TAPES.find(t => t[1] === id); if (!T) return; const n = XT.tapes.size;
   ovl(`<h2>📼 ${T[4]}</h2><div class="tapeP">${T[5].map(l => "<p>" + l + "</p>").join("")}</div><p style="color:#f3c969">${fresh ? "Tape " + n + " of " + TAPES.length + " found" : ""}${n === TAPES.length ? " · ALL TAPES FOUND! You know the truth about Toylife.co." : ""}</p><button class="btn" type="button" data-x>▶ Continue</button>`);
   $("ovc").onclick = e => { if (e.target.closest("[data-x]")) { closeOvl(); try { speechSynthesis.cancel(); } catch (er) { } } };
-  for (const l of T[5]) say("ellT", l); }
+  for (const l of T[5]) say(TAPE_F.has(id) ? "tapeF" : "tapeM", l); }
 function tapeList() { const rows = TAPES.map(t => XT.tapes.has(t[1]) ? `<button class="btn alt" type="button" data-t="${t[1]}">📼 ${t[4]}</button>` : `<button class="btn alt" type="button" disabled>🔒 Part ${t[0]} · ???</button>`).join("");
   ovl(`<h2>📼 Tapes ${XT.tapes.size}/${TAPES.length}</h2><p>Tapes are hidden in every part. They stay found, even after you restart.</p><div class="tlist">${rows}</div><br><button class="btn" type="button" data-c>▶ Continue</button>`);
   $("ovc").onclick = e => { const b = e.target.closest("[data-t]"); if (b) showTape(b.dataset.t, false); if (e.target.closest("[data-c]")) closeOvl(); }; }
